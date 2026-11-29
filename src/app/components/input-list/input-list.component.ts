@@ -206,6 +206,7 @@ export class InputListComponent extends BasePageComponent implements OnInit, OnD
    * or process the form values before doing something.
    */
   hasChanges: boolean = false;
+  readonly entrySaveStatus = signal<'' | 'Saved'>('');
   
   /** Flag to check for duplicate names. True if detected duplicates */
   hasDuplicates: boolean = false;
@@ -281,6 +282,7 @@ export class InputListComponent extends BasePageComponent implements OnInit, OnD
       this.savedFormValues = this.linkArray.getRawValue() as UserDefinedLink[];
       this.hasChanges = false;
       this.linkForm.markAsPristine();
+      this.entrySaveStatus.set(data.lastUpdated && data.lastUpdated !== '-' ? 'Saved' : '');
       // IPC completion can happen outside Angular's event handlers. Publish only
       // after rebuilding the form so its rows and month metadata render together.
       this.singleMonthData.set(data);
@@ -305,6 +307,7 @@ export class InputListComponent extends BasePageComponent implements OnInit, OnD
   protected updateSavedFormValuesOnFormChanges() {
     this.savedFormValues = this.linkArray.getRawValue() as UserDefinedLink[];
     this.hasChanges = true;
+    this.entrySaveStatus.set('');
   }
 
 
@@ -1184,7 +1187,9 @@ export class InputListComponent extends BasePageComponent implements OnInit, OnD
     this.updateSavedFormValuesOnFormChanges();
     if (!this.linkForm.valid) return;
     // Persist without rebuilding the editor, preserving focus and draft row state.
-    await this.dataService.saveMonthDraft(this.savedFormValues, this.dataMonth, { emitObservable: false });
+    const entries = this.savedFormValues;
+    const saved = await this.dataService.saveMonthDraft(entries, this.dataMonth, { emitObservable: false });
+    if (saved && entries === this.savedFormValues) this.entrySaveStatus.set('Saved');
   }
 
   protected visibleEntries(isFixCost?: boolean): FormGroup[] {
@@ -1229,7 +1234,6 @@ export class InputListComponent extends BasePageComponent implements OnInit, OnD
     const index = this.groupedEntries ? this.linkArray.length : 0;
     this.linkArray.insert(index, row, { emitEvent: false });
     this.filterLinks('');
-    if (this.groupedEntries) this.collapsedGroups.delete('');
     this.isVariableCostsExpanded = true;
     this.updateSavedFormValuesOnFormChanges();
 

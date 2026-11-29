@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, OnInit } from '@a
 import { toSignal } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDialogModule, MatDialogRef } from '@angular/material/dialog';
+import { MatIconModule } from '@angular/material/icon';
 import { takeUntil } from 'rxjs';
 import { InputListComponent } from '../../input-list/input-list.component';
 import { DataService } from '../../../services/data.service';
@@ -14,7 +15,7 @@ import { RoutePath } from '../../models';
 
 @Component({
     selector: 'app-input-list-dialog',
-    imports: [MatButtonModule, MatDialogModule, InputListComponent],
+    imports: [MatButtonModule, MatDialogModule, MatIconModule, InputListComponent],
     templateUrl: './input-list-dialog.component.html',
     styleUrl: './input-list-dialog.component.scss',
     changeDetection: ChangeDetectionStrategy.OnPush

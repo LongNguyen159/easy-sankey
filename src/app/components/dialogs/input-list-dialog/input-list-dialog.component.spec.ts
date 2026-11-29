@@ -58,6 +58,7 @@ describe('InputListDialogComponent', () => {
       await fixture.whenStable();
       const element: HTMLElement = fixture.nativeElement;
       expect(element.querySelector('[mat-dialog-title]')?.textContent).toContain(title);
+      expect(element.querySelector('[mat-dialog-title] [role="status"]')?.textContent).toBe('Saved');
       const names = Array.from(element.querySelectorAll<HTMLInputElement>('input[formControlName="target"]'));
       const amounts = Array.from(element.querySelectorAll<HTMLInputElement>('input[formControlName="value"]'));
       expect(names.map(input => input.value)).toEqual([name]);

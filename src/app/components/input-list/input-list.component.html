@@ -105,8 +105,8 @@
         }
       }
     </div>
-    @if (!editMode()) {
-      <div class="ml-auto shrink-0">
+    <div class="ml-auto flex shrink-0 items-center gap-2">
+      @if (!editMode()) {
         <button mat-button type="button" [matMenuTriggerFor]="entryViewMenu">
           <mat-icon fontSet="material-symbols-outlined">view_list</mat-icon>
           View
@@ -128,8 +128,12 @@
             Budget
           </button>
         </mat-menu>
-      </div>
-    }
+      }
+      <button mat-flat-button type="button" class="app-button-primary" [disabled]="bulkBusy()" (click)="addLink()">
+        <mat-icon fontSet="material-symbols-outlined">add</mat-icon>
+        Add entry
+      </button>
+    </div>
   </div>
 
   </div>
@@ -148,19 +152,21 @@
         </p>
       }
 
-      <div class="entry-fix-cost-actions" role="group" aria-label="Monthly Recurring actions">
-        <button mat-button type="button" (click)="navigateToFixCosts()">
-          <mat-icon fontSet="material-symbols-outlined">open_in_new</mat-icon>
-          Edit Monthly Recurring
-        </button>
-        @if (!groupedEntries || fixedLinks.length > 0) {
-          <button [matButton]="groupedEntries ? 'text' : 'outlined'" type="button"
-            (click)="pasteFixCosts()" [disabled]="fixedLinks.length === 0">
-            <mat-icon fontSet="material-symbols-outlined">{{ fixCosts.length ? 'update' : 'content_paste' }}</mat-icon>
-            <span data-sensitive-data>{{ fixCosts.length ? 'Update Monthly Recurring' : fixedLinks.length ? 'Apply Monthly Recurring' : 'No recurring amounts set up' }}</span>
+      @if (groupedEntries || isFixCostsExpanded || isSearching) {
+        <div class="entry-fix-cost-actions" role="group" aria-label="Monthly Recurring actions">
+          <button mat-button type="button" (click)="navigateToFixCosts()">
+            <mat-icon fontSet="material-symbols-outlined">open_in_new</mat-icon>
+            Edit Monthly Recurring
           </button>
-        }
-      </div>
+          @if (!groupedEntries || fixedLinks.length > 0) {
+            <button [matButton]="groupedEntries ? 'text' : 'outlined'" type="button"
+              (click)="pasteFixCosts()" [disabled]="fixedLinks.length === 0">
+              <mat-icon fontSet="material-symbols-outlined">{{ fixCosts.length ? 'update' : 'content_paste' }}</mat-icon>
+              <span data-sensitive-data>{{ fixCosts.length ? 'Update Monthly Recurring' : fixedLinks.length ? 'Apply Monthly Recurring' : 'No recurring amounts set up' }}</span>
+            </button>
+          }
+        </div>
+      }
     </div>
 
     @if (filteredLinkIds.size === 0 && isSearching) {
@@ -171,6 +177,12 @@
     }
 
     @if (groupedEntries) {
+      @let drafts = draftEntries;
+      @if (drafts.length) {
+        <div class="entry-category-drafts">
+          <ng-container *ngTemplateOutlet="entryList; context: { $implicit: drafts }"></ng-container>
+        </div>
+      }
       @for (group of entryGroups; track group.id) {
         <section class="entry-category-section">
           <h3 class="category-section-title">
@@ -193,12 +205,6 @@
           }
         </section>
         <mat-divider></mat-divider>
-      }
-      @let drafts = draftEntries;
-      @if (drafts.length) {
-        <div class="entry-category-drafts">
-          <ng-container *ngTemplateOutlet="entryList; context: { $implicit: drafts }"></ng-container>
-        </div>
       }
     } @else {
       <mat-card class="mb-4 material-background-dialog-custom" [@expandCollapse]="isFixCostsExpanded || isSearching ? 'expanded' : 'collapsed'">
@@ -230,14 +236,6 @@
     }
   </div>
 
-  <div class="sticky bottom-2 z-40 flex flex-row gap-4 mt-4 w-fit text-center justify-center self-center">
-    <div>
-      <button matButton="outlined" class="backdrop-blur-[200px]" (click)="addLink()">
-        <mat-icon fontSet="material-symbols-outlined">add</mat-icon>
-        <span>Add Entries</span>
-      </button>
-    </div>
-  </div>
 </div>
 
 

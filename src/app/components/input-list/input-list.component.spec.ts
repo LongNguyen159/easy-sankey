@@ -91,7 +91,7 @@ describe('InputListComponent manual sorting', () => {
     expect(ids()).toEqual([row.get('id')?.value, 'dinner']);
   });
 
-  it('keeps new drafts below existing entries in grouped views', () => {
+  it('keeps new drafts separate from the saved ordering in grouped views', () => {
     for (const view of ['category', 'budget'] as const) {
       component.useEntryView(view);
       component.populateInputFields({ rawInput: [entry('dinner')] } as SingleMonthData);

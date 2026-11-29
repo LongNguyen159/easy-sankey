@@ -117,8 +117,10 @@ html, body, h1, h2, h3, h4, h5, h6, p, span, button, input, textarea, select, a,
     }
   }
 
+  --app-page-background: #{$bg-color};
+
   body {
-    background-color: $bg-color;
+    background-color: var(--app-page-background);
     color: $text-color;
   }
 
