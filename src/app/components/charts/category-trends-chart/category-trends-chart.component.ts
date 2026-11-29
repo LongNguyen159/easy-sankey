@@ -42,17 +42,6 @@ export class CategoryTrendsChartComponent extends BaseChartComponent implements 
 
   override onChartInit(chart: EChartsType): void {
     super.onChartInit(chart);
-    chart.on('legendselectchanged', event => {
-      const { selected } = event as { selected: Record<string, boolean> };
-      const categories = this.getSortedCategories();
-      const activeCategory = categories.find(name => selected[name] !== false);
-      chart.setOption({
-        series: categories.map(name => ({
-          name,
-          markArea: (name === activeCategory ? this.getCategoryForecastArea() : undefined) ?? { data: [] },
-        })),
-      });
-    });
     this.bindMonthSelection(chart, index => {
       const entry = this.chartData[index];
       return entry && !entry.isPrediction && !entry.isMissing ? entry.month : undefined;
@@ -148,7 +137,10 @@ export class CategoryTrendsChartComponent extends BaseChartComponent implements 
           type: 'inside',
         }
       ],
-      series: this.getCategorySeries(categories),
+      series: [
+        ...this.getCategorySeries(categories),
+        this.getForecastAreaSeries(months[this.chartData.findIndex(month => month.isPrediction)], months.at(-1)),
+      ],
     };
 
     this.mergeOptions = finalOptions;
@@ -248,9 +240,6 @@ export class CategoryTrendsChartComponent extends BaseChartComponent implements 
       };
     });
 
-    const selected = this._chartInstance?.getOption()?.['legend'] as { selected?: Record<string, boolean> }[] | undefined;
-    const firstVisibleSeries = categorySeries.find(series => selected?.[0]?.selected?.[series.name as string] !== false);
-    if (firstVisibleSeries) firstVisibleSeries.markArea = this.getCategoryForecastArea();
     if (!isSpan || !categorySeries.length) return categorySeries;
 
     const totalSeries: CustomSeriesOption = {
@@ -277,25 +266,5 @@ export class CategoryTrendsChartComponent extends BaseChartComponent implements 
       },
     };
     return [totalSeries, ...categorySeries];
-  }
-
-  private getCategoryForecastArea(): BarSeriesOption['markArea'] {
-    const firstForecastMonth = this.chartData.find(month => month.isPrediction);
-    if (!firstForecastMonth) return undefined;
-    return {
-      silent: true,
-      itemStyle: {
-        color: this.colorService.isDarkMode() ? 'rgba(225, 225, 225, 0.1)' : 'rgba(100, 100, 100, 0.1)',
-      },
-      label: {
-        show: true,
-        position: 'insideTop',
-        color: this.colorService.isDarkMode() ? this.colorService.darkTextPrimary : this.colorService.lightTextPrimary,
-      },
-      data: [[
-        { name: 'Forecast', xAxis: firstForecastMonth.month },
-        { xAxis: this.xAxisData.at(-1) },
-      ]],
-    };
   }
 }

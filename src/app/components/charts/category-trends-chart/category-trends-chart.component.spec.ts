@@ -46,15 +46,21 @@ describe('CategoryTrendsChartComponent', () => {
     fixture.componentRef.setInput('categoryView', 'stacked-area');
     fixture.detectChanges();
 
+    const forecastArea = jasmine.objectContaining({
+      id: 'forecast-area',
+      data: [],
+      markArea: jasmine.objectContaining({
+        data: [[{ name: 'Forecast', xAxis: '2026-11' }, { xAxis: '2026-12' }]],
+      }),
+    });
+
     expect(component.mergeOptions.series).toEqual([
       jasmine.objectContaining({
         name: 'Rent', type: 'line', stack: 'categories', data: [30, 35, 30],
         areaStyle: jasmine.any(Object),
-        markArea: jasmine.objectContaining({
-          data: [[{ name: 'Forecast', xAxis: '2026-11' }, { xAxis: '2026-12' }]],
-        }),
       }),
       jasmine.objectContaining({ name: 'Food', type: 'line', stack: 'categories', data: [20, 0, 20] }),
+      forecastArea,
     ]);
 
     fixture.componentRef.setInput('categoryView', 'span-bars');
@@ -62,8 +68,9 @@ describe('CategoryTrendsChartComponent', () => {
 
     expect(component.mergeOptions.series).toEqual([
       jasmine.objectContaining({ name: 'Monthly total', type: 'custom' }),
-      jasmine.objectContaining({ name: 'Rent', type: 'bar', stack: '', markArea: jasmine.any(Object) }),
+      jasmine.objectContaining({ name: 'Rent', type: 'bar', stack: '' }),
       jasmine.objectContaining({ name: 'Food', type: 'bar', stack: '' }),
+      forecastArea,
     ]);
   });
 });
