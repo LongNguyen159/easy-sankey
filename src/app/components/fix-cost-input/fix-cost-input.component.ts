@@ -88,9 +88,10 @@ export class FixCostInputComponent extends InputListComponent {
     })    
   }
 
-  override addLink(): void {
-    super.addLink(this.section() === 'investments' ? EntryType.Investment : undefined);
-    this.newEntries.delete(this.linkArray.at(-1));
+  override addLink(): FormGroup {
+    const row = super.addLink(this.section() === 'investments' ? EntryType.Investment : undefined);
+    this.newEntries.delete(row);
+    return row;
   }
 
   protected override async saveEntryOrder(): Promise<void> {

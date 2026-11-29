@@ -45,6 +45,8 @@ class EntryListHarness extends InputListComponent {
     return this.pasteAndClose({ month: this.dataMonth, replacedIds: this.selectedEntryIds }, dialog, text);
   }
   rows(isFixCost?: boolean) { return this.visibleEntries(isFixCost); }
+  useEntryView(view: typeof this.entryView) { this.entryView = view; }
+  drafts() { return this.draftEntries; }
 }
 
 describe('InputListComponent manual sorting', () => {
@@ -78,6 +80,28 @@ describe('InputListComponent manual sorting', () => {
   });
 
   afterEach(async () => (await component.ngOnDestroy()));
+
+  it('adds new entries above existing variable costs in the list view', () => {
+    component.useEntryView('costType');
+    component.populateInputFields({ rawInput: [entry('dinner')] } as SingleMonthData);
+
+    const row = component.addLink();
+
+    expect(component.rows(false)[0]).toBe(row);
+    expect(ids()).toEqual([row.get('id')?.value, 'dinner']);
+  });
+
+  it('keeps new drafts below existing entries in grouped views', () => {
+    for (const view of ['category', 'budget'] as const) {
+      component.useEntryView(view);
+      component.populateInputFields({ rawInput: [entry('dinner')] } as SingleMonthData);
+
+      const row = component.addLink();
+
+      expect(ids()).toEqual(['dinner', row.get('id')?.value]);
+      expect(component.drafts()).toEqual([row]);
+    }
+  });
 
   it('ignores an identical paste even when replacing selected entries', async () => {
     const entries = [{ ...entry('dinner', 100), id: 'copied-dinner' }];

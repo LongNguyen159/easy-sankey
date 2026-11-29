@@ -1222,11 +1222,12 @@ export class InputListComponent extends BasePageComponent implements OnInit, OnD
     return [...groups.values(), unassigned].filter(group => group.rows.length > 0);
   }
 
-  addLink(initialType: EntryType | '' = ''): void {
+  addLink(initialType: EntryType | '' = ''): FormGroup {
     this.linkForm.markAsUntouched();
     const row = this._createLinkGroup(undefined, initialType);
     this.newEntries.add(row);
-    this.linkArray.push(row, { emitEvent: false });
+    const index = this.groupedEntries ? this.linkArray.length : 0;
+    this.linkArray.insert(index, row, { emitEvent: false });
     this.filterLinks('');
     if (this.groupedEntries) this.collapsedGroups.delete('');
     this.isVariableCostsExpanded = true;
@@ -1236,6 +1237,7 @@ export class InputListComponent extends BasePageComponent implements OnInit, OnD
     afterNextRender(() => {
       this.entryNames.find(field => field.nativeElement.dataset['entryId'] === id)?.nativeElement.focus();
     }, { injector: this.injector });
+    return row;
   }
 
   protected async dropEntries(event: CdkDragDrop<FormGroup[]>): Promise<void> {
