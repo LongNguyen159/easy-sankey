@@ -1,7 +1,7 @@
 import { calculateMonth, savingsRate } from '../../utils/month-calculation';
 import { SessionStore } from '../../services/session.service';
 import { CategoryService } from '../../services/category.service';
-import { ChangeDetectionStrategy, Component, computed, inject, OnInit, signal, ViewEncapsulation } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, OnInit, signal, TemplateRef, ViewEncapsulation } from '@angular/core';
 import { outputToObservable } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { MatFormFieldModule } from '@angular/material/form-field';
@@ -55,6 +55,8 @@ import { PredictService } from '../../services/predict.service';
     changeDetection: ChangeDetectionStrategy.Eager
 })
 export class StorageManagerComponent extends BasePageComponent implements OnInit {
+  readonly navbarTemplate = input<TemplateRef<{ $implicit: TemplateRef<unknown>; hasPeriod: boolean }>>();
+
   private readonly sessionStore = inject(SessionStore);
   dataService = inject(DataService);
   colorService = inject(ColorService);

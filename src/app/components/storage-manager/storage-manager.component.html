@@ -1,4 +1,23 @@
-<div class="p-4">
+<ng-template #periodSummary>
+  <div class="flex flex-wrap items-baseline justify-center gap-x-6 gap-y-1 text-sm">
+    <span class="font-semibold" aria-label="Selected period">
+      <span data-sensitive-data>{{ startMonthDate | date: 'MMM y' }}</span>
+      @if (startMonth !== endMonth) {
+        <span aria-hidden="true"> – </span><span data-sensitive-data>{{ endMonthDate | date: 'MMM y' }}</span>
+      }
+    </span>
+    <div class="flex flex-wrap justify-center gap-x-4 gap-y-1 tabular-nums">
+      <span>Total savings <strong><span data-sensitive-data>{{ periodSavings().totalSavings | currency: currencyService.getSelectedCurrency() }}</span></strong></span>
+      <span>Cash surplus <strong><span data-sensitive-data>{{ calculateTotalSurplusAllTimeFiltered() }}</span></strong></span>
+    </div>
+  </div>
+</ng-template>
+
+@if (navbarTemplate(); as navbar) {
+  <ng-container [ngTemplateOutlet]="navbar" [ngTemplateOutletContext]="{ $implicit: periodSummary, hasPeriod: !!(startMonth && endMonth) }"></ng-container>
+}
+
+<div [class]="navbarTemplate() ? 'p-8' : 'p-4'">
   <div class="flex flex-wrap w-full justify-between items-baseline gap-x-4">
     <div class="flex flex-row gap-4 items-center">
       <div class="flex flex-row gap-2 items-center font-bold">
@@ -65,21 +84,11 @@
     </dl>
   </section>
 
-  @if (startMonth && endMonth) {
-    <div class="finance-summary-position sticky top-(--finance-summary-top) z-[998] h-0">
-      <div class="finance-summary-bar mx-auto flex w-fit max-w-full translate-y-3 flex-wrap items-baseline
-        justify-center gap-x-6 gap-y-1 rounded-full bg-(--app-summary-card-background)/80 px-5 py-2 text-sm
-        shadow-md backdrop-blur-md">
-        <span class="font-semibold" aria-label="Selected period">
-          <span data-sensitive-data>{{ startMonthDate | date: 'MMM y' }}</span>
-          @if (startMonth !== endMonth) {
-            <span aria-hidden="true"> – </span><span data-sensitive-data>{{ endMonthDate | date: 'MMM y' }}</span>
-          }
-        </span>
-        <div class="flex flex-wrap gap-x-4 gap-y-1 tabular-nums">
-          <span>Total savings <strong><span data-sensitive-data>{{ savings.totalSavings | currency: currency }}</span></strong></span>
-          <span>Cash surplus <strong><span data-sensitive-data>{{ calculateTotalSurplusAllTimeFiltered() }}</span></strong></span>
-        </div>
+  @if (!navbarTemplate() && startMonth && endMonth) {
+    <div class="finance-summary-position sticky top-0 z-[998] h-0">
+      <div class="finance-summary-bar mx-auto w-fit max-w-full translate-y-3 rounded-full
+        bg-(--app-summary-card-background)/80 px-5 py-2 shadow-md backdrop-blur-md">
+        <ng-container [ngTemplateOutlet]="periodSummary"></ng-container>
       </div>
     </div>
   }

@@ -1,10 +1,21 @@
-<div #navbar class="navbar" [class.navbar-hidden]="navbarHidden">
-  <app-navbar [backLink]="RoutePath.MainPage" backLabel="Main" [showLogo]="false">
-    <h1 class="font-bold text-lg m-0!" [class]="colorService.isDarkMode() ? 'text-darkmode-blue' : 'text-lightmode-blue'">
-      Finance Manager
-    </h1>
-  </app-navbar>
-</div>
-<div class="finance-content p-4" [style.--finance-navbar-height.px]="navbar.offsetHeight">
-  <app-storage-manager></app-storage-manager>
-</div>
+<ng-template #navbar let-summary let-hasPeriod="hasPeriod">
+  <div class="navbar finance-navbar" [style.--finance-navbar-collapse]="navbarCollapse"
+    [class.finance-navbar-actions-hidden]="navbarCollapse >= 0.5">
+    <app-navbar [backLink]="RoutePath.MainPage" backLabel="Main" [showLogo]="false">
+      <div class="finance-navbar-heading">
+        <h1 class="app-navbar-island font-bold text-lg m-0!"
+          [class.finance-navbar-title-replaced]="hasPeriod"
+          [class]="colorService.isDarkMode() ? 'text-darkmode-blue' : 'text-lightmode-blue'">
+          Finance Manager
+        </h1>
+        @if (hasPeriod) {
+          <div class="app-navbar-island finance-navbar-summary">
+            <ng-container [ngTemplateOutlet]="summary"></ng-container>
+          </div>
+        }
+      </div>
+    </app-navbar>
+  </div>
+</ng-template>
+
+<app-storage-manager class="block" [navbarTemplate]="navbar"></app-storage-manager>
