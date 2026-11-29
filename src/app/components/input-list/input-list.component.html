@@ -71,7 +71,8 @@
             <mat-icon fontSet="material-symbols-outlined">savings</mat-icon>Add to budget
           </button>
           <mat-menu #envelopeMenu="matMenu">
-            @for (envelope of monthData?.envelopes ?? []; track envelope.id) {
+            @for (envelope of budgetMenuOptions().budgets; track envelope.id) {
+              @if ($index === budgetMenuOptions().dividerIndex) { <mat-divider></mat-divider> }
               <button mat-menu-item type="button" [disabled]="!selectedExpenseCount" (click)="assignSelectedEnvelope(envelope.id)">
                 <span data-sensitive-data>{{ envelope.name }}</span> · <span data-sensitive-data>{{ envelope.budget | currency: currencyService.getSelectedCurrency() }}</span> · {{ envelope.isGlobal ? 'Monthly' : 'This month' }}
               </button>
@@ -370,7 +371,8 @@
           </div>
         </mat-menu>
         <mat-menu #entryEnvelopeMenu="matMenu">
-          @for (envelope of monthData?.envelopes ?? []; track envelope.id) {
+          @for (envelope of budgetMenuOptions().budgets; track envelope.id) {
+            @if ($index === budgetMenuOptions().dividerIndex) { <mat-divider></mat-divider> }
             <button mat-menu-item type="button" (click)="assignSelectedEnvelope(envelope.id, linkGroup)"
               [class.entry-budget-selected]="linkGroup.get('envelopeId')?.value === envelope.id"
               [attr.aria-current]="linkGroup.get('envelopeId')?.value === envelope.id ? 'true' : null">

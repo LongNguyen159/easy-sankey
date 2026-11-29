@@ -5,7 +5,7 @@ import { LiveAnnouncer } from '@angular/cdk/a11y';
 import { Clipboard } from '@angular/cdk/clipboard';
 import { CdkMenuModule } from '@angular/cdk/menu';
 import { CdkDrag, CdkDragDrop, CdkDragHandle, CdkDropList, moveItemInArray } from '@angular/cdk/drag-drop';
-import { afterNextRender, Component, DestroyRef, ElementRef, inject, Injector, signal, OnDestroy, OnInit, QueryList, TemplateRef, ViewChild, ViewChildren, ViewEncapsulation, ChangeDetectionStrategy } from '@angular/core';
+import { afterNextRender, Component, computed, DestroyRef, ElementRef, inject, Injector, signal, OnDestroy, OnInit, QueryList, TemplateRef, ViewChild, ViewChildren, ViewEncapsulation, ChangeDetectionStrategy } from '@angular/core';
 import {MatButtonModule} from '@angular/material/button';
 import { DataService } from '../../services/data.service';
 import { MonthlyData, SingleMonthData } from '../models';
@@ -184,6 +184,16 @@ export class InputListComponent extends BasePageComponent implements OnInit, OnD
 
   dataMonth: string = '' // Month to process, in YYYY-MM format
   readonly singleMonthData = signal<SingleMonthData | null>(null);
+  protected readonly budgetMenuOptions = computed(() => {
+    const budgets = this.singleMonthData()?.envelopes ?? [];
+    const globalBudgets = budgets.filter(budget => budget.isGlobal);
+    const localBudgets = budgets.filter(budget => !budget.isGlobal);
+
+    return {
+      budgets: [...globalBudgets, ...localBudgets],
+      dividerIndex: globalBudgets.length && localBudgets.length ? globalBudgets.length : -1,
+    };
+  });
   allMonthsData: MonthlyData // Data for all months
 
   /** Save the current input values every time user changes the input.
