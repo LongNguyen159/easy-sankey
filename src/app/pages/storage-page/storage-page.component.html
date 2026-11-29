@@ -1,7 +1,7 @@
 <ng-template #navbar let-summary let-hasPeriod="hasPeriod">
-  <div class="navbar finance-navbar" [style.--finance-navbar-collapse]="navbarCollapse"
-    [class.finance-navbar-actions-hidden]="navbarCollapse >= 0.5">
-    <app-navbar [backLink]="RoutePath.MainPage" backLabel="Main" [showLogo]="false">
+  <div class="navbar finance-navbar" [style.--finance-navbar-collapse]="navbarCollapse()"
+    [class.finance-navbar-actions-hidden]="navbarCollapse() >= 0.5">
+    <app-navbar (click)="expandNavbar()" [backLink]="RoutePath.MainPage" backLabel="Main" [showLogo]="false">
       <div class="finance-navbar-heading">
         <h1 class="app-navbar-island font-bold text-lg m-0!"
           [class.finance-navbar-title-replaced]="hasPeriod"
