@@ -1,11 +1,25 @@
-.editor { display: grid; gap: 1rem; }
+.mat-mdc-dialog-title { margin-block-end: 0; }
+
+.editor {
+  display: grid;
+  gap: 1rem;
+  padding-block-start: 0;
+}
+.preview-section {
+  --preview-surface: var(--mat-dialog-container-color, var(--mat-sys-surface-container-high));
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 1;
+  padding: 0.5rem;
+  background: var(--preview-surface);
+}
 .preview {
   display: flex;
   align-items: center;
   gap: 0.75rem;
   padding: 0.75rem;
   border-radius: 0.875rem;
-  background: color-mix(in srgb, var(--category-color) 38%, transparent);
+  background: color-mix(in srgb, var(--category-color) 38%, var(--preview-surface));
 }
 .preview-icon, .icon-tile { display: grid; place-items: center; color: var(--category-color); }
 .preview-icon {

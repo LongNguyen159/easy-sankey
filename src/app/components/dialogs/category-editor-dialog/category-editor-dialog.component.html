@@ -1,11 +1,13 @@
 <h2 mat-dialog-title>{{ category ? 'Edit category' : 'Add category' }}</h2>
 <form (ngSubmit)="save()">
   <mat-dialog-content class="editor" [style.--category-color]="swatch(color)">
-    <div class="preview">
-      <span class="preview-icon" [style.background-color]="previewBackground()">
-        <mat-icon fontSet="material-symbols-outlined">{{ icon }}</mat-icon>
-      </span>
-      <span class="preview-name"><span data-sensitive-data>{{ label.trim() || 'Category preview' }}</span></span>
+    <div class="preview-section">
+      <div class="preview">
+        <span class="preview-icon" [style.background-color]="previewBackground()">
+          <mat-icon fontSet="material-symbols-outlined">{{ icon }}</mat-icon>
+        </span>
+        <span class="preview-name"><span data-sensitive-data>{{ label.trim() || 'Category preview' }}</span></span>
+      </div>
     </div>
 
     <mat-form-field class="name-field" appearance="outline" subscriptSizing="dynamic">
