@@ -7,10 +7,8 @@ import { NavbarComponent } from '../../components/navbar/navbar.component';
   selector: 'app-fix-costs-page',
   imports: [NavbarComponent, FixCostInputComponent],
   template: `
-    <div #navbar class="navbar">
-      <app-navbar [backLink]="mainPage" backLabel="Main" [showLogo]="false"></app-navbar>
-    </div>
-    <div class="mx-auto max-w-5xl p-4" [style.--recurring-toolbar-top.px]="navbar.offsetHeight">
+    <app-navbar #navbar [backLink]="mainPage" backLabel="Main" [showLogo]="false"></app-navbar>
+    <div class="mx-auto max-w-5xl p-4" [style.--recurring-toolbar-top.px]="navbar.visibleHeight()">
       <app-fix-cost-input></app-fix-cost-input>
     </div>
   `,

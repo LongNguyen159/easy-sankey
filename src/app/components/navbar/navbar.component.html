@@ -1,5 +1,5 @@
 <!-- Navbar -->
-<div class="app-navbar relative isolate p-3" [class.app-navbar-dark]="colorService.isDarkMode()">
+<div #navbarSurface class="app-navbar relative isolate" (click)="expandNavbar()" [class.app-navbar-dark]="colorService.isDarkMode()">
     <div class="app-navbar-start flex flex-wrap items-center gap-2">
         @if (showBackButton) {
             <button mat-button class="app-navbar-island" (click)="navigateBack()">

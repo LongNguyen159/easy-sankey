@@ -1,18 +1,26 @@
-import { Component, inject, Input, ViewEncapsulation, ChangeDetectionStrategy } from '@angular/core';
+import { Component, inject, Input, ViewEncapsulation, ChangeDetectionStrategy, OnDestroy, signal, ElementRef, viewChild, afterNextRender } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatMenuModule } from '@angular/material/menu';
 import { Router, RouterModule } from '@angular/router';
 import { DataService } from '../../services/data.service';
 import { ColorService } from '../../services/color.service';
-import { CommonModule, Location } from '@angular/common';
+import { CommonModule, DOCUMENT, Location } from '@angular/common';
 import { DialogsService } from '../../services/dialogs.service';
 import { UiService } from '../../services/ui.service';
 import { SensitiveDataVisibilityService } from '../../services/sensitive-data-visibility.service';
 import { RoutePath } from '../models';
 
+const collapseDistance = 64;
+
 @Component({
     selector: 'app-navbar',
+    host: {
+      class: 'navbar app-navbar-host',
+      '[style.--navbar-collapse]': 'navbarCollapse()',
+      '[class.app-navbar-actions-hidden]': 'navbarCollapse() >= 0.5',
+      '(window:scroll)': 'onScroll()',
+    },
     imports: [MatMenuModule, MatIconModule, MatButtonModule, RouterModule,
         CommonModule
     ],
@@ -21,7 +29,70 @@ import { RoutePath } from '../models';
     changeDetection: ChangeDetectionStrategy.Eager,
     encapsulation: ViewEncapsulation.None
 })
-export class NavbarComponent {
+export class NavbarComponent implements OnDestroy {
+  private readonly navbarSurface = viewChild<ElementRef<HTMLElement>>('navbarSurface');
+
+  readonly visibleHeight = signal(0);
+  private resizeObserver?: ResizeObserver;
+
+  constructor() {
+    afterNextRender(() => {
+      const surface = this.navbarSurface()?.nativeElement;
+      if (!surface) return;
+      this.resizeObserver = new ResizeObserver(() => this.visibleHeight.set(surface.offsetHeight));
+      this.resizeObserver.observe(surface);
+    });
+  }
+
+  private readonly document = inject(DOCUMENT);
+  protected readonly navbarCollapse = signal(0);
+  private lastScrollTop = Math.max(0, this.document.documentElement.scrollTop);
+  private expansionFrame?: number;
+
+  protected expandNavbar(): void {
+    const window = this.document.defaultView;
+    if (!this.navbarCollapse() || this.expansionFrame !== undefined || !window) return;
+
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      this.navbarCollapse.set(0);
+      return;
+    }
+
+    const start = window.performance.now();
+    const initialCollapse = this.navbarCollapse();
+    const animate = (now: number) => {
+      const remaining = Math.max(0, 1 - (now - start) / 180);
+      this.navbarCollapse.set(initialCollapse * remaining ** 2);
+      this.expansionFrame = remaining > 0 ? window.requestAnimationFrame(animate) : undefined;
+    };
+    this.expansionFrame = window.requestAnimationFrame(animate);
+  }
+
+  ngOnDestroy(): void {
+    this.cancelExpansion();
+    this.resizeObserver?.disconnect();
+  }
+
+  private cancelExpansion(): void {
+    if (this.expansionFrame === undefined) return;
+    this.document.defaultView?.cancelAnimationFrame(this.expansionFrame);
+    this.expansionFrame = undefined;
+  }
+
+  protected onScroll(): void {
+    const scrollTop = Math.max(0, this.document.documentElement.scrollTop);
+    if (scrollTop === this.lastScrollTop) return;
+    this.cancelExpansion();
+    // Keep enough room near the top for the expanded navbar.
+    const delta = Math.max(0, scrollTop - collapseDistance)
+      - Math.max(0, this.lastScrollTop - collapseDistance);
+    this.lastScrollTop = scrollTop;
+
+    const collapseLimit = Math.max(0, (scrollTop - collapseDistance) / collapseDistance);
+    this.navbarCollapse.update(progress => Math.min(1, collapseLimit, Math.max(0, progress + delta / collapseDistance)));
+  }
+
+
   @Input() showAddInput: boolean = true;
   @Input() showBackButton: boolean = true;
   @Input() showOpenDocs: boolean = true;
