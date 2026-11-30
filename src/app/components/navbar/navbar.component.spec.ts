@@ -27,6 +27,31 @@ describe('NavbarComponent', () => {
     expect(component).toBeTruthy();
   });
 
+  it('preserves the expanded navbar when a modal restores the page scroll position', () => {
+    const root = document.documentElement;
+    const scrollTop = spyOnProperty(root, 'scrollTop', 'get');
+    const navbar: HTMLElement = fixture.nativeElement;
+    const scrollTo = (position: number) => {
+      scrollTop.and.returnValue(position);
+      window.dispatchEvent(new Event('scroll'));
+      fixture.detectChanges();
+      return Number(navbar.style.getPropertyValue('--navbar-collapse'));
+    };
+
+    scrollTo(400);
+    expect(scrollTo(336)).toBe(0);
+
+    root.classList.add('cdk-global-scrollblock');
+    try {
+      expect(scrollTo(0)).toBe(0);
+    } finally {
+      root.classList.remove('cdk-global-scrollblock');
+    }
+
+    expect(scrollTo(336)).toBe(0);
+    expect(scrollTo(352)).toBe(0.25);
+  });
+
   it('shrinks as the viewport moves deeper into the page and expands on return', () => {
     const scrollTop = spyOnProperty(document.documentElement, 'scrollTop', 'get');
     const navbar: HTMLElement = fixture.nativeElement;

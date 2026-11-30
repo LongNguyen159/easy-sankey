@@ -80,7 +80,11 @@ export class NavbarComponent implements OnDestroy {
   }
 
   protected onScroll(): void {
-    const scrollTop = Math.max(0, this.document.documentElement.scrollTop);
+    const root = this.document.documentElement;
+    // CDK temporarily fixes the document in place while a modal locks scrolling.
+    if (root.classList.contains('cdk-global-scrollblock')) return;
+
+    const scrollTop = Math.max(0, root.scrollTop);
     if (scrollTop === this.lastScrollTop) return;
     this.cancelExpansion();
     // Keep enough room near the top for the expanded navbar.
