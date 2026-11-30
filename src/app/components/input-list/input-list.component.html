@@ -9,7 +9,7 @@
 <div [formGroup]="linkForm" class="link-form-container">
 
   <!-- INPUT LIST ACTIONS BAR CONTAINER -->
-  <div class="entry-toolbar-container sticky z-50 top-0 material-background-dialog-custom">
+  <div class="entry-toolbar-container material-background-dialog-custom">
   <div class="entry-toolbar w-full py-2">
 
     <div class="flex items-center gap-2">
@@ -52,7 +52,7 @@
     </div>
   </div>
 
-  <div class="flex items-start justify-between gap-2">
+  <div class="flex items-start justify-between gap-2 py-2">
     <div class="entry-bulk-toolbar min-w-0" role="group" aria-label="Entry editing actions">
       <button matButton type="button" [disabled]="bulkBusy()" (click)="toggleEditMode()" [attr.aria-pressed]="editMode()">
         <mat-icon fontSet="material-symbols-outlined">{{ editMode() ? 'check' : 'edit' }}</mat-icon>{{ editMode() ? 'Done' : 'Edit' }}
@@ -139,7 +139,7 @@
   </div>
 
   <!-- LINKS CONTAINER -->
-  <div>
+  <div cdkScrollable class="entry-sections-scroll">
     <mat-divider class="mb-4!" [ngClass]="colorService.isDarkMode() ? 'border-gray-700!' : 'border-gray-300!'"></mat-divider>
     <div class="entry-cost-header" [class.entry-cost-header-compact]="groupedEntries">
       @if (!groupedEntries) {
@@ -185,21 +185,27 @@
       }
       @for (group of entryGroups; track group.id) {
         <section class="entry-category-section">
-          <h3 class="category-section-title">
-            <button type="button" class="category-section-heading" (click)="toggleGroup(group.id)"
-              [attr.aria-expanded]="!collapsedGroups.has(group.id)">
-              @if (group.category; as category) {
-                <mat-icon fontSet="material-symbols-outlined" [style.color]="colorService.isDarkMode() ? category.colorDark : category.colorLight">{{ category.icon }}</mat-icon>
-              } @else if (entryView === 'budget' && group.id) {
-                <mat-icon fontSet="material-symbols-outlined">account_balance_wallet</mat-icon>
-              } @else {
-                <mat-icon fontSet="material-symbols-outlined">label_off</mat-icon>
-              }
-              <span class="category-section-label"><span data-sensitive-data>{{ group.label }}</span></span>
-              <!-- <span class="category-section-count">{{ group.rows.length }} {{ group.rows.length === 1 ? 'entry' : 'entries' }}</span> -->
-              <mat-icon class="category-section-chevron" fontSet="material-symbols-outlined">{{ collapsedGroups.has(group.id) ? 'keyboard_arrow_down' : 'keyboard_arrow_up' }}</mat-icon>
-            </button>
-          </h3>
+          <div class="entry-sticky-header material-background-dialog-custom">
+            <h3 class="category-section-title">
+              <button type="button" class="category-section-heading" (click)="toggleGroup(group.id)"
+                [attr.aria-expanded]="!collapsedGroups.has(group.id)">
+                <span class="entry-group-label">
+                  @if (group.category; as category) {
+                    <mat-icon fontSet="material-symbols-outlined" [style.color]="colorService.isDarkMode() ? category.colorDark : category.colorLight">{{ category.icon }}</mat-icon>
+                  } @else if (entryView === 'budget' && group.id) {
+                    <mat-icon fontSet="material-symbols-outlined">account_balance_wallet</mat-icon>
+                  } @else {
+                    <mat-icon fontSet="material-symbols-outlined">label_off</mat-icon>
+                  }
+                  <span class="category-section-label"><span data-sensitive-data>{{ group.label }}</span></span>
+                </span>
+                <mat-icon class="category-section-chevron" fontSet="material-symbols-outlined">{{ collapsedGroups.has(group.id) ? 'keyboard_arrow_down' : 'keyboard_arrow_up' }}</mat-icon>
+              </button>
+            </h3>
+            @if (!collapsedGroups.has(group.id)) {
+              <ng-container *ngTemplateOutlet="addEntryRow; context: { $implicit: group }"></ng-container>
+            }
+          </div>
           @if (!collapsedGroups.has(group.id)) {
             <ng-container *ngTemplateOutlet="entryList; context: { $implicit: group.rows }"></ng-container>
           }
@@ -219,25 +225,41 @@
       </mat-card>
 
       <mat-divider class="mb-4!" [ngClass]="colorService.isDarkMode() ? 'border-gray-700!' : 'border-gray-300!'"></mat-divider>
-      <div class="flex flex-row items-center w-full mb-2">
-        <button mat-icon-button type="button" class="mr-2" aria-label="Variable Costs"
-          [attr.aria-expanded]="isVariableCostsExpanded || isSearching" (click)="isVariableCostsExpanded = !isVariableCostsExpanded">
-          <mat-icon fontSet="material-symbols-outlined">{{ isVariableCostsExpanded || isSearching ? 'expand_less' : 'expand_more' }}</mat-icon>
-        </button>
-        <p class="font-bold text-2xl m-0! cursor-pointer" (click)="isVariableCostsExpanded = !isVariableCostsExpanded">Variable Costs</p>
-      </div>
-      <mat-card class="mb-4 material-background-dialog-custom" [@expandCollapse]="isVariableCostsExpanded || isSearching ? 'expanded' : 'collapsed'">
-        @if (isVariableCostsExpanded || isSearching) {
-          <mat-card-content>
-            <ng-container *ngTemplateOutlet="entryList; context: { $implicit: visibleEntries(false) }"></ng-container>
-          </mat-card-content>
-        }
-      </mat-card>
+      <section>
+        <div class="entry-sticky-header material-background-dialog-custom">
+          <div class="flex min-w-0 items-center">
+            <button mat-icon-button type="button" class="mr-2" aria-label="Variable Costs"
+              [attr.aria-expanded]="isVariableCostsExpanded || isSearching" (click)="isVariableCostsExpanded = !isVariableCostsExpanded">
+              <mat-icon fontSet="material-symbols-outlined">{{ isVariableCostsExpanded || isSearching ? 'expand_less' : 'expand_more' }}</mat-icon>
+            </button>
+            <p class="font-bold text-2xl m-0! cursor-pointer" (click)="isVariableCostsExpanded = !isVariableCostsExpanded">Variable Costs</p>
+          </div>
+          @if (isVariableCostsExpanded || isSearching) {
+            <ng-container *ngTemplateOutlet="addEntryRow"></ng-container>
+          }
+        </div>
+        <mat-card class="mb-4 material-background-dialog-custom" [@expandCollapse]="isVariableCostsExpanded || isSearching ? 'expanded' : 'collapsed'">
+          @if (isVariableCostsExpanded || isSearching) {
+            <mat-card-content>
+              <ng-container *ngTemplateOutlet="entryList; context: { $implicit: visibleEntries(false) }"></ng-container>
+            </mat-card-content>
+          }
+        </mat-card>
+      </section>
     }
   </div>
 
 </div>
 
+<ng-template #addEntryRow let-group>
+  <div class="entry-header-add">
+    <button matButton="tonal" type="button" [disabled]="bulkBusy()"
+      [attr.aria-label]="group ? 'Add entry in ' + group.label : 'Add variable cost entry'"
+      (click)="addLink(undefined, group)">
+      <mat-icon fontSet="material-symbols-outlined">add</mat-icon>Add entry
+    </button>
+  </div>
+</ng-template>
 
 <ng-template #entryList let-rows>
   <div cdkDropList [cdkDropListData]="rows" (cdkDropListDropped)="dropEntries($event)">
@@ -298,7 +320,7 @@
         <!-- Value -->
         <mat-form-field appearance="outline">
           <mat-label>Amount</mat-label>
-          <input matInput class="w-max!" data-sensitive-data formControlName="value" type="text" placeholder="Value" (keypress)="validateKeyPress($event)" (paste)="validatePaste($event)" (keydown.enter)="updateInput(linkGroup)" (blur)="updateInput(linkGroup)" />
+          <input matInput data-sensitive-data formControlName="value" type="text" placeholder="Value" (keypress)="validateKeyPress($event)" (paste)="validatePaste($event)" (keydown.enter)="updateInput(linkGroup)" (blur)="updateInput(linkGroup)" />
           @if (!linkGroup.get('isFixCost')?.value) {
             <!-- button to toggle logs. Only show logs of one input row (determined by ID) -->
             <button

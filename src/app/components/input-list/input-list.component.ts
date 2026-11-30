@@ -5,6 +5,7 @@ import { LiveAnnouncer } from '@angular/cdk/a11y';
 import { Clipboard } from '@angular/cdk/clipboard';
 import { CdkMenuModule } from '@angular/cdk/menu';
 import { CdkDrag, CdkDragDrop, CdkDragHandle, CdkDropList, moveItemInArray } from '@angular/cdk/drag-drop';
+import { CdkScrollable } from '@angular/cdk/scrolling';
 import { afterNextRender, Component, computed, DestroyRef, ElementRef, inject, Injector, signal, OnDestroy, OnInit, QueryList, TemplateRef, ViewChild, ViewChildren, viewChild, ViewEncapsulation, ChangeDetectionStrategy } from '@angular/core';
 import {MatButtonModule} from '@angular/material/button';
 import { DataService } from '../../services/data.service';
@@ -75,7 +76,7 @@ enum ErrorType {
 }
 @Component({
     selector: 'app-input-list',
-    imports: [MatCheckboxModule, MatButtonModule, CdkDrag, CdkDragHandle, CdkDropList,
+    imports: [MatCheckboxModule, MatButtonModule, CdkDrag, CdkDragHandle, CdkDropList, CdkScrollable,
         ReactiveFormsModule,
         CommonModule,
         MatInputModule,
@@ -1228,11 +1229,18 @@ export class InputListComponent extends BasePageComponent implements OnInit, OnD
     return [...groups.values(), unassigned].filter(group => group.rows.length > 0);
   }
 
-  addLink(initialType: EntryType | '' = ''): FormGroup {
+  addLink(initialType: EntryType | '' = '', group?: EntryGroup): FormGroup {
     this.linkForm.markAsUntouched();
-    const row = this._createLinkGroup(undefined, initialType);
-    this.newEntries.add(row);
-    const index = this.groupedEntries ? this.linkArray.length : 0;
+    const row = this._createLinkGroup(undefined, group?.id ? EntryType.Expense : initialType);
+    if (group) {
+      row.patchValue({
+        source: group.category?.value ?? '',
+        envelopeId: this.entryView === 'budget' ? group.id || null : null,
+      }, { emitEvent: false });
+    } else {
+      this.newEntries.add(row);
+    }
+    const index = this.groupedEntries && !group ? this.linkArray.length : 0;
     this.linkArray.insert(index, row, { emitEvent: false });
     this.filterLinks('');
     this.isVariableCostsExpanded = true;
@@ -1240,7 +1248,14 @@ export class InputListComponent extends BasePageComponent implements OnInit, OnD
 
     const id = row.get('id')?.value;
     afterNextRender(() => {
-      this.entryNames.find(field => field.nativeElement.dataset['entryId'] === id)?.nativeElement.focus();
+      const name = this.entryNames.find(field => field.nativeElement.dataset['entryId'] === id)?.nativeElement;
+      if (!name) return;
+
+      const header = name.closest('section')?.querySelector<HTMLElement>(':scope > .entry-sticky-header');
+      const headerClearance = header ? header.offsetHeight + parseFloat(getComputedStyle(header).marginBottom) : 0;
+      name.style.scrollMarginTop = `${headerClearance}px`;
+      name.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+      name.focus({ preventScroll: true });
     }, { injector: this.injector });
     return row;
   }
