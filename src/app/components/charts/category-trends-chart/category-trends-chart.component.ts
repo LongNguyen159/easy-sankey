@@ -112,6 +112,7 @@ export class CategoryTrendsChartComponent extends BaseChartComponent implements 
       },
       xAxis: {
         type: 'category',
+        boundaryGap: true,
         data: months,
         axisLine: {
           lineStyle: {
@@ -140,11 +141,56 @@ export class CategoryTrendsChartComponent extends BaseChartComponent implements 
       ],
       series: [
         ...this.getCategorySeries(categories),
-        this.getForecastAreaSeries(months[this.chartData.findIndex(month => month.isPrediction)], months.at(-1)),
+        this.getCategoryForecastSeries(),
       ],
     };
 
     this.mergeOptions = finalOptions;
+  }
+
+  private getCategoryForecastSeries(): CustomSeriesOption {
+    const forecastIndices = this.chartData.flatMap((month, index) => month.isPrediction ? [index] : []);
+    const start = forecastIndices[0];
+    const end = forecastIndices.at(-1);
+    const darkMode = this.colorService.isDarkMode();
+
+    return {
+      id: 'forecast-area',
+      type: 'custom',
+      silent: true,
+      tooltip: { show: false },
+      encode: { x: -1, y: -1 },
+      data: forecastIndices.length ? [0] : [],
+      renderItem: ({ coordSys }, api) => {
+        if (coordSys.type !== 'cartesian2d' || end === undefined) return;
+
+        const grid = coordSys as { type: 'cartesian2d'; x: number; y: number; width: number; height: number };
+        const band = api.size?.([1, 0], [start, 0]);
+        if (!Array.isArray(band)) return;
+
+        const [startCenter] = api.coord([start, 0]);
+        const [endCenter] = api.coord([end, 0]);
+        // Category coordinates are centered in their bands.
+        const halfBand = band[0] / 2;
+        const left = Math.max(grid.x, startCenter - halfBand);
+        const right = Math.min(grid.x + grid.width, endCenter + halfBand);
+        if (right <= left) return;
+
+        return {
+          type: 'rect',
+          shape: { x: left, y: grid.y, width: right - left, height: grid.height },
+          style: { fill: darkMode ? 'rgba(225, 225, 225, 0.1)' : 'rgba(100, 100, 100, 0.1)' },
+          textConfig: { position: 'top' },
+          textContent: {
+            type: 'text',
+            style: {
+              text: 'Forecast',
+              fill: darkMode ? this.colorService.darkTextPrimary : this.colorService.lightTextPrimary,
+            },
+          },
+        };
+      },
+    };
   }
 
   getCustomTooltip(params: any): string {

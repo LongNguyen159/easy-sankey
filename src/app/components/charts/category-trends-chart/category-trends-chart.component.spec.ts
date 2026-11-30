@@ -48,10 +48,10 @@ describe('CategoryTrendsChartComponent', () => {
 
     const forecastArea = jasmine.objectContaining({
       id: 'forecast-area',
-      data: [],
-      markArea: jasmine.objectContaining({
-        data: [[{ name: 'Forecast', xAxis: '2026-11' }, { xAxis: '2026-12' }]],
-      }),
+      type: 'custom',
+      silent: true,
+      data: [0],
+      renderItem: jasmine.any(Function),
     });
 
     expect(component.mergeOptions.series).toEqual([
