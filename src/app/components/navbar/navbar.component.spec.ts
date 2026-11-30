@@ -27,7 +27,7 @@ describe('NavbarComponent', () => {
     expect(component).toBeTruthy();
   });
 
-  it('preserves the expanded navbar when a modal restores the page scroll position', () => {
+  it('preserves navbar height through modal scroll restoration and page size changes', () => {
     const root = document.documentElement;
     const scrollTop = spyOnProperty(root, 'scrollTop', 'get');
     const navbar: HTMLElement = fixture.nativeElement;
@@ -50,6 +50,14 @@ describe('NavbarComponent', () => {
 
     expect(scrollTo(336)).toBe(0);
     expect(scrollTo(352)).toBe(0.25);
+
+    const originalHeight = root.scrollHeight;
+    const scrollHeight = spyOnProperty(root, 'scrollHeight', 'get');
+    scrollHeight.and.returnValue(originalHeight + 600);
+    expect(scrollTo(0)).toBe(0.25);
+    scrollHeight.and.returnValue(originalHeight + 1200);
+    expect(scrollTo(400)).toBe(0.25);
+    expect(scrollTo(384)).toBe(0);
   });
 
   it('shrinks as the viewport moves deeper into the page and expands on return', () => {

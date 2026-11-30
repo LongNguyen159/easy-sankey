@@ -39,15 +39,38 @@ export class NavbarComponent implements OnDestroy {
     afterNextRender(() => {
       const surface = this.navbarSurface()?.nativeElement;
       if (!surface) return;
-      this.resizeObserver = new ResizeObserver(() => this.visibleHeight.set(surface.offsetHeight));
+      this.resizeObserver = new ResizeObserver(() => {
+        this.visibleHeight.set(surface.offsetHeight);
+        this.syncScrollRange();
+      });
       this.resizeObserver.observe(surface);
+      this.resizeObserver.observe(this.document.body);
+      this.resizeObserver.observe(this.document.documentElement);
     });
   }
 
   private readonly document = inject(DOCUMENT);
   protected readonly navbarCollapse = signal(0);
   private lastScrollTop = Math.max(0, this.document.documentElement.scrollTop);
+  private lastScrollRange = this.scrollRange;
   private expansionFrame?: number;
+
+  private get scrollRange(): number {
+    const root = this.document.documentElement;
+    return Math.max(0, root.scrollHeight - root.clientHeight);
+  }
+
+  private syncScrollRange(): boolean {
+    const root = this.document.documentElement;
+    if (root.classList.contains('cdk-global-scrollblock')) return false;
+
+    const range = this.scrollRange;
+    if (range === this.lastScrollRange) return false;
+
+    this.lastScrollRange = range;
+    this.lastScrollTop = Math.max(0, root.scrollTop);
+    return true;
+  }
 
   protected expandNavbar(): void {
     const window = this.document.defaultView;
@@ -84,13 +107,17 @@ export class NavbarComponent implements OnDestroy {
     // CDK temporarily fixes the document in place while a modal locks scrolling.
     if (root.classList.contains('cdk-global-scrollblock')) return;
 
+    // A new page height can move the scroll position even without a gesture.
+    if (this.syncScrollRange()) return;
+
     const scrollTop = Math.max(0, root.scrollTop);
     if (scrollTop === this.lastScrollTop) return;
-    this.cancelExpansion();
-    // Keep enough room near the top for the expanded navbar.
-    const delta = Math.max(0, scrollTop - collapseDistance)
-      - Math.max(0, this.lastScrollTop - collapseDistance);
+    const previousScrollTop = this.lastScrollTop;
     this.lastScrollTop = scrollTop;
+
+    this.cancelExpansion();
+    const delta = Math.max(0, scrollTop - collapseDistance)
+      - Math.max(0, previousScrollTop - collapseDistance);
 
     const collapseLimit = Math.max(0, (scrollTop - collapseDistance) / collapseDistance);
     this.navbarCollapse.update(progress => Math.min(1, collapseLimit, Math.max(0, progress + delta / collapseDistance)));
