@@ -19,6 +19,8 @@ if(smokeSeed) {
 // Expose APIs to the renderer process in a controlled way
 contextBridge.exposeInMainWorld('electronAPI', {
   database: createDatabaseClient(),
+  calculateForecast: (payload: { data: number[]; monthsToPredict: number }) =>
+    ipcRenderer.invoke('forecast:calculate', payload),
   restartApp: () => ipcRenderer.invoke('application:restart'),
   readMonthClipboard: () => ipcRenderer.invoke('month-clipboard:read'),
   writeMonthClipboard: text => ipcRenderer.invoke('month-clipboard:write', text),

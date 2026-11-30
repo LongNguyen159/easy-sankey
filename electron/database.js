@@ -187,18 +187,70 @@ function openDatabase(filename, { onQuery } = {}) {
     });
   }
   function envelopeDto(row) {
-    return { id: row.id, name: row.name, budget: row.budget, ...(row.monthId === null ? {isGlobal: true} : {}) };
+    const limitChanges = {};
+    const monthlyOverrides = {};
+    for (const limit of row.limits ?? []) {
+      const amounts = limit.isOverride ? monthlyOverrides : limitChanges;
+      amounts[limit.month] = limit.budget;
+    }
+    return {
+      id: row.id, name: row.name, budget: row.budget,
+      ...(row.monthId === null ? {isGlobal: true} : {}),
+      ...(row.startsIn ? {startsIn: row.startsIn} : {}),
+      ...(Object.keys(limitChanges).length ? {limitChanges} : {}),
+      ...(Object.keys(monthlyOverrides).length ? {monthlyOverrides} : {}),
+    };
   }
   async function listGlobalEnvelopes(db) {
-    return (await db.envelope.findMany({where: {monthId: null}, orderBy: {position: 'asc'}})).map(envelopeDto);
+    const rows = await db.envelope.findMany({
+      where: {monthId: null}, orderBy: {position: 'asc'}, include: {limits: true},
+    });
+    return rows.map(envelopeDto);
+  }
+  function globalEnvelopeFields(item, position) {
+    return {name: item.name.trim(), budget: item.budget, position, startsIn: item.startsIn ?? null};
+  }
+  function envelopeLimitRows(item) {
+    return [
+      ...Object.entries(item.limitChanges ?? {}).map(([month, budget]) => ({month, budget, isOverride: false})),
+      ...Object.entries(item.monthlyOverrides ?? {}).map(([month, budget]) => ({month, budget, isOverride: true})),
+    ];
+  }
+  function validateGlobalLimitEdits(previous, next, viewedMonth) {
+    const now = new Date();
+    const currentMonth = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+    const previousById = new Map(previous.map(item => [item.id, item]));
+    for (const item of next) {
+      const old = previousById.get(item.id);
+      if (old && (item.budget !== old.budget || item.startsIn !== old.startsIn)) {
+        throw new Error('Use an effective month to change a recurring budget limit.');
+      }
+      const before = old?.limitChanges ?? {};
+      const after = item.limitChanges ?? {};
+      for (const month of new Set([...Object.keys(before), ...Object.keys(after)])) {
+        if (before[month] !== after[month] && (month < currentMonth || (viewedMonth && month !== viewedMonth))) {
+          throw new Error('A recurring limit can only change from the current or a future month.');
+        }
+      }
+      const oldOverrides = old?.monthlyOverrides ?? {};
+      const newOverrides = item.monthlyOverrides ?? {};
+      for (const month of new Set([...Object.keys(oldOverrides), ...Object.keys(newOverrides)])) {
+        if (oldOverrides[month] !== newOverrides[month] && month !== viewedMonth) {
+          throw new Error('Open the month to adjust its budget limit.');
+        }
+      }
+    }
   }
   async function writeGlobalEnvelopes(db, globals) {
       for (const [position, item] of globals.entries()) {
-        const previous = await db.envelope.findUnique({where: {id: item.id}});
+        const previous = await db.envelope.findUnique({where: {id: item.id}, include: {limits: true}});
         if (previous && previous.monthId !== null) throw new Error("Envelope belongs to a month.");
+        if (previous?.position === position && isDeepStrictEqual(envelopeDto(previous), item)) continue;
+        const fields = globalEnvelopeFields(item, position);
+        const limits = envelopeLimitRows(item);
         await db.envelope.upsert({where: {id: item.id},
-          create: {id: item.id, name: item.name.trim(), budget: item.budget, monthId: null, position},
-          update: {name: item.name.trim(), budget: item.budget, position}});
+          create: {id: item.id, monthId: null, ...fields, limits: {create: limits}},
+          update: {...fields, limits: {deleteMany: {}, create: limits}}});
       }
       await db.envelope.deleteMany({where: {monthId: null, id: {notIn: globals.map(item => item.id)}}});
       // A changed/deleted shared definition also invalidates open editors in other months.
@@ -212,7 +264,8 @@ function openDatabase(filename, { onQuery } = {}) {
     validateEnvelopes(globals);
     validateEnvelopes(envelopes);
     if (new Set([...globals, ...envelopes].map(item => item.id)).size !== globals.length + envelopes.length) throw new Error("Duplicate envelope identity.");
-    const envelopeIds = new Set([...globals, ...envelopes].map(item => item.id));
+    const activeGlobals = globals.filter(item => !item.startsIn || item.startsIn <= p.month);
+    const envelopeIds = new Set([...activeGlobals, ...envelopes].map(item => item.id));
     if (p.entries.some(item => item.envelopeId && !envelopeIds.has(item.envelopeId))) throw new Error("Missing envelope for entry.");
     if (envelopes.some(item => item.isGlobal)) throw new Error("Global envelopes must be saved separately.");
     if (p.globalEnvelopes && (!p.expectedGlobalEnvelopes || !isDeepStrictEqual(oldGlobals, p.expectedGlobalEnvelopes))) {
@@ -234,6 +287,7 @@ function openDatabase(filename, { onQuery } = {}) {
     )
       throw new Error("CONFLICT: Month changed.");
     if (p.globalEnvelopes && !isDeepStrictEqual(oldGlobals, globals)) {
+      validateGlobalLimitEdits(oldGlobals, globals, p.month);
       await writeGlobalEnvelopes(db, globals);
     }
     for (const item of p.categories ?? [])
@@ -489,7 +543,10 @@ function openDatabase(filename, { onQuery } = {}) {
         },
       });
     for (const [position, item] of (data.globalEnvelopes ?? []).entries()) {
-      await db.envelope.create({data: {id: item.id, name: item.name.trim(), budget: item.budget, monthId: null, position}});
+      await db.envelope.create({data: {
+        id: item.id, monthId: null, ...globalEnvelopeFields(item, position),
+        limits: {create: envelopeLimitRows(item)},
+      }});
     }
     for (const [month, item] of Object.entries(data.monthlyData ?? {}))
       await saveMonth(db, {
@@ -910,7 +967,8 @@ function openDatabase(filename, { onQuery } = {}) {
         throw new Error("Entry does not exist.");
       if (p.entry.envelopeId) {
         const envelope = await db.envelope.findUnique({ where: { id: p.entry.envelopeId } });
-        if (!envelope || (envelope.monthId !== null && envelope.monthId !== p.month)) throw new Error("Missing envelope for this month.");
+        if (!envelope || (envelope.monthId !== null && envelope.monthId !== p.month)
+          || (envelope.startsIn && envelope.startsIn > p.month)) throw new Error("Missing envelope for this month.");
       }
       const relations = await relation(db, p.entry, p.month);
       await checkCycle(db, p.month, p.entry.id, relations.parentEntryId);
@@ -991,7 +1049,10 @@ function openDatabase(filename, { onQuery } = {}) {
         const old = await listGlobalEnvelopes(db);
         if (!isDeepStrictEqual(old, p.base)) throw new Error('CONFLICT: Global envelopes changed. Reload before saving.');
         const changed = !isDeepStrictEqual(old, globals);
-        if (changed) await writeGlobalEnvelopes(db, globals);
+        if (changed) {
+          validateGlobalLimitEdits(old, globals);
+          await writeGlobalEnvelopes(db, globals);
+        }
         return {value: await listGlobalEnvelopes(db), changed};
       }),
     },

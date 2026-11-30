@@ -57,6 +57,7 @@ import { PredictService } from '../../services/predict.service';
 export class StorageManagerComponent extends BasePageComponent implements OnInit {
   readonly navbarTemplate = input<TemplateRef<{ $implicit: TemplateRef<unknown>; hasPeriod: boolean }>>();
 
+  private readonly minimumForecastMonths = 11;
   private readonly sessionStore = inject(SessionStore);
   dataService = inject(DataService);
   colorService = inject(ColorService);
@@ -436,8 +437,25 @@ export class StorageManagerComponent extends BasePageComponent implements OnInit
     this.includeMissingMonths(historicalData);
     this.recordedChartData.set(historicalData);
     this.forecastChartData.set([]);
-    if (this.showPredictions() && historicalData.length > 0) {
-      this.gatherCalculatedMetrics();
+    let predictionErrorShown = false;
+    const onPredictionError = (error: unknown) => {
+      if (request !== this.chartDataRequest || predictionErrorShown) return;
+
+      predictionErrorShown = true;
+      console.error('Forecast request failed:', error);
+      this.uiService.showSnackBar('Could not calculate a forecast.', 'OK', 8000);
+    };
+
+    const recordedMonths = historicalData.filter(month => !month.isMissing);
+    const canForecast = this.showPredictions() && recordedMonths.length >= this.minimumForecastMonths;
+    if (canForecast) {
+      this.gatherCalculatedMetrics(onPredictionError);
+    } else if (this.showPredictions() && recordedMonths.length > 0) {
+      this.uiService.showSnackBar(
+        `Forecasts need at least ${this.minimumForecastMonths} months of data. The selected period has ${recordedMonths.length}.`,
+        'OK',
+        8000
+      );
     }
 
     const sortedArray = allMonths.sort((a, b) => {
@@ -449,7 +467,7 @@ export class StorageManagerComponent extends BasePageComponent implements OnInit
 
 
     /** Get Anomalies Detection. Filter out months with missing data (no input from users) to ensure prediction accuracy. */
-    ;detectAbnormalities(historicalData.filter(item => !item.isMissing), sortedArray, this.currencyService.getCurrencySymbol(this.currencyService.getSelectedCurrency()), this.showPredictions() ? this.predictionService : null, this.uiService, name => this.categoryService.label(name))
+    ;detectAbnormalities(recordedMonths, sortedArray, this.currencyService.getCurrencySymbol(this.currencyService.getSelectedCurrency()), canForecast ? this.predictionService : null, onPredictionError, name => this.categoryService.label(name))
       .then(insights => {
         if (request !== this.chartDataRequest) return;
 
@@ -488,7 +506,7 @@ export class StorageManagerComponent extends BasePageComponent implements OnInit
     super.ngOnDestroy();
   }
 
-  private gatherCalculatedMetrics() {
+  private gatherCalculatedMetrics(onPredictionError: (error: unknown) => void) {
     // const avgMonthlyIncome = this.totalNetIncome / this.allFilteredMonths.length;
     // const avgMonthlyExpense = this.totalExpenses / this.allFilteredMonths.length;
     // const avgMonthlySurplus = avgMonthlyIncome - avgMonthlyExpense;
@@ -525,58 +543,61 @@ export class StorageManagerComponent extends BasePageComponent implements OnInit
     const historicalInvestments = monthlyInvestments.reduce((sum, value) => sum + value, 0);
 
     // Synchronize projections using forkJoin
-    this.projectionsSubscription = forkJoin([incomeProjection$, expenseProjection$, investmentProjection$]).subscribe(([incomeData, expenseData, investmentData]) => {
-      const incomeForecast = incomeData.forecast[0];
-      const expenseForecast = expenseData.forecast[0];
-  
-      const nextMonths = getNextMonths(this.endMonth, this.MONTHS_IN_ADVANCE_TO_PREDICT);
-  
-      const projectedData: MonthlyTrendChartData[] = nextMonths.map((month, index): MonthlyTrendChartData | null => {
-        // Avoid duplicate entries
-        if (this.recordedChartData().some(data => data.month === month)) {
-          return null
-        }
-  
-        const totalNetIncome = incomeForecast[index] || 0;
-        const totalExpenses = expenseForecast[index] || 0;
-  
-        // Calculate projected surplus
-        const investments = investmentData.forecast[0][index] || 0;
-        const totalSavings = totalNetIncome - totalExpenses;
-        const surplus = totalSavings - investments;
-  
-        return {
-          month,
-          totalNetIncome,
-          totalExpenses,
-          isPrediction: true,
-          isMissing: false,
-          balance: 0, // Placeholder value
-          surplus,
-          savings: { investments, totalSavings, savingsRate: savingsRate(totalSavings, totalNetIncome) },
-          categories: Array.from(categoryTotals, ([name, totals]) => ({
-            name,
-            value: (historicalExpenses ? totalExpenses * totals.expenses / historicalExpenses : 0)
-              + (historicalInvestments ? investments * totals.investments / historicalInvestments : 0),
-          })),
-        };
-      }).filter((entry): entry is MonthlyTrendChartData => entry !== null);
-      // Get the last balance from the existing data
-      const lastBalance = this.recordedChartData().at(-1)?.balance ?? 0;
+    this.projectionsSubscription = forkJoin([incomeProjection$, expenseProjection$, investmentProjection$]).subscribe({
+      next: ([incomeData, expenseData, investmentData]) => {
+        const incomeForecast = incomeData.forecast[0];
+        const expenseForecast = expenseData.forecast[0];
 
-      // Compute the balance for each month
-      for (let i = 0; i < projectedData.length; i++) {
-        if (i === 0) {
-          // For the first month, balance is the last balance + the current surplus
-          projectedData[i].balance = lastBalance + projectedData[i].surplus;
-        } else {
-          // For subsequent months, balance is the previous month's balance + current month's surplus
-          projectedData[i].balance = projectedData[i - 1].balance + projectedData[i].surplus;
-        }
-      }
+        const nextMonths = getNextMonths(this.endMonth, this.MONTHS_IN_ADVANCE_TO_PREDICT);
 
-  
-      this.forecastChartData.set(projectedData);
+        const projectedData: MonthlyTrendChartData[] = nextMonths.map((month, index): MonthlyTrendChartData | null => {
+          // Avoid duplicate entries
+          if (this.recordedChartData().some(data => data.month === month)) {
+            return null
+          }
+
+          const totalNetIncome = incomeForecast[index] || 0;
+          const totalExpenses = expenseForecast[index] || 0;
+
+          // Calculate projected surplus
+          const investments = investmentData.forecast[0][index] || 0;
+          const totalSavings = totalNetIncome - totalExpenses;
+          const surplus = totalSavings - investments;
+
+          return {
+            month,
+            totalNetIncome,
+            totalExpenses,
+            isPrediction: true,
+            isMissing: false,
+            balance: 0, // Placeholder value
+            surplus,
+            savings: { investments, totalSavings, savingsRate: savingsRate(totalSavings, totalNetIncome) },
+            categories: Array.from(categoryTotals, ([name, totals]) => ({
+              name,
+              value: (historicalExpenses ? totalExpenses * totals.expenses / historicalExpenses : 0)
+                + (historicalInvestments ? investments * totals.investments / historicalInvestments : 0),
+            })),
+          };
+        }).filter((entry): entry is MonthlyTrendChartData => entry !== null);
+        // Get the last balance from the existing data
+        const lastBalance = this.recordedChartData().at(-1)?.balance ?? 0;
+
+        // Compute the balance for each month
+        for (let i = 0; i < projectedData.length; i++) {
+          if (i === 0) {
+            // For the first month, balance is the last balance + the current surplus
+            projectedData[i].balance = lastBalance + projectedData[i].surplus;
+          } else {
+            // For subsequent months, balance is the previous month's balance + current month's surplus
+            projectedData[i].balance = projectedData[i - 1].balance + projectedData[i].surplus;
+          }
+        }
+
+
+        this.forecastChartData.set(projectedData);
+      },
+      error: onPredictionError,
     });
   }
 

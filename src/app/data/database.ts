@@ -61,6 +61,8 @@ declare global {
     interface Window {
         electronAPI?: {
             database: DatabaseApi;
+            calculateForecast?: (payload: { data: number[]; monthsToPredict: number }) =>
+                Promise<{ forecast: number[][] } | { error: string }>;
             readMonthClipboard?: () => Promise<string>;
             writeMonthClipboard?: (text: string) => Promise<void>;
             [key: string]: any;
