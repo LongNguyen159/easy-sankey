@@ -17,23 +17,24 @@
     <mat-option>
       <ngx-mat-select-search [formControl]="search" placeholderLabel="Search categories..."></ngx-mat-select-search>
     </mat-option>
-    <mat-option class="category-action" [value]="addAction">
-      <mat-icon fontSet="material-symbols-outlined">add</mat-icon>
-      Add category
-    </mat-option>
-    <mat-option class="category-action category-action-last" [value]="manageAction">
-      <mat-icon fontSet="material-symbols-outlined">tune</mat-icon>
-      Manage categories
-    </mat-option>
-    <mat-option value="">
-      <span class="empty-option-icon" aria-hidden="true"></span>
-      Uncategorized
-    </mat-option>
-    @for (category of options(); track category.value) {
-      <mat-option [value]="category.value">
-        <mat-icon fontSet="material-symbols-outlined" [style.color]="theme.isDarkMode() ? category.colorDark : category.colorLight">{{ category.icon }}</mat-icon>
-        <span data-sensitive-data>{{ category.label }}</span>
-      </mat-option>
+    @for (row of rows(); track row && (typeof row === 'symbol' ? row : row.value)) {
+      @if (typeof row === 'symbol') {
+        <mat-option class="category-action" [class.category-action-first]="query() && row === addAction"
+          [class.category-action-last]="!query() && row === manageAction" [value]="row">
+          <mat-icon fontSet="material-symbols-outlined">{{ row === addAction ? 'add' : 'tune' }}</mat-icon>
+          {{ row === addAction ? 'Add category' : 'Manage categories' }}
+        </mat-option>
+      } @else if (row) {
+        <mat-option [value]="row.value">
+          <mat-icon fontSet="material-symbols-outlined" [style.color]="theme.isDarkMode() ? row.colorDark : row.colorLight">{{ row.icon }}</mat-icon>
+          <span data-sensitive-data>{{ row.label }}</span>
+        </mat-option>
+      } @else {
+        <mat-option value="">
+          <span class="empty-option-icon" aria-hidden="true"></span>
+          Uncategorized
+        </mat-option>
+      }
     }
   </mat-select>
   @if (control().hasError('cycle')) {
