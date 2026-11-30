@@ -25,7 +25,7 @@ const collapseDistance = 64;
         CommonModule
     ],
     templateUrl: './navbar.component.html',
-    styleUrl: './navbar.component.scss',
+    styleUrls: ['./navbar.component.scss', './navbar-finance.scss'],
     changeDetection: ChangeDetectionStrategy.Eager,
     encapsulation: ViewEncapsulation.None
 })

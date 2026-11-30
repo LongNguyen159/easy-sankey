@@ -1,0 +1,66 @@
+.finance-navbar .app-navbar {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: "center";
+}
+
+.finance-navbar .app-navbar-start,
+.finance-navbar .app-navbar-end {
+    position: absolute;
+    z-index: 1;
+}
+
+.finance-navbar .app-navbar-start {
+    inset-inline-start: 0.75rem;
+}
+
+.finance-navbar .app-navbar-end {
+    inset-inline-end: 0.75rem;
+}
+
+.finance-navbar .app-navbar-center {
+    justify-self: center;
+    min-height: 0;
+    padding-inline: 0;
+    background: none;
+    backdrop-filter: none;
+    box-shadow: none;
+}
+
+.finance-navbar-heading {
+    display: grid;
+    align-items: center;
+
+    > .app-navbar-island {
+        grid-area: 1 / 1;
+        justify-self: center;
+        justify-content: center;
+        min-height: calc(3rem - 0.75rem * var(--navbar-progress));
+        max-width: 100%;
+        padding: 0.25rem 1rem;
+    }
+}
+
+.finance-navbar-title-replaced {
+    opacity: clamp(0, 1 - 2 * var(--navbar-progress), 1);
+}
+
+.finance-navbar-summary {
+    opacity: clamp(0, 2 * var(--navbar-progress) - 1, 1);
+    visibility: hidden;
+}
+
+.app-navbar-actions-hidden:not(:has(:focus-visible, [aria-expanded='true'])) .finance-navbar-summary {
+    visibility: visible;
+}
+
+@media (max-width: 36rem) {
+    .finance-navbar.app-navbar-host .app-navbar {
+        padding-top: calc(0.75rem - 0.5rem * var(--navbar-progress) +
+            3.5rem * min(1, 2 - 2 * var(--navbar-progress)));
+    }
+
+    .finance-navbar .app-navbar-start,
+    .finance-navbar .app-navbar-end {
+        top: 0.75rem;
+    }
+}

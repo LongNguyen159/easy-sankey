@@ -38,7 +38,7 @@ export class BaseChartComponent implements OnDestroy {
         },
         label: {
           show: true,
-          position: 'insideTop',
+          position: 'top',
           color: darkMode ? this.colorService.darkTextPrimary : this.colorService.lightTextPrimary,
         },
         data: startMonth && endMonth ? [[
