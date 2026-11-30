@@ -207,7 +207,9 @@
             }
           </div>
           @if (!collapsedGroups.has(group.id)) {
-            <ng-container *ngTemplateOutlet="entryList; context: { $implicit: group.rows }"></ng-container>
+            <div class="flow-root" @expandEntryGroup>
+              <ng-container *ngTemplateOutlet="entryList; context: { $implicit: group.rows }"></ng-container>
+            </div>
           }
         </section>
         <mat-divider></mat-divider>
@@ -252,7 +254,7 @@
 </div>
 
 <ng-template #addEntryRow let-group>
-  <div class="entry-header-add">
+  <div class="entry-header-add" @fadeHeaderAction>
     <button matButton="tonal" type="button" [disabled]="bulkBusy()"
       [attr.aria-label]="group ? 'Add entry in ' + group.label : 'Add variable cost entry'"
       (click)="addLink(undefined, group)">

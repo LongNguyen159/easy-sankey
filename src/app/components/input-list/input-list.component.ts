@@ -74,6 +74,10 @@ enum ErrorType {
   InvalidValue = 'invalidValue',
   RowInvalid = 'rowInvalid'
 }
+const expandedEntryPanel = { height: '*', opacity: 1 };
+const collapsedEntryPanel = { height: '0px', opacity: 0 };
+const expandEntryPanelTiming = '250ms ease-out';
+
 @Component({
     selector: 'app-input-list',
     imports: [MatCheckboxModule, MatButtonModule, CdkDrag, CdkDragHandle, CdkDropList, CdkScrollable,
@@ -96,15 +100,31 @@ enum ErrorType {
     encapsulation: ViewEncapsulation.None,
     changeDetection: ChangeDetectionStrategy.Eager,
     animations: [
+        trigger('fadeHeaderAction', [
+            transition(':enter', [style({ opacity: 0 }), animate('180ms ease-out', style({ opacity: 1 }))]),
+            transition(':leave', [animate('150ms ease-out', style({ opacity: 0 }))]),
+        ]),
+        trigger('expandEntryGroup', [
+            transition(':enter', [
+                style({ ...collapsedEntryPanel, overflow: 'clip', transformOrigin: 'top center', transform: 'scale(0.97)' }),
+                animate('300ms ease-out', style({
+                    ...expandedEntryPanel,
+                    transform: 'scale(1)',
+                })),
+            ]),
+            transition(':leave', [
+                style({ ...expandedEntryPanel, overflow: 'clip', transformOrigin: 'top center', transform: 'scale(1)' }),
+                animate('180ms cubic-bezier(0.2, 0.35, 0.5, 1)', style({
+                    ...collapsedEntryPanel,
+                    transform: 'scale(0.97)',
+                })),
+            ]),
+        ]),
         trigger('expandCollapse', [
-            state('expanded', style({
-                height: '*', opacity: 1, transform: 'scale(1)'
-            })),
-            state('collapsed', style({
-                height: '0px', opacity: 0, transform: 'scale(0.95)'
-            })),
+            state('expanded', style({ ...expandedEntryPanel, transform: 'scale(1)' })),
+            state('collapsed', style({ ...collapsedEntryPanel, transform: 'scale(0.95)' })),
             transition('expanded <=> collapsed', [
-                animate('300ms ease')
+                animate(expandEntryPanelTiming)
             ]),
         ]),
     ]
