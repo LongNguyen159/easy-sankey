@@ -26,7 +26,7 @@ import { BasePageComponent } from '../../base-components/base-page/base-page.com
 import {MatSlideToggleModule} from '@angular/material/slide-toggle';
 import { UiService } from '../../services/ui.service';
 import { MonthPickerComponent } from "../month-picker/month-picker.component";
-import { addImplicitPlusSigns, formatDateToYYYYMM, processStringAmountToNumber } from '../../utils/utils';
+import { addImplicitPlusSigns, formatDateToYYYYMM, formatYYYYMMtoDate, processStringAmountToNumber } from '../../utils/utils';
 import { MatCardModule } from '@angular/material/card';
 import { ErrorCardComponent } from "../error-card/error-card.component";
 import { ColorService } from '../../services/color.service';
@@ -207,13 +207,22 @@ export class InputListComponent extends BasePageComponent implements OnInit, OnD
   dataMonth: string = '' // Month to process, in YYYY-MM format
   readonly singleMonthData = signal<SingleMonthData | null>(null);
   protected readonly budgetMenuOptions = computed(() => {
-    const budgets = this.singleMonthData()?.envelopes ?? [];
-    const globalBudgets = budgets.filter(budget => budget.isGlobal);
-    const localBudgets = budgets.filter(budget => !budget.isGlobal);
-
+    const month = this.singleMonthData();
+    const budgets = month?.envelopes ?? [];
+    const recurring = budgets.filter(budget => budget.isGlobal);
+    const local = budgets.filter(budget => !budget.isGlobal);
+    const adjusted = new Set(recurring.length && month
+      ? this.dataService.globalEnvelopes()
+        .filter(budget => budget.monthlyOverrides?.[month.month] !== undefined)
+        .map(budget => budget.id)
+      : []);
     return {
-      budgets: [...globalBudgets, ...localBudgets],
-      dividerIndex: globalBudgets.length && localBudgets.length ? globalBudgets.length : -1,
+      month: month?.month ? formatYYYYMMtoDate(month.month) : null,
+      adjusted,
+      sections: [
+        {label: 'Recurring', budgets: recurring},
+        {label: 'This month only', budgets: local},
+      ].filter(section => section.budgets.length),
     };
   });
   allMonthsData: MonthlyData // Data for all months
@@ -965,7 +974,8 @@ export class InputListComponent extends BasePageComponent implements OnInit, OnD
   }
 
   async pasteFixCosts() {
-    if (this.fixedLinks.length == 0) {
+    const fixedLinks = this.dataService.retrieveFixCostsLinks(this.dataMonth);
+    if (fixedLinks.length == 0) {
       this.uiService.showSnackBar('No recurring amounts set up', 'Dismiss');
       return;
     }
@@ -973,7 +983,7 @@ export class InputListComponent extends BasePageComponent implements OnInit, OnD
     const existingFixCosts: UserDefinedLink[] = this.linkArray.value.filter((link: UserDefinedLink) => link.isFixCost);
   
     /** If there are no changes in the fix costs section and user paste it, do nothing. */
-    if (JSON.stringify(this.fixedLinks) == JSON.stringify(existingFixCosts)) {
+    if (JSON.stringify(fixedLinks) == JSON.stringify(existingFixCosts)) {
       this.uiService.showSnackBar('No changes', 'Dismiss');
       return;
     }
@@ -983,12 +993,12 @@ export class InputListComponent extends BasePageComponent implements OnInit, OnD
     /** If different, clear out the current fixed costs link and paste the link in local storage in.
      * This will avoid duplicate fixed costs in the form.
      */
-    if (JSON.stringify(this.fixedLinks) !== JSON.stringify(existingFixCosts)) {
+    if (JSON.stringify(fixedLinks) !== JSON.stringify(existingFixCosts)) {
       // Filter out the current fixed costs from `linkArray`
       const updatedLinks = this.linkArray.value.filter((link: UserDefinedLink) => !link.isFixCost);
   
       // Add fixedLinks from localStorage to the filtered linkArray with new UUIDs
-      const newFixedLinks = this.fixedLinks.map(link => ({
+      const newFixedLinks = fixedLinks.map(link => ({
         ...link,
         id: uuidv4()
       }));

@@ -5,7 +5,7 @@ import { MatMenuModule, MatMenuTrigger } from '@angular/material/menu';
 import { MatCalendarCellClassFunction, MatDatepickerModule } from '@angular/material/datepicker';
 import { provideNativeDateAdapter } from '@angular/material/core';
 import { DatePipe } from '@angular/common';
-import { formatDateToYYYYMM } from '../../utils/utils';
+import { formatDateToYYYYMM, formatYYYYMMtoDate } from '../../utils/utils';
 
 @Component({
     selector: 'app-simple-month-picker',
@@ -24,7 +24,10 @@ import { formatDateToYYYYMM } from '../../utils/utils';
     encapsulation: ViewEncapsulation.None
 })
 export class SimpleMonthPickerComponent implements OnChanges {
-  @Input() dateValue: Date = new Date();
+  @Input() dateValue: Date | string = new Date();
+  @Input() minMonth?: string;
+  @Input() label = 'Choose month';
+  minDate: Date | null = null;
 
   /** Comparator to validate the date range is valid: start must always <= end */
   @Input() comparator!: Date;
@@ -55,20 +58,21 @@ export class SimpleMonthPickerComponent implements OnChanges {
 
   /** Highlight the selected date, start date, end date and in-between dates */
   dateClass: MatCalendarCellClassFunction<Date> = (cellDate, view) => {
+    const selectedDate = this.selectedDate();
     if (this.type === 'start') {
-      if (cellDate.getTime() === this.dateValue.getTime()) {
+      if (cellDate.getTime() === selectedDate.getTime()) {
         return 'highlight-date highlight-start-date';
       } else if (cellDate.getTime() === this.comparator.getTime()) {
         return 'highlight-date highlight-end-date';
-      } else if (cellDate > this.dateValue && cellDate < this.comparator) {
+      } else if (cellDate > selectedDate && cellDate < this.comparator) {
         return 'highlight-date highlight-in-between-date';
       }
     } else if (this.type === 'end') {
-      if (cellDate.getTime() === this.dateValue.getTime()) {
+      if (cellDate.getTime() === selectedDate.getTime()) {
         return 'highlight-date highlight-end-date';
       } else if (cellDate.getTime() === this.comparator.getTime()) {
         return 'highlight-date highlight-start-date';
-      } else if (cellDate > this.comparator && cellDate < this.dateValue) {
+      } else if (cellDate > this.comparator && cellDate < selectedDate) {
         return 'highlight-date highlight-in-between-date';
       }
     }
@@ -80,20 +84,14 @@ export class SimpleMonthPickerComponent implements OnChanges {
   @ViewChild(MatMenuTrigger) calendarMenuTrigger!: MatMenuTrigger; // Inject MatMenuTrigger
 
   ngOnChanges(changes: SimpleChanges): void {
-    if (changes && changes['dateValue'] && !isNaN(changes['dateValue'].currentValue)) {
-      this.selectedDate.set(this.dateValue);
+    if (changes['dateValue']) {
+      const date = typeof this.dateValue === 'string' ? formatYYYYMMtoDate(this.dateValue) : this.dateValue;
+      if (!isNaN(date.getTime())) this.selectedDate.set(date);
+    }
+    if (changes['minMonth']) {
+      this.minDate = this.minMonth ? formatYYYYMMtoDate(this.minMonth) : null;
     }
   }
-
-  /** Toggle calendar visibility.
-   * The open/close state of calendar should be synced with open/close state of menu.
-   * Because it makes no sense when calendar is closed by menu is still open.
-   */
-  toggleCalendar() {
-    this.calendarVisible.set(!this.calendarVisible());
-    this.calendarVisible() ? this.calendarMenuTrigger.openMenu() : this.calendarMenuTrigger.closeMenu();
-  }
-
 
   /** Emits the selected month on month selected */
   onMonthSelected(selectedMonth: Date | null) {

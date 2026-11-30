@@ -60,7 +60,7 @@ describe('InputListComponent manual sorting', () => {
   beforeEach(() => {
     save = jasmine.createSpy('processInputData');
     TestBed.configureTestingModule({ providers: [DatePipe, provideNoopAnimations(), provideRouter([]), { provide: MAT_DIALOG_DATA, useValue: {} }, { provide: MatDialogRef, useValue: { close: () => {} } }, ...provideTestDatabase(),
-      { provide: DataService, useValue: { demoLinks: [], nonAllowedNames: [], isDemo: () => false,
+      { provide: DataService, useValue: { demoLinks: [], nonAllowedNames: [], isDemo: () => false, globalEnvelopes: () => [],
         hasDataCycle: { set: () => {} }, saveMonthDraft: save,
         selectMonth: jasmine.createSpy('selectMonth').and.resolveTo() } },
       { provide: UiService, useValue: { showSnackBar: jasmine.createSpy('showSnackBar'),

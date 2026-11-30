@@ -1,3 +1,5 @@
+import { formatDateToYYYYMM } from '../../utils/utils';
+import { changeRecurringLimit, recurringLimit } from '../../utils/budget-limits';
 import {SettingsService} from '../../services/settings.service';
 import { CategoryService } from '../../services/category.service';
 import { Component, inject, OnInit, signal, ViewChild, ViewEncapsulation, ChangeDetectionStrategy } from '@angular/core';
@@ -803,17 +805,22 @@ export class BudgetSliderComponent extends BasePageComponent implements OnInit {
   }
 
 
-  /** Save planned amounts as independent global budgets. */
+  /** Save planned amounts as recurring budgets starting this month. */
   async saveToBudgets() {
     const base = this.dataService.globalEnvelopes();
-    const budgets = base.map(item => ({...item}));
+    const budgets = [...base];
+    const month = formatDateToYYYYMM(new Date());
     for (const slider of this.visibleSliders) {
       const limit = Math.round(slider.value * 100) / 100;
       if (limit <= 0) continue;
       const name = this.categoryService.label(slider.name);
-      const existing = budgets.find(item => item.name.toLowerCase() === name.toLowerCase());
-      if (existing) existing.budget = limit;
-      else budgets.push({id:uuid(), name, budget:limit, isGlobal:true});
+      const index = budgets.findIndex(item => item.name.toLowerCase() === name.toLowerCase());
+      if (index >= 0) {
+        const existing = budgets[index];
+        if (recurringLimit(existing, month) !== limit) budgets[index] = changeRecurringLimit(existing, month, limit);
+      } else {
+        budgets.push({id:uuid(), name, budget:limit, isGlobal:true, startsIn:month});
+      }
     }
     try {
       await this.dataService.saveGlobalEnvelopes(budgets, base);

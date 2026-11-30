@@ -464,21 +464,29 @@ test('global envelopes are shared definitions with independent monthly membershi
     assert.equal((await store.crud.months.get('2026-11')).entries[0].value,40);
     assert.equal((await store.crud.months.get('2026-12')).entries[0].value,90);
     const december=await store.crud.months.get('2026-12');
+    const future = new Date();
+    future.setDate(1);
+    future.setMonth(future.getMonth() + 1);
+    const futureMonth = `${future.getFullYear()}-${String(future.getMonth() + 1).padStart(2, '0')}`;
+    const scheduled = {...global, limitChanges:{[futureMonth]:650}};
+    await store.crud.envelopes.replaceGlobal({items:[scheduled],base:[global]});
+    const revised = {...scheduled, monthlyOverrides:{'2026-11':550}};
     await store.crud.months.save({month:'2026-11',lastUpdated:'-',entries:(await store.crud.months.get('2026-11')).entries,
-      globalEnvelopes:[{...global,budget:600}],expectedGlobalEnvelopes:[global]});
-    assert.equal((await store.crud.envelopes.listGlobal())[0].budget,600);
+      globalEnvelopes:[revised],expectedGlobalEnvelopes:[scheduled]});
+    assert.deepEqual(await store.crud.envelopes.listGlobal(),[revised]);
     await assert.rejects(store.crud.months.save({month:'2026-12',lastUpdated:'-',entries:december.entries,expectedRevision:december.revision}),/CONFLICT/);
     await assert.rejects(store.crud.months.save({month:'2026-11',lastUpdated:'-',entries:[],globalEnvelopes:[],expectedGlobalEnvelopes:[global]}),/CONFLICT/);
     const backup=await store.exportBackup();
-    assert.equal(JSON.parse(backup).data.globalEnvelopes[0].budget,600);
+    assert.deepEqual(JSON.parse(backup).data.globalEnvelopes,[revised]);
     await store.reset((await store.crud.status()).revision);
     await store.restore(backup,(await store.crud.status()).revision);
     const opened=await reopen();
+    assert.deepEqual(await opened.crud.envelopes.listGlobal(),[revised]);
     assert.equal((await opened.crud.months.get('2026-12')).entries[0].envelopeId,'revolut');
     await opened.crud.months.delete({month:'2026-11'});
     assert.equal((await opened.crud.envelopes.listGlobal()).length,1);
     await opened.crud.months.save({month:'2027-01',lastUpdated:'-',entries:[],globalEnvelopes:[],
-      expectedGlobalEnvelopes:[{...global,budget:600}]});
+      expectedGlobalEnvelopes:[revised]});
     const retained=await opened.crud.months.get('2026-12');
     assert.equal(retained.entries[0].envelopeId,undefined);
     assert.equal(retained.entries[0].source,category);
@@ -513,7 +521,14 @@ test('central global-envelope editing needs no month and preserves actual entrie
     await store.crud.envelopes.replaceGlobal({items:[global],base:[]});
     assert.deepEqual(await store.crud.months.list(),[]);
     await store.crud.months.save({month:'2026-11',lastUpdated:'-',entries:[{...entry('dinner',40),source:category,envelopeId:'shared'}]});
-    const changed={...global,name:'Revolut spending',budget:600};
+    await assert.rejects(store.crud.envelopes.replaceGlobal({items:[{...global,budget:600}],base:[global]}),/effective month/);
+    await assert.rejects(store.crud.envelopes.replaceGlobal({
+      items:[{...global,limitChanges:{'2000-01':600}}],base:[global],
+    }),/current or a future month/);
+    await assert.rejects(store.crud.envelopes.replaceGlobal({
+      items:[{...global,monthlyOverrides:{'2026-11':600}}],base:[global],
+    }),/Open the month/);
+    const changed={...global,name:'Revolut spending'};
     await store.crud.envelopes.replaceGlobal({items:[changed],base:[global]});
     assert.deepEqual(await store.crud.envelopes.listGlobal(),[changed]);
     assert.deepEqual((await store.crud.months.get('2026-11')).entries,[{...entry('dinner',40),source:category,envelopeId:'shared'}]);

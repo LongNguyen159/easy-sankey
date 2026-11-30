@@ -1,5 +1,6 @@
 <div class="flex flex-row justify-center items-center">
-    <button mat-button (click)="toggleCalendar()" [matMenuTriggerFor]="calendarMenu">
+    <button mat-button type="button" [matMenuTriggerFor]="calendarMenu"
+      (menuOpened)="calendarVisible.set(true)" [attr.aria-label]="label + ', ' + (selectedDate() | date: 'MMM yyyy')">
       <span class="px-4">
         <span data-sensitive-data>{{ selectedDate() | date: 'MMM yyyy' }}</span>
       </span>
@@ -13,6 +14,7 @@
             (monthSelected)="onMonthSelected($event);"
             [startAt]="selectedDate()"
             [headerComponent]="customHeaderComponent"
+            [minDate]="minDate"
             [dateFilter]="rangeValidator"
             [dateClass]="dateClass"
             (click)="$event.stopPropagation();"

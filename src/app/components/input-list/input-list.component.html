@@ -67,24 +67,10 @@
           <button mat-button type="button" [disabled]="bulkBusy()" (click)="copyLinks()">
             <mat-icon fontSet="material-symbols-outlined">content_copy</mat-icon>Copy
           </button>
-          <button mat-button type="button" [disabled]="bulkBusy() || !selectedExpenseCount" [matMenuTriggerFor]="envelopeMenu">
+          <button mat-button type="button" [disabled]="bulkBusy() || !selectedExpenseCount" [matMenuTriggerFor]="envelopeMenu"
+            [matMenuTriggerData]="{ row: undefined }">
             <mat-icon fontSet="material-symbols-outlined">savings</mat-icon>Add to budget
           </button>
-          <mat-menu #envelopeMenu="matMenu">
-            @for (envelope of budgetMenuOptions().budgets; track envelope.id) {
-              @if ($index === budgetMenuOptions().dividerIndex) { <mat-divider></mat-divider> }
-              <button mat-menu-item type="button" [disabled]="!selectedExpenseCount" (click)="assignSelectedEnvelope(envelope.id)">
-                <span data-sensitive-data>{{ envelope.name }}</span> · <span data-sensitive-data>{{ envelope.budget | currency: currencyService.getSelectedCurrency() }}</span> · {{ envelope.isGlobal ? 'Monthly' : 'This month' }}
-              </button>
-            }
-            @if (monthData?.envelopes?.length) { <mat-divider></mat-divider> }
-            <button mat-menu-item type="button" [disabled]="!selectedExpenseCount" (click)="createEnvelopeForSelection()">
-              <mat-icon fontSet="material-symbols-outlined">add</mat-icon>Create budget…
-            </button>
-            <button mat-menu-item type="button" (click)="manageMonthlyEnvelopes()">
-              <mat-icon fontSet="material-symbols-outlined">calendar_month</mat-icon>Manage budgets
-            </button>
-          </mat-menu>
           <button mat-button type="button" [disabled]="bulkBusy()" [matMenuTriggerFor]="selectionActions">
             <mat-icon fontSet="material-symbols-outlined">more_horiz</mat-icon>More
           </button>
@@ -379,7 +365,7 @@
         <mat-menu #entryMenu="matMenu">
           <div [cdkContextMenuTriggerFor]="entryClipboardMenu" [cdkContextMenuTriggerData]="{ entry: linkGroup }">
             <button mat-menu-item type="button" [disabled]="!isCashOutflow(linkGroup.get('type')?.value)"
-              [matMenuTriggerFor]="entryEnvelopeMenu">
+              [matMenuTriggerFor]="envelopeMenu" [matMenuTriggerData]="{ row: linkGroup }">
               <mat-icon fontSet="material-symbols-outlined">savings</mat-icon><span data-sensitive-data>{{ envelopeName(linkGroup.get('envelopeId')?.value) || 'Add to budget' }}</span>
             </button>
             @if (isCashOutflow(linkGroup.get('type')?.value) && linkGroup.get('envelopeId')?.value) {
@@ -392,28 +378,46 @@
             </button>
           </div>
         </mat-menu>
-        <mat-menu #entryEnvelopeMenu="matMenu">
-          @for (envelope of budgetMenuOptions().budgets; track envelope.id) {
-            @if ($index === budgetMenuOptions().dividerIndex) { <mat-divider></mat-divider> }
-            <button mat-menu-item type="button" (click)="assignSelectedEnvelope(envelope.id, linkGroup)"
-              [class.entry-budget-selected]="linkGroup.get('envelopeId')?.value === envelope.id"
-              [attr.aria-current]="linkGroup.get('envelopeId')?.value === envelope.id ? 'true' : null">
-              <mat-icon fontSet="material-symbols-outlined">{{ linkGroup.get('envelopeId')?.value === envelope.id ? 'check' : 'savings' }}</mat-icon>
-              <span data-sensitive-data>{{ envelope.name }}</span> · <span data-sensitive-data>{{ envelope.budget | currency: currencyService.getSelectedCurrency() }}</span> · {{ envelope.isGlobal ? 'Monthly' : 'This month' }}
-            </button>
-          }
-          @if (monthData?.envelopes?.length) { <mat-divider></mat-divider> }
-          <button mat-menu-item type="button" (click)="createEnvelopeForSelection(linkGroup)">
-            <mat-icon fontSet="material-symbols-outlined">add</mat-icon>Create budget…
-          </button>
-          <button mat-menu-item type="button" (click)="manageMonthlyEnvelopes()">
-            <mat-icon fontSet="material-symbols-outlined">settings</mat-icon>Manage budgets
-          </button>
-        </mat-menu>
       </div>
     }
   </div>
 </ng-template>
+
+<mat-menu #envelopeMenu="matMenu">
+  <ng-template matMenuContent let-row="row">
+    @let assignedId = row?.get('envelopeId')?.value;
+    @let menu = budgetMenuOptions();
+    @for (section of menu.sections; track section.label) {
+      @if (!$first) { <mat-divider></mat-divider> }
+      <div class="px-4 pt-2 pb-1 text-xs font-medium text-(--mat-sys-on-surface-variant)">
+        {{ section.label }}
+        <!-- @if ($first && !row) {
+          <span data-sensitive-data> · Limits for {{ menu.month | date:'MMM yyyy' }}</span>
+        } -->
+      </div>
+      @for (envelope of section.budgets; track envelope.id) {
+        <button mat-menu-item type="button" [disabled]="!row && !selectedExpenseCount" (click)="assignSelectedEnvelope(envelope.id, row)"
+          [class.entry-budget-selected]="assignedId === envelope.id"
+          [attr.aria-current]="assignedId === envelope.id ? 'true' : null">
+          @if (row) {
+            <mat-icon fontSet="material-symbols-outlined">{{ assignedId === envelope.id ? 'check' : 'savings' }}</mat-icon>
+          }
+          <span data-sensitive-data>{{ envelope.name }}</span> · <span data-sensitive-data>{{ envelope.budget | currency: currencyService.getSelectedCurrency() }}</span>
+          @if (envelope.isGlobal && menu.adjusted.has(envelope.id)) {
+            <span class="block text-xs text-(--mat-sys-on-surface-variant)">Adjusted for <span data-sensitive-data>{{ menu.month | date:'MMM' }}</span></span>
+          }
+        </button>
+      }
+    }
+    @if (menu.sections.length) { <mat-divider></mat-divider> }
+    <button mat-menu-item type="button" [disabled]="!row && !selectedExpenseCount" (click)="createEnvelopeForSelection(row)">
+      <mat-icon fontSet="material-symbols-outlined">add</mat-icon>Create budget…
+    </button>
+    <button mat-menu-item type="button" (click)="manageMonthlyEnvelopes()">
+      <mat-icon fontSet="material-symbols-outlined">settings</mat-icon>Manage budgets
+    </button>
+  </ng-template>
+</mat-menu>
 
 <ng-template #entryClipboardMenu let-entry="entry">
   <div cdkMenu class="entry-clipboard-menu" aria-label="Entry actions">

@@ -34,6 +34,11 @@ function entries(values) {
     }
   }
 }
+function validLimits(limits, startsIn) {
+  return limits === undefined || (object(limits) && Object.entries(limits)
+    .every(([month, limit]) => monthPattern.test(month) && (!startsIn || month >= startsIn)
+      && Number.isFinite(limit) && limit > 0));
+}
 function envelopes(values) {
   if (!Array.isArray(values)) fail('Invalid envelopes.');
   const ids = new Set(), names = new Set();
@@ -41,6 +46,8 @@ function envelopes(values) {
     if (!object(value) || typeof value.id !== 'string' || !value.id
       || typeof value.name !== 'string' || !value.name.trim()
       || (value.isGlobal != null && typeof value.isGlobal !== 'boolean')
+      || (value.startsIn !== undefined && (typeof value.startsIn !== 'string' || !monthPattern.test(value.startsIn)))
+      || !validLimits(value.limitChanges, value.startsIn) || !validLimits(value.monthlyOverrides, value.startsIn)
       || !Number.isFinite(value.budget) || value.budget <= 0
       || ids.has(value.id) || names.has(`${!!value.isGlobal}:${value.name.trim().toLowerCase()}`)) fail('Invalid or duplicate envelope.');
     ids.add(value.id); names.add(`${!!value.isGlobal}:${value.name.trim().toLowerCase()}`);
@@ -94,7 +101,12 @@ function validate(key, value) {
 }
 function canonical(key,value) {
   validate(key,value);
-  if (key === 'globalEnvelopes' && value) return value.map(item => ({id:item.id,name:item.name,budget:item.budget,isGlobal:true}));
+  if (key === 'globalEnvelopes' && value) return value.map(item => ({
+    id:item.id,name:item.name,budget:item.budget,isGlobal:true,
+    ...(item.startsIn !== undefined ? {startsIn: item.startsIn} : {}),
+    ...(Object.keys(item.limitChanges ?? {}).length ? {limitChanges: item.limitChanges} : {}),
+    ...(Object.keys(item.monthlyOverrides ?? {}).length ? {monthlyOverrides: item.monthlyOverrides} : {}),
+  }));
   if (key === 'monthlyData' && value) return Object.fromEntries(Object.entries(value).map(([month, record]) =>
     [month, { month, lastUpdated: record.lastUpdated, rawInput: record.rawInput, ...(record.envelopes?.length ? {envelopes:record.envelopes} : {}) }]));
   if (key === 'trackedCategories' && value) return { targetSurplus: value.targetSurplus, avgIncome:value.avgIncome??0,
@@ -117,7 +129,7 @@ function sourceData(data) {
   for (const record of Object.values(result.monthlyData ?? {})) {
     const available = [...globals, ...(record.envelopes ?? [])];
     if (new Set(available.map(item => item.id)).size !== available.length) fail('Duplicate envelope identity.');
-    const ids = new Set(available.map(item => item.id));
+    const ids = new Set(available.filter(item => !item.startsIn || item.startsIn <= record.month).map(item => item.id));
     if (record.rawInput.some(item => item.envelopeId && !ids.has(item.envelopeId))) fail('Missing envelope for entry.');
   }
   return result;

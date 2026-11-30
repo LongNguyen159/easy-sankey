@@ -109,6 +109,9 @@ export const expenseCategoryDetails = Object.fromEntries(
 
 export interface BudgetEnvelope {
   isGlobal?: boolean;
+  startsIn?: string;
+  limitChanges?: Record<string, number>;
+  monthlyOverrides?: Record<string, number>;
   id: string;
   name: string;
   budget: number;

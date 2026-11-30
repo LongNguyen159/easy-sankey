@@ -34,7 +34,7 @@ describe('BudgetSliderComponent', () => {
     expect(budget.budget).toBe(250);
     component.visibleSliders[0].value=300;
     await component.saveToBudgets();
-    expect(component.dataService.globalEnvelopes()).toEqual([{...budget,budget:300}]);
+    expect(component.dataService.globalEnvelopes()).toEqual([{...budget,limitChanges:{[budget.startsIn!]:300}}]);
   });
 
   it('should create', () => {
