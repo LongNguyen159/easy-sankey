@@ -2,7 +2,6 @@ import { calculateMonth, savingsRate } from '../../utils/month-calculation';
 import { SessionStore } from '../../services/session.service';
 import { CategoryService } from '../../services/category.service';
 import { ChangeDetectionStrategy, Component, computed, inject, input, OnInit, signal, TemplateRef, ViewEncapsulation } from '@angular/core';
-import { outputToObservable } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { DataService } from '../../services/data.service';
@@ -23,7 +22,6 @@ import { MatButtonModule } from '@angular/material/button';
 import { MainPageDialogComponent, type MainPageDialogData } from '../dialogs/main-page-dialog/main-page-dialog.component';
 import { EntryType } from '../models';
 import { IncomeExpenseRatioChartComponent } from "../charts/income-expense-ratio-chart/income-expense-ratio-chart.component";
-import { MatCardModule } from '@angular/material/card';
 import { MatSlideToggleModule } from '@angular/material/slide-toggle';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { CurrencyService } from '../../services/currency.service';
@@ -33,6 +31,7 @@ import { MatDividerModule } from '@angular/material/divider';
 import { SimpleMonthPickerComponent } from "../simple-month-picker/simple-month-picker.component";
 import { CategoryTrendsChartComponent, type CategoryTrendsView } from "../charts/category-trends-chart/category-trends-chart.component";
 import { IncomeSpendingTrendComponent } from "../charts/income-spending-trend/income-spending-trend.component";
+import { CategoryRegressionChartComponent } from '../charts/category-regression-chart/category-regression-chart.component';
 import { DialogsService } from '../../services/dialogs.service';
 import { PredictService } from '../../services/predict.service';
 
@@ -40,12 +39,11 @@ import { PredictService } from '../../services/predict.service';
     selector: 'app-storage-manager',
     imports: [FormsModule, MatFormFieldModule, MatIconModule, CommonModule, MatExpansionModule,
         MatSelectModule, SavingsAndSurplusLineChartComponent, MatButtonModule, IncomeExpenseRatioChartComponent,
-        MatCardModule,
         MatSlideToggleModule,
         MatTooltipModule,
         MatMenuModule, TreemapChartComponent,
         MatDividerModule,
-        SimpleMonthPickerComponent, IncomeSpendingTrendComponent, CategoryTrendsChartComponent],
+        SimpleMonthPickerComponent, IncomeSpendingTrendComponent, CategoryTrendsChartComponent, CategoryRegressionChartComponent],
     providers: [
         CurrencyPipe,
     ],
@@ -169,6 +167,24 @@ export class StorageManagerComponent extends BasePageComponent implements OnInit
 
   /** Anomalies Report, used Machine Learning and Statistic to detect Spikes and predict future values */
   private readonly anomalyReports = signal<AbnormalityAnalysis[]>([]);
+  readonly categoryReportColumns = computed(() => {
+    const showPredictions = this.showPredictions();
+    const reports = this.anomalyReports().map(category => ({
+      ...category,
+      chartData: {
+        categoryName: category.name,
+        categoryColors: category.categoryConfig,
+        rawValues: category.rawValues,
+        xAxisData: category.xAxisData,
+        details: {
+          ...category.detailedAnalysis,
+          predictedValues: showPredictions ? category.detailedAnalysis.predictedValues : null,
+        },
+      } satisfies AbnormalityChartData,
+    }));
+    const midpoint = Math.ceil(reports.length / 2);
+    return [reports.slice(0, midpoint), reports.slice(midpoint)];
+  });
   anomalyReportsExpanded: boolean = false;
 
 
@@ -601,32 +617,6 @@ export class StorageManagerComponent extends BasePageComponent implements OnInit
     });
   }
 
-  /** Plot the raw values & fitted values of the selected category.
-   * @param categoryName: string: Name of the category (raw, with system prefix to pinpoint instead of confusion)
-   */
-  getCategoryPlotData(categoryName: string) {
-    const matchingCategory = this.anomalyReports().find(category => category.categoryName === categoryName);
-
-    if (!matchingCategory) {
-      return;
-    }
-
-    // Extract raw values & fitted values and open the dialog to plot them.
-    const chartData: AbnormalityChartData = {
-      categoryName: this.categoryService.label(categoryName),
-      rawValues: matchingCategory.rawValues,
-      xAxisData: matchingCategory.xAxisData,
-      details: {
-        ...matchingCategory.detailedAnalysis,
-        predictedValues: this.showPredictions() ? matchingCategory.detailedAnalysis.predictedValues : null,
-      },
-    }
-    const dialogRef = this.dialogService.openPatternAnalysisDialog(chartData);
-    outputToObservable(dialogRef.componentInstance.monthSelected)
-      .pipe(takeUntil(this.componentDestroyed$))
-      .subscribe(month => this.getMonthsDetails(month, categoryName));
-  }
-
   protected regularExpenses(month: SingleMonthData): number {
     return month.totalExpenses - (month.savings?.investments ?? 0);
   }
@@ -987,16 +977,6 @@ export class StorageManagerComponent extends BasePageComponent implements OnInit
   }
 
   //#region Getters
-
-  /** Display first half and second half in the template */
-  get firstHalf() {
-    return this.anomalyReports().slice(0, Math.ceil(this.anomalyReports().length / 2));
-  }
-
-  get secondHalf() {
-    return this.anomalyReports().slice(Math.ceil(this.anomalyReports().length / 2));
-  }
-
 
   getAnomaliesConfig(type: AbnormalityType) {
     return AbnormalityConfig[type];

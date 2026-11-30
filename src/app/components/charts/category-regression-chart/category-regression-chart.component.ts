@@ -37,7 +37,7 @@ export class CategoryRegressionChartComponent extends BaseChartComponent impleme
 
   insights: string = ''
   trendDescription: string;
-  isBoundSelected: boolean = true;
+  isBoundSelected: boolean = false;
 
   trendMap: { [key: string]: string } = {
     'upward': 'Increasing',
@@ -56,6 +56,13 @@ export class CategoryRegressionChartComponent extends BaseChartComponent impleme
     super.onChartInit(chart);
     this.bindMonthSelection(chart, index => this.chartData.xAxisData[index],
       month => this.monthSelected.emit(month));
+  }
+
+  private get categoryColor(): string {
+    const colors = this.chartData?.categoryColors;
+    return this.colorService.isDarkMode()
+      ? colors?.colorDark ?? '#ff7f50'
+      : colors?.colorLight ?? '#ff6f00';
   }
 
   getBaseOption(): EChartsOption {
@@ -85,7 +92,7 @@ export class CategoryRegressionChartComponent extends BaseChartComponent impleme
         data: [{
           name: 'Actual Spending',
           itemStyle: {
-            color: this.colorService.isDarkMode() ? '#ff7f50' : '#ff6f00',
+            color: this.categoryColor,
           },
         }, {
           name: 'Forecast',
@@ -243,11 +250,11 @@ export class CategoryRegressionChartComponent extends BaseChartComponent impleme
           data: rawDataMapped,
           showSymbol: false,
           itemStyle: {
-            color: this.colorService.isDarkMode() ? '#ff7f50' : '#ff6f00', // Orange for both dark and light modes
+            color: this.categoryColor,
           },
           lineStyle: {
             width: 2,
-            color: this.colorService.isDarkMode() ? '#ff7f50' : '#ff6f00',
+            color: this.categoryColor,
           },
         },
         // {
@@ -317,12 +324,12 @@ export class CategoryRegressionChartComponent extends BaseChartComponent impleme
           showSymbol: false,
           itemStyle: {
             borderType: 'dashed',
-            color: this.colorService.isDarkMode() ? '#ff7f50' : '#ff6f00',
+            color: this.categoryColor,
           },
           lineStyle: {
             width: 2,
             type: 'dashed',
-            color: this.colorService.isDarkMode() ? '#ff7f50' : '#ff6f00',
+            color: this.categoryColor,
           },
         },
 
@@ -344,6 +351,10 @@ export class CategoryRegressionChartComponent extends BaseChartComponent impleme
           showSymbol: false,
           z: -1
         },
+        this.getForecastAreaSeries(
+          nextMonths.length ? actualMonths.at(-1) : undefined,
+          nextMonths.at(-1),
+        ),
       ]
     }
   }

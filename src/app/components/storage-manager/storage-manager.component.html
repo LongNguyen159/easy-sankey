@@ -176,147 +176,79 @@
               </button>
             </div>
 
-            @if (firstHalf.length == 0 || secondHalf.length == 0) {
+            @if (categoryReportColumns()[0].length === 0) {
               <p class="text-center">
                 No anomalies detected.
               </p>
             }
-            <div class="grid grid-cols-2 gap-4">
-              <!-- Left Column (1st Set of Categories) -->
-              <div class="w-full flex flex-col gap-3">
-                @for (category of firstHalf; track $index) {
-                  <mat-expansion-panel class="no-shadows" [expanded]="anomalyReportsExpanded">
-                    <mat-expansion-panel-header class="custom-header">
-                      <mat-panel-title class="text-xl!">
-                        <div class="flex flex-row items-center gap-2">
-                          <span class="flex flex-row items-center">
-                            <mat-icon fontSet="material-symbols-outlined" [ngStyle]="{ color: colorService.isDarkMode() ? $safeNavigationMigration(category.categoryConfig?.colorDark) : $safeNavigationMigration(category.categoryConfig?.colorLight) }">{{ category.categoryConfig?.icon }}</mat-icon>
-                          </span>
-                          <span class="flex flex-row items-center"><span data-sensitive-data>{{ category.name }}</span></span>
-                        </div>
-                      </mat-panel-title>
-                      @if (category.averageSpending && category.averageSpending > 0) {
-                        <mat-panel-description>Monthly average: <span data-sensitive-data>{{ category.averageSpending | currency: currencyService.getSelectedCurrency() }}</span></mat-panel-description>
-                      }
-                    </mat-expansion-panel-header>
-
-                    <mat-card-content>
-                      <div class="flex flex-row w-full justify-start pb-2">
-                        <button mat-button (click)="$event.stopPropagation(); getCategoryPlotData(category.categoryName)">
-                          Show Analysis
-                        </button>
-                      </div>
-                      <table class="w-full border-collapse border-spacing-0 border border-gray-300 dark:border-gray-700">
-                        @if (category.abnormalities && category.abnormalities.length > 0) {
-                          <thead>
-                            <tr>
-                              <th class="px-4 py-2 text-left border-b border-gray-300 dark:border-gray-700">Type</th>
-                              <th class="px-4 py-2 text-left border-b border-gray-300 dark:border-gray-700">Description</th>
-                            </tr>
-                          </thead>
-                        } @else {
-                          <p class="text-center">
-                            No anomalies detected.
-                          </p>
+            <div class="grid grid-cols-1 gap-4 lg:grid-cols-2">
+              @for (column of categoryReportColumns(); track $index) {
+                <div class="min-w-0 flex flex-col gap-3">
+                  @for (category of column; track category.categoryName) {
+                    <mat-expansion-panel class="no-shadows" [expanded]="anomalyReportsExpanded">
+                      <mat-expansion-panel-header class="custom-header">
+                        <mat-panel-title class="text-xl!">
+                          <div class="flex flex-row items-center gap-2">
+                            <span class="flex flex-row items-center">
+                              <mat-icon fontSet="material-symbols-outlined" [ngStyle]="{ color: colorService.isDarkMode() ? $safeNavigationMigration(category.categoryConfig?.colorDark) : $safeNavigationMigration(category.categoryConfig?.colorLight) }">{{ category.categoryConfig?.icon }}</mat-icon>
+                            </span>
+                            <span class="flex flex-row items-center"><span data-sensitive-data>{{ category.name }}</span></span>
+                          </div>
+                        </mat-panel-title>
+                        @if (category.averageSpending && category.averageSpending > 0) {
+                          <mat-panel-description>Monthly average: <span data-sensitive-data>{{ category.averageSpending | currency: currencyService.getSelectedCurrency() }}</span></mat-panel-description>
                         }
-                        <tbody>
-                          @for (abnormality of category.abnormalities; track $index) {
-                            <tr [ngClass]="{
-                                  'bg-gray-100': !colorService.isDarkMode(),
-                                  'odd:bg-gray-200': !colorService.isDarkMode(),
-                                  'even:bg-white': !colorService.isDarkMode(),
+                      </mat-expansion-panel-header>
 
-                                  'bg-gray-800': colorService.isDarkMode(),
-                                  'odd:bg-gray-700': colorService.isDarkMode(),
-                                  'even:bg-gray-900': colorService.isDarkMode()
-                                }">
-                              <td class="px-4 py-2 flex items-center gap-2">
-                                <mat-icon
-                                  fontSet="material-symbols-outlined"
-                                  [ngStyle]="{ color: colorService.isDarkMode() ? $safeNavigationMigration(abnormality.config?.colorDark) : $safeNavigationMigration(abnormality.config?.colorLight) }">
-                                  {{ abnormality.config?.icon }}
-                                </mat-icon>
-                                <strong>{{ abnormality.type }}</strong>
-                              </td>
-                              <td class="px-4 py-2">
-                                <span class="whitespace-pre-line"><span data-sensitive-data>{{ abnormality.description }}</span></span>
-                              </td>
-                            </tr>
+                      <ng-template matExpansionPanelContent>
+                        <app-category-regression-chart class="block mb-4"
+                          [chartData]="category.chartData"
+                          (monthSelected)="getMonthsDetails($event, category.categoryName)">
+                        </app-category-regression-chart>
+                        <table class="w-full border-collapse border-spacing-0 border border-gray-300 dark:border-gray-700">
+                          @if (category.abnormalities && category.abnormalities.length > 0) {
+                            <thead>
+                              <tr>
+                                <th class="px-4 py-2 text-left border-b border-gray-300 dark:border-gray-700">Type</th>
+                                <th class="px-4 py-2 text-left border-b border-gray-300 dark:border-gray-700">Description</th>
+                              </tr>
+                            </thead>
+                          } @else {
+                            <p class="text-center">
+                              No anomalies detected.
+                            </p>
                           }
-                        </tbody>
-                      </table>
-                    </mat-card-content>
-                  </mat-expansion-panel>
-                }
-              </div>
+                          <tbody>
+                            @for (abnormality of category.abnormalities; track $index) {
+                              <tr [ngClass]="{
+                                    'bg-gray-100': !colorService.isDarkMode(),
+                                    'odd:bg-gray-200': !colorService.isDarkMode(),
+                                    'even:bg-white': !colorService.isDarkMode(),
 
-              <!-- Right Column (2nd Set of Categories) -->
-              <div class="w-full flex flex-col gap-3">
-                @for (category of secondHalf; track $index) {
-                  <mat-expansion-panel class="no-shadows" [expanded]="anomalyReportsExpanded">
-                    <mat-expansion-panel-header class="custom-header">
-                      <mat-panel-title class="text-xl!">
-                        <div class="flex flex-row items-center gap-2">
-                          <span class="flex flex-row items-center">
-                            <mat-icon fontSet="material-symbols-outlined" [ngStyle]="{ color: colorService.isDarkMode() ? $safeNavigationMigration(category.categoryConfig?.colorDark) : $safeNavigationMigration(category.categoryConfig?.colorLight) }">{{ category.categoryConfig?.icon }}</mat-icon>
-                          </span>
-                          <span class="flex flex-row items-center"><span data-sensitive-data>{{ category.name }}</span></span>
-                        </div>
-                      </mat-panel-title>
-                      @if (category.averageSpending && category.averageSpending > 0) {
-                        <mat-panel-description>Monthly average: <span data-sensitive-data>{{ category.averageSpending | currency: currencyService.getSelectedCurrency() }}</span></mat-panel-description>
-                      }
-                    </mat-expansion-panel-header>
-
-                    <mat-card-content>
-                      <div class="flex flex-row w-full justify-start pb-2">
-                        <button mat-button (click)="$event.stopPropagation(); getCategoryPlotData(category.categoryName)">
-                          Show Analysis
-                        </button>
-                      </div>
-                      <table class="w-full border-collapse border-spacing-0 border border-gray-300 dark:border-gray-700">
-                        @if (category.abnormalities && category.abnormalities.length > 0) {
-                          <thead>
-                            <tr>
-                              <th class="px-4 py-2 text-left border-b border-gray-300 dark:border-gray-700">Type</th>
-                              <th class="px-4 py-2 text-left border-b border-gray-300 dark:border-gray-700">Description</th>
-                            </tr>
-                          </thead>
-                        } @else {
-                          <p class="text-center">
-                            No anomalies detected.
-                          </p>
-                        }
-                        <tbody>
-                          @for (abnormality of category.abnormalities; track $index) {
-                            <tr [ngClass]="{
-                                  'bg-gray-100': !colorService.isDarkMode(),
-                                  'odd:bg-gray-200': !colorService.isDarkMode(),
-                                  'even:bg-white': !colorService.isDarkMode(),
-
-                                  'bg-gray-800': colorService.isDarkMode(),
-                                  'odd:bg-gray-700': colorService.isDarkMode(),
-                                  'even:bg-gray-900': colorService.isDarkMode()
-                                }">
-                              <td class="px-4 py-2 flex items-center gap-2">
-                                <mat-icon
-                                  fontSet="material-symbols-outlined"
-                                  [ngStyle]="{ color: colorService.isDarkMode() ? $safeNavigationMigration(abnormality.config?.colorDark) : $safeNavigationMigration(abnormality.config?.colorLight) }">
-                                  {{ abnormality.config?.icon }}
-                                </mat-icon>
-                                <strong>{{ abnormality.type }}</strong>
-                              </td>
-                              <td class="px-4 py-2">
-                                <span class="whitespace-pre-line"><span data-sensitive-data>{{ abnormality.description }}</span></span>
-                              </td>
-                            </tr>
-                          }
-                        </tbody>
-                      </table>
-                    </mat-card-content>
-                  </mat-expansion-panel>
-                }
-              </div>
+                                    'bg-gray-800': colorService.isDarkMode(),
+                                    'odd:bg-gray-700': colorService.isDarkMode(),
+                                    'even:bg-gray-900': colorService.isDarkMode()
+                                  }">
+                                <td class="px-4 py-2 flex items-center gap-2">
+                                  <mat-icon
+                                    fontSet="material-symbols-outlined"
+                                    [ngStyle]="{ color: colorService.isDarkMode() ? $safeNavigationMigration(abnormality.config?.colorDark) : $safeNavigationMigration(abnormality.config?.colorLight) }">
+                                    {{ abnormality.config?.icon }}
+                                  </mat-icon>
+                                  <strong>{{ abnormality.type }}</strong>
+                                </td>
+                                <td class="px-4 py-2">
+                                  <span class="whitespace-pre-line"><span data-sensitive-data>{{ abnormality.description }}</span></span>
+                                </td>
+                              </tr>
+                            }
+                          </tbody>
+                        </table>
+                      </ng-template>
+                    </mat-expansion-panel>
+                  }
+                </div>
+              }
             </div>
           </section>
         </div>
