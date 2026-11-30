@@ -84,6 +84,7 @@ export class CategoryTrendsChartComponent extends BaseChartComponent implements 
       },
       legend: {
         type: 'scroll',
+        icon: this.categoryView === 'stacked-area' ? 'roundRect' : undefined,
         itemGap: 22, // Space between legend items
         width: '80%',
         padding: 12,
