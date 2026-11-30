@@ -6,7 +6,7 @@
     </div>
   </div>
 }
-<div [formGroup]="linkForm" class="link-form-container" [cdkContextMenuTriggerFor]="entryClipboardMenu">
+<div [formGroup]="linkForm" class="link-form-container">
 
   <!-- INPUT LIST ACTIONS BAR CONTAINER -->
   <div class="entry-toolbar-container sticky z-50 top-0 material-background-dialog-custom">
@@ -392,7 +392,12 @@
 </ng-template>
 
 <ng-template #entryClipboardMenu let-entry="entry">
-  <div cdkMenu class="entry-clipboard-menu" aria-label="Entry clipboard">
+  <div cdkMenu class="entry-clipboard-menu" aria-label="Entry actions">
+    <button mat-menu-item cdkMenuItem type="button" [disabled]="bulkBusy()"
+      (cdkMenuItemTriggered)="addLink()">
+      <mat-icon fontSet="material-symbols-outlined">add</mat-icon>Add new entries
+    </button>
+    <mat-divider></mat-divider>
     @if (entry) {
       @let entryName = entry.get('target')?.value?.trim() || 'Unnamed entry';
       <button mat-menu-item cdkMenuItem type="button" [disabled]="bulkBusy()"

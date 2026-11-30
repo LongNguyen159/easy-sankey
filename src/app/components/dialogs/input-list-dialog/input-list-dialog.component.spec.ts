@@ -32,6 +32,21 @@ describe('InputListDialogComponent', () => {
     expect(component).toBeTruthy();
   });
 
+  it('opens the clipboard menu from empty dialog space', async () => {
+    await TestBed.inject(DataService).ready;
+    fixture.detectChanges();
+
+    const event = new MouseEvent('contextmenu', { bubbles: true, cancelable: true, button: 2 });
+    fixture.nativeElement.querySelector('mat-dialog-content').dispatchEvent(event);
+    fixture.detectChanges();
+
+    expect(event.defaultPrevented).toBeTrue();
+    const menu = document.querySelector('[role="menu"][aria-label="Entry actions"]');
+    expect(menu?.querySelector('button')?.textContent).toContain('Add new entries');
+    expect(menu?.textContent).toContain('Paste');
+    expect(menu?.querySelector('button[disabled]')?.textContent).toContain('Copy all entries');
+  });
+
   it('renders the title and entry rows after asynchronous data arrives without another click', async () => {
     const data = TestBed.inject(DataService);
     await data.ready;

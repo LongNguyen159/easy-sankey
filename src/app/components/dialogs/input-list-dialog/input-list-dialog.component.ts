@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject, OnInit } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
+import { CdkContextMenuTrigger } from '@angular/cdk/menu';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDialogModule, MatDialogRef } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
@@ -15,7 +16,7 @@ import { RoutePath } from '../../models';
 
 @Component({
     selector: 'app-input-list-dialog',
-    imports: [MatButtonModule, MatDialogModule, MatIconModule, InputListComponent],
+    imports: [CdkContextMenuTrigger, MatButtonModule, MatDialogModule, MatIconModule, InputListComponent],
     templateUrl: './input-list-dialog.component.html',
     styleUrl: './input-list-dialog.component.scss',
     changeDetection: ChangeDetectionStrategy.OnPush

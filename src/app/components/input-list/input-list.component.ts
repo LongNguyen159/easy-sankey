@@ -5,7 +5,7 @@ import { LiveAnnouncer } from '@angular/cdk/a11y';
 import { Clipboard } from '@angular/cdk/clipboard';
 import { CdkMenuModule } from '@angular/cdk/menu';
 import { CdkDrag, CdkDragDrop, CdkDragHandle, CdkDropList, moveItemInArray } from '@angular/cdk/drag-drop';
-import { afterNextRender, Component, computed, DestroyRef, ElementRef, inject, Injector, signal, OnDestroy, OnInit, QueryList, TemplateRef, ViewChild, ViewChildren, ViewEncapsulation, ChangeDetectionStrategy } from '@angular/core';
+import { afterNextRender, Component, computed, DestroyRef, ElementRef, inject, Injector, signal, OnDestroy, OnInit, QueryList, TemplateRef, ViewChild, ViewChildren, viewChild, ViewEncapsulation, ChangeDetectionStrategy } from '@angular/core';
 import {MatButtonModule} from '@angular/material/button';
 import { DataService } from '../../services/data.service';
 import { MonthlyData, SingleMonthData } from '../models';
@@ -124,6 +124,7 @@ enum ErrorType {
  */
 
 export class InputListComponent extends BasePageComponent implements OnInit, OnDestroy {
+  readonly entryClipboardMenu = viewChild<TemplateRef<unknown>>('entryClipboardMenu');
   protected readonly preferences = inject(SettingsService);
   protected readonly currencyService = inject(CurrencyService);
 
