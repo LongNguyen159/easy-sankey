@@ -1,5 +1,6 @@
 /* Global Imports */
 @use '@angular/material' as mat;
+@use 'app/components/input-list/entry-list';
 @import 'material-symbols/outlined.css';
 
 /* Material Theme Definitions */
@@ -180,6 +181,20 @@ html {
   position: sticky;
   top: 0;
   z-index: 999;
+}
+
+.app-navbar-surface {
+  isolation: isolate;
+
+  &::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    background-color: color-mix(in srgb, var(--app-page-background) 85%, transparent);
+    backdrop-filter: blur(4px);
+  }
 }
 
 /* Text Colors */
