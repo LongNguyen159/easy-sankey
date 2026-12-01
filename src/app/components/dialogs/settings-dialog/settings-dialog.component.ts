@@ -138,7 +138,6 @@ export class SettingsDialogComponent implements OnInit{
       }
 
       this.sessionStore.delete('copiedLinks');
-      this.sessionStore.delete('isFormatBigNumbers');
       if (location.protocol === 'file:') {
         location.replace(new URL('index.html', document.baseURI));
       } else {

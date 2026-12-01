@@ -288,6 +288,7 @@ export interface AbnormalityChartData {
   xAxisData: string[];
   categoryName: string
   categoryColors?: Pick<ExpenseCategoryDetails, 'colorLight' | 'colorDark'>;
+  spikeMonths?: string[];
   details: TrendAnalysis
 }
 

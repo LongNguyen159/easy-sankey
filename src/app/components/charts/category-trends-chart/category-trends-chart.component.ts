@@ -7,6 +7,11 @@ import { MonthlyTrendChartData } from '../../models';
 import { CurrencyPipe } from '@angular/common';
 import { CurrencyService } from '../../../services/currency.service';
 
+export interface CategoryTrendSelection {
+  categoryId: string;
+  month?: string;
+}
+
 export type CategoryTrendsView = 'stacked-bars' | 'span-bars' | 'stacked-area';
 
 @Component({
@@ -21,7 +26,7 @@ export type CategoryTrendsView = 'stacked-bars' | 'span-bars' | 'stacked-area';
 })
 export class CategoryTrendsChartComponent extends BaseChartComponent implements OnChanges {
   @Input() chartData: Pick<MonthlyTrendChartData, 'month' | 'isPrediction' | 'isMissing' | 'categories'>[] = [];
-  readonly monthSelected = output<string>();
+  readonly categorySelected = output<CategoryTrendSelection>();
 
   @Input() categoryView: CategoryTrendsView = 'stacked-bars';
 
@@ -42,10 +47,14 @@ export class CategoryTrendsChartComponent extends BaseChartComponent implements 
 
   override onChartInit(chart: EChartsType): void {
     super.onChartInit(chart);
-    this.bindMonthSelection(chart, index => {
-      const entry = this.chartData[index];
-      return entry && !entry.isPrediction && !entry.isMissing ? entry.month : undefined;
-    }, month => this.monthSelected.emit(month));
+    chart.on('click', 'series', ({ seriesType, seriesName, dataIndex, event }) => {
+      if ((seriesType !== 'bar' && seriesType !== 'line') || seriesName === undefined) return;
+
+      // Area clicks identify the series but have no data index.
+      const monthIndex = dataIndex ?? (event && chart.convertFromPixel({ xAxisIndex: 0 }, event.offsetX));
+      const month = typeof monthIndex === 'number' ? this.chartData[monthIndex]?.month : undefined;
+      this.categorySelected.emit({ categoryId: seriesName, month });
+    });
   }
 
   getBaseOptions(): EChartsOption {
@@ -268,6 +277,7 @@ export class CategoryTrendsChartComponent extends BaseChartComponent implements 
         return {
           name: category,
           type: 'line',
+          triggerEvent: true,
           stack: 'categories',
           showSymbol: false,
           itemStyle: { color },

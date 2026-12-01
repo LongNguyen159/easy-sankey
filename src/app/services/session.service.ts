@@ -5,7 +5,6 @@ interface SessionSchema {
     copiedLinks: UserDefinedLink[];
     copiedEnvelopes: BudgetEnvelope[];
     copiedSourceMonth: string;
-    isFormatBigNumbers: boolean;
 }
 @Injectable({ providedIn: 'root' })
 export class SessionStore {

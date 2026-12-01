@@ -1,11 +1,16 @@
 import { calculateMonth } from '../../utils/month-calculation';
-import { EntryType } from '../models';
+import { EntryType, ExpenseCategory } from '../models';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { DatePipe } from '@angular/common';
 import { provideRouter } from '@angular/router';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { provideTestDatabase } from '../../testing/database';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
+import { MatSelectHarness } from '@angular/material/select/testing';
+import { By } from '@angular/platform-browser';
+import { CategoryService } from '../../services/category.service';
+import { CategoryRegressionChartComponent } from '../charts/category-regression-chart/category-regression-chart.component';
 
 import { StorageManagerComponent } from './storage-manager.component';
 
@@ -27,6 +32,44 @@ describe('StorageManagerComponent', () => {
 
   it('should create', () => {
     expect(component).toBeTruthy();
+  });
+
+  it('updates the individual spending chart when a category is searched and selected', async () => {
+    await fixture.whenStable();
+    component.showPredictions.set(false);
+    const categories = TestBed.inject(CategoryService);
+    await categories.move(ExpenseCategory.Groceries, 0);
+    component.allMonthsData = {
+      '2025-01': calculateMonth([
+        { id: 'rent', target: 'Rent', type: EntryType.Expense, value: 500, source: ExpenseCategory.Housing },
+        { id: 'groceries', target: 'Groceries', type: EntryType.Expense, value: 80, source: ExpenseCategory.Groceries },
+      ], '2025-01', '-', id => !!categories.get(id)),
+    };
+    await component.populateChartData(['2025-01']);
+    fixture.detectChanges();
+
+    const loader = TestbedHarnessEnvironment.loader(fixture);
+    const picker = await loader.getHarness(MatSelectHarness.with({ selector: '[aria-label="Spending category"]' }));
+    await picker.open();
+    const categoryOptions = await picker.getOptions({ text: /Groceries|Housing/ });
+    expect(await categoryOptions[0].getText()).toContain('Groceries & Essentials');
+    expect(await categoryOptions[1].getText()).toContain('Housing');
+    await (await picker.getOptions({ text: /Housing/ }))[0].click();
+    await picker.open();
+    const search = document.querySelector<HTMLInputElement>('ngx-mat-select-search input')!;
+    search.value = 'gro';
+    search.dispatchEvent(new Event('input'));
+    const matches = await picker.getOptions({ text: /Groceries/ });
+    expect(matches.length).toBe(1);
+    expect(await picker.getOptions({ text: /Housing/ })).toHaveSize(0);
+    await matches[0].click();
+
+    const chart: CategoryRegressionChartComponent = fixture.debugElement.query(By.directive(CategoryRegressionChartComponent)).componentInstance;
+    expect(await picker.getValueText()).toContain('Groceries');
+    expect(chart.chartData.rawValues).toEqual([80]);
+    expect(chart.mergeOption.series).toEqual(jasmine.arrayContaining([
+      jasmine.objectContaining({ name: 'Actual Spending', data: [[0, 80]], showSymbol: true }),
+    ]));
   });
 
   it('excludes investments from expenses while retaining them in cash surplus and weighted savings', async () => {

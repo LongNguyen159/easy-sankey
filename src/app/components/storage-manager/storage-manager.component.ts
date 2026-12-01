@@ -1,47 +1,44 @@
 import { calculateMonth, savingsRate } from '../../utils/month-calculation';
-import { SessionStore } from '../../services/session.service';
 import { CategoryService } from '../../services/category.service';
 import { ChangeDetectionStrategy, Component, computed, inject, input, OnInit, signal, TemplateRef, ViewEncapsulation } from '@angular/core';
-import { FormsModule } from '@angular/forms';
+import { FormControl, FormsModule, ReactiveFormsModule } from '@angular/forms';
+import { toSignal } from '@angular/core/rxjs-interop';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { DataService } from '../../services/data.service';
 import { Abnormality, AbnormalityAnalysis, AbnormalityChartData, AbnormalityConfig, AbnormalityType, ForecastData, MonthlyData, SingleMonthData, TreeNode, MonthlyTrendChartData } from '../models';
 import { MatIconModule } from '@angular/material/icon';
 import { CommonModule, CurrencyPipe } from '@angular/common';
-import { MatExpansionModule } from '@angular/material/expansion';
+import { NgxMatSelectSearchModule } from 'ngx-mat-select-search';
 import { ColorService } from '../../services/color.service';
 import { UiService } from '../../services/ui.service';
-import { MatDialog } from '@angular/material/dialog';
+import { MatDialog, MatDialogModule } from '@angular/material/dialog';
 import { ConfirmDialogData } from '../dialogs/confirm-dialog/confirm-dialog.component';
 import { MatSelectModule } from '@angular/material/select';
-import { detectAbnormalities, formatBigNumber, formatYYYYMMtoDate, getNextMonths, MONTHS_TO_PREDICT, parseLocaleStringToNumber, sortYearsDescending } from '../../utils/utils';
+import { detectAbnormalities, formatYYYYMMtoDate, getNextMonths, MONTHS_TO_PREDICT, parseLocaleStringToNumber } from '../../utils/utils';
 import { SavingsAndSurplusLineChartComponent } from "../charts/savings-and-surplus-line-chart/savings-and-surplus-line-chart.component";
 import { forkJoin, of, Subscription, takeUntil } from 'rxjs';
 import { BasePageComponent } from '../../base-components/base-page/base-page.component';
 import { MatButtonModule } from '@angular/material/button';
+import { MatButtonToggleModule } from '@angular/material/button-toggle';
 import { MainPageDialogComponent, type MainPageDialogData } from '../dialogs/main-page-dialog/main-page-dialog.component';
-import { EntryType } from '../models';
-import { IncomeExpenseRatioChartComponent } from "../charts/income-expense-ratio-chart/income-expense-ratio-chart.component";
 import { MatSlideToggleModule } from '@angular/material/slide-toggle';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { CurrencyService } from '../../services/currency.service';
-import { MatMenuModule } from '@angular/material/menu';
 import { TreemapChartComponent } from "../charts/treemap-chart/treemap-chart.component";
 import { MatDividerModule } from '@angular/material/divider';
 import { SimpleMonthPickerComponent } from "../simple-month-picker/simple-month-picker.component";
-import { CategoryTrendsChartComponent, type CategoryTrendsView } from "../charts/category-trends-chart/category-trends-chart.component";
+import { CategoryTrendsChartComponent, type CategoryTrendsView, type CategoryTrendSelection } from "../charts/category-trends-chart/category-trends-chart.component";
 import { IncomeSpendingTrendComponent } from "../charts/income-spending-trend/income-spending-trend.component";
 import { CategoryRegressionChartComponent } from '../charts/category-regression-chart/category-regression-chart.component';
-import { DialogsService } from '../../services/dialogs.service';
 import { PredictService } from '../../services/predict.service';
 
 @Component({
     selector: 'app-storage-manager',
-    imports: [FormsModule, MatFormFieldModule, MatIconModule, CommonModule, MatExpansionModule,
-        MatSelectModule, SavingsAndSurplusLineChartComponent, MatButtonModule, IncomeExpenseRatioChartComponent,
+    imports: [FormsModule, MatFormFieldModule, MatIconModule, CommonModule, ReactiveFormsModule, NgxMatSelectSearchModule,
+        MatSelectModule, SavingsAndSurplusLineChartComponent, MatButtonModule, MatButtonToggleModule, MatDialogModule,
         MatSlideToggleModule,
         MatTooltipModule,
-        MatMenuModule, TreemapChartComponent,
+        TreemapChartComponent,
         MatDividerModule,
         SimpleMonthPickerComponent, IncomeSpendingTrendComponent, CategoryTrendsChartComponent, CategoryRegressionChartComponent],
     providers: [
@@ -56,48 +53,22 @@ export class StorageManagerComponent extends BasePageComponent implements OnInit
   readonly navbarTemplate = input<TemplateRef<{ $implicit: TemplateRef<unknown>; hasPeriod: boolean }>>();
 
   private readonly minimumForecastMonths = 11;
-  private readonly sessionStore = inject(SessionStore);
   dataService = inject(DataService);
   colorService = inject(ColorService);
   uiService = inject(UiService);
   dialog = inject(MatDialog);
   currencyPipe = inject(CurrencyPipe);
   currencyService = inject(CurrencyService);
-  dialogService = inject(DialogsService)
   predictionService = inject(PredictService)
 
   /** Months data stored in local storage */
   allMonthsData: MonthlyData = {};
 
-  /** Extract stored months and years */
+  /** Extract stored months */
   storedMonths: string[] = [];
-  storedYears: string[] = [];
-
-  /** Explained in ngOnInit. */
-  selectedYear: string = '';
 
   selectedOption: string = '3-months'; // Default selection for the dropdown
-  
-  entryTypeEnums = EntryType;
 
-  /** Display settings.
-   * Format big numbers: Whether to format large numbers with K, M, B (minimum value: 10K)
-   * Scale bar chart: Whether to scale the bar chart across all months to have the same xAxis for visual comparison.
-   * Highlight surplus: Whether to highlight surplus in green (positive) or red (negative).
-   */
-  isFormatBigNumbers: boolean = false;
-  isBarChartScaled: boolean = true;
-  isHighlightSurplus: boolean = false;
-
-  /** Display settings for the charts.
-   * Show income growth: Whether to show the income growth chart.
-   **/
-  showIncomeGrowth: boolean = true
-  readonly categoryTrendViews = {
-    'stacked-bars': { label: 'Stacked bars', icon: 'stacked_bar_chart' },
-    'span-bars': { label: 'Span categories', icon: 'bar_chart_4_bars' },
-    'stacked-area': { label: 'Stacked area', icon: 'area_chart' },
-  } satisfies Record<CategoryTrendsView, { label: string; icon: string }>;
   categoryTrendView: CategoryTrendsView = 'stacked-bars';
 
   /** Available time frame options for the dropdown menu */
@@ -162,39 +133,46 @@ export class StorageManagerComponent extends BasePageComponent implements OnInit
   totalNetIncome: number = 0;
   totalExpenses: number = 0;
 
-  /** Show report section */
-  showReports: boolean = false;
-
   /** Anomalies Report, used Machine Learning and Statistic to detect Spikes and predict future values */
   private readonly anomalyReports = signal<AbnormalityAnalysis[]>([]);
-  readonly categoryReportColumns = computed(() => {
+  readonly categoryReports = computed(() => {
     const showPredictions = this.showPredictions();
-    const reports = this.anomalyReports().map(category => ({
-      ...category,
-      chartData: {
-        categoryName: category.name,
-        categoryColors: category.categoryConfig,
-        rawValues: category.rawValues,
-        xAxisData: category.xAxisData,
-        details: {
-          ...category.detailedAnalysis,
-          predictedValues: showPredictions ? category.detailedAnalysis.predictedValues : null,
-        },
-      } satisfies AbnormalityChartData,
-    }));
-    const midpoint = Math.ceil(reports.length / 2);
-    return [reports.slice(0, midpoint), reports.slice(midpoint)];
+    const categoryOrder = new Map(this.categoryService.categories().map(({ value }, index) => [value, index]));
+    const position = (id: string) => categoryOrder.get(id) ?? categoryOrder.size;
+    return [...this.anomalyReports()]
+      .sort((left, right) => position(left.categoryName) - position(right.categoryName))
+      .map(category => ({
+        ...category,
+        chartData: {
+          categoryName: category.name,
+          categoryColors: category.categoryConfig,
+          rawValues: category.rawValues,
+          xAxisData: category.xAxisData,
+          spikeMonths: category.abnormalities
+            .filter(finding => finding.type === AbnormalityType.Spike)
+            .flatMap(finding => finding.month ? [finding.month] : []),
+          details: {
+            ...category.detailedAnalysis,
+            predictedValues: showPredictions ? category.detailedAnalysis.predictedValues : null,
+          },
+        } satisfies AbnormalityChartData,
+      }));
   });
-  anomalyReportsExpanded: boolean = false;
 
 
-  /** Cache month infos to avoid repeated processing. If data changes (hasDataChanged = true on subscription changes),
-   * we will re-process the data.
-   */
+  readonly categorySearch = new FormControl('', { nonNullable: true });
+  private readonly categorySearchValue = toSignal(this.categorySearch.valueChanges, { initialValue: '' });
+  readonly selectedCategoryId = signal('');
+  readonly filteredCategoryReports = computed(() => {
+    const query = this.categorySearchValue().trim().toLocaleLowerCase();
+    return this.categoryReports().filter(category => category.name.toLocaleLowerCase().includes(query));
+  });
+  readonly selectedCategoryReport = computed(() => {
+    const reports = this.categoryReports();
+    return this.getCategoryReport(this.selectedCategoryId()) ?? reports[0];
+  });
+
   private readonly categoryService = inject(CategoryService);
-  private monthInfoCache: { [key: string]: { name: string, type: string, value: number }[] } = {};
-  hasDataChanged: boolean = false;
-
 
   async ngOnInit(): Promise<void> {
     /** Get all months data and refresh data if input changes */
@@ -205,27 +183,14 @@ export class StorageManagerComponent extends BasePageComponent implements OnInit
     })
     
     this.refreshData();
-    this.loadFormatBigNumbersState();
-    this.storedYears = this.getStoredYears();
     await this.filterMonths(); // Initially filter based on the default option
-
-    /** Sole purpose is to expand the panel if it matches the selected year in date picker */
-    this.selectedYear = this.dataService.selectedActiveDate.getFullYear().toString();    
   }
 
 
   //#region Retrieve Data
   /** Refresh data by get stored months again. */
   refreshData() {
-    this.hasDataChanged = true;
     this.storedMonths = Object.keys(this.allMonthsData);
-    this.storedYears = this.getStoredYears();
-  }
-
-  getStoredYears(): string[] {
-    const years = Object.keys(this.allMonthsData).map(month => month.split('-')[0]);
-    const sortedYears = sortYearsDescending(Array.from(new Set(years))); 
-    return sortedYears
   }
 
   getStoredMonths(): { [key: string]: string[] } {
@@ -332,21 +297,6 @@ export class StorageManagerComponent extends BasePageComponent implements OnInit
     return Object.fromEntries(filteredEntries);
   }
 
-  /** Get data of selected months.
-   * @param data: MonthlyData: Data to be filtered, in this case, all months data
-   * @param keys: string[]: Keys to be filtered (yyyy-mm), in this case, months we want to get.
-   * 
-   * @returns MonthlyData: Filtered data based on the keys.
-   */
-  filterDataByKeys(data: MonthlyData, keys: string[]) {
-    return Object.keys(data)
-      .filter(key => keys.includes(key))
-      .reduce((acc: MonthlyData, key: string) => {
-        acc[key] = data[key];
-        return acc;
-      }, {});
-  }
-
   /** Helper Function for `filterMonths()` 
    * Returns the number of months to show based on the selected option */
   private _getMonthsToShow(): number {
@@ -382,44 +332,11 @@ export class StorageManagerComponent extends BasePageComponent implements OnInit
   }
 
 
-  /** Get months display infos to display in template.
-   * @param month: string: Month in YYYY-MM format.
-   * 
-   * @returns: Entries of each month, consists of name, type (income/expenses) and their value.
-   * We get the type to display colour based on the type (red for expenses, green for income).
-   */
-  getMonthDisplayInfos(month: string): { name: string, type: string, value: number }[] {
-    if (this.monthInfoCache[month] && !this.hasDataChanged) {
-      return this.monthInfoCache[month];
-    }
-
-    const currentMonthData = this.allMonthsData[month];
-    if (!currentMonthData) {
-      return [];
-    }
-
-    const incomeEntries = (currentMonthData.rawInput || [])
-      .filter(entry => entry.type === EntryType.Income)
-      .map(entry => ({ type: EntryType.Income, name: entry.target, value: entry.value }));
-    
-    const expenseEntries = this.expenseCategories(currentMonthData)
-      .map(entry => ({ type: 'expense', name: this.categoryService.label(entry.name), value: entry.value }));
-    
-    const taxEntry = currentMonthData.rawInput.find(entry => entry.type === EntryType.Tax);
-    if (taxEntry) {
-      incomeEntries.push({ type: EntryType.Tax, name: taxEntry.target, value: taxEntry.value });
-    }
-
-    const result = [...incomeEntries, ...expenseEntries].sort((a, b) => b.value - a.value);
-    this.monthInfoCache[month] = result; // Cache result
-    this.hasDataChanged = false;
-    return result;
-  }
   //#endregion
 
   //#region Chart Data
   /** After filtering, we need to re-populate the chart data.
-   * Populate Chart data: surplus line chart, tree map, total income-expense bar chart,
+   * Populate Chart data: surplus line chart, tree map,
    * trend line chart, and anomalies detection.
    */
   async populateChartData(allMonths: string[] = []) {
@@ -447,7 +364,6 @@ export class StorageManagerComponent extends BasePageComponent implements OnInit
     const historicalData = this.computeSurplusChartData(sortedData);
 
     // Adjust chart scale
-    this.getScaleValue();
 
     // Include missing months in the chart data
     this.includeMissingMonths(historicalData);
@@ -780,76 +696,7 @@ export class StorageManagerComponent extends BasePageComponent implements OnInit
   }
   //#endregion
   
-  //#region Scale Bar Chart
-  /** Scale the bar chart across all months to have the same xAxis.
-   * This is useful for comparing income and expenses across different months.
-   * 
-   * We use this by finding the largest value of either total income or total expenses, then set that as
-   * max xAxis value for the bar chart.
-   */
-  getScaleValue() {
-    /** Get all showing months (Filtered month by selected time frame) */
-    const showingMonths = this.filterDataByKeys(this.allMonthsData, this.allFilteredMonths);
-    // Get largest value of either total income or total expenses among the showing months
-    const largestValue = this._findLargestValue(showingMonths);
-
-    // Set the scale value to the largest value; if scale is turned off, set it to 0.
-    this.isBarChartScaled ? this.dataService.incomeExpenseScaleValue.set(largestValue) : this.dataService.incomeExpenseScaleValue.set(0);
-  }
-
-
-
-  /** 
- * Helper Function for `getScaleValue()`
- * Find largest value (of either total income or total expenses) of given months.
- * This will be used later as a scale factor.
- * 
- * We will display an 'invisible' bar that has this value to make all the bars to have the same scale (same xAxis length)
- */
-  private _findLargestValue(data: { [key: string]: any }) {
-    let maxTotalUsableIncome = 0;
-    let maxTotalExpenses = 0;
-
-    for (const month in data) {
-      const monthData = data[month];
-
-      // Find max total usable income
-      if (monthData.totalUsableIncome > maxTotalUsableIncome) {
-        maxTotalUsableIncome = monthData.totalUsableIncome;
-      }
-
-      // Find max total expenses
-      maxTotalExpenses = Math.max(maxTotalExpenses, this.regularExpenses(monthData));
-    }
-
-    // Return the larger of the two maximums
-    return Math.max(maxTotalUsableIncome, maxTotalExpenses);
-  }
-  //#endregion
-
-  //#endregion
-
-
-
   //#region Surplus Calculation
-  /** Calculate total Surplus of the given year.
-   * @param year: string: Year in string format (YYYY).
-   * @returns string: Total surplus of the given year.
-   */
-  calculateTotalSurplusOfYear(year: string): string {
-    let totalSurplus = 0;
-    const months = this.filteredMonthsByYear[year]; // Use filtered months
-
-    if (months) {
-      for (const month of months) {
-        const balanceString: string = this.allMonthsData[month].remainingBalance || '0';
-        const numericBalance: number = parseLocaleStringToNumber(balanceString);
-        totalSurplus += isNaN(numericBalance) ? 0 : numericBalance;
-      }
-    }
-    return this.isFormatBigNumbers ? formatBigNumber(totalSurplus, this.currencyService.getCurrencySymbol(this.currencyService.getSelectedCurrency())) : this.currencyPipe.transform(totalSurplus, this.currencyService.getSelectedCurrency()) || totalSurplus.toLocaleString('en-US');
-  }
-
   /** For Calculating all time balance based on selected time frame. */
   calculateTotalSurplusAllTimeFiltered(): string {
     let totalSurplus = 0;
@@ -866,7 +713,7 @@ export class StorageManagerComponent extends BasePageComponent implements OnInit
         }
     }
 
-    return this.isFormatBigNumbers ? formatBigNumber(totalSurplus, this.currencyService.getCurrencySymbol(this.currencyService.getSelectedCurrency())) : this.currencyPipe.transform(totalSurplus, this.currencyService.getSelectedCurrency()) || totalSurplus.toLocaleString('en-US');
+    return this.currencyPipe.transform(totalSurplus, this.currencyService.getSelectedCurrency()) || totalSurplus.toLocaleString('en-US');
   }
 
   /** Calculating all time balance literally, independent from time frame. (NOT IMPLEMENTED) */
@@ -879,59 +726,9 @@ export class StorageManagerComponent extends BasePageComponent implements OnInit
         totalSurplus += isNaN(numericBalance) ? 0 : numericBalance;
     }
 
-    return this.isFormatBigNumbers ? formatBigNumber(totalSurplus, this.currencyService.getCurrencySymbol(this.currencyService.getSelectedCurrency())) : totalSurplus.toLocaleString('en-US');
+    return totalSurplus.toLocaleString('en-US');
   }
   //#endregion
-
-
-
-  //#region Formatting
-  /** Get remaining balance formatted to big numbers */
-  getFormattedRemainingBalance(month: string): string {
-    const balanceString: string = this.allMonthsData[month].remainingBalance || '0';
-    const numericBalance: number = parseLocaleStringToNumber(balanceString);
-    return this.isFormatBigNumbers ? formatBigNumber(numericBalance, this.currencyService.getCurrencySymbol(this.currencyService.getSelectedCurrency())) : this.currencyPipe.transform(numericBalance, this.currencyService.getSelectedCurrency()) || numericBalance.toLocaleString('en-US');
-  }
-
-  /** Expose utils function to template. Format big numbers into K, M, B (Thousands, Millions, Billions)
-   * Min value: 10K
-   */
-  formatBigNumbersTemplate(num: number): string {
-    return formatBigNumber(num, this.currencyService.getCurrencySymbol(this.currencyService.getSelectedCurrency()));
-  }
-
-  //#endregion
-
-
-
-
-  //#region Toggle Functions
-  /** Persists the state of Big Number formatting */
-  loadFormatBigNumbersState(): void {
-    const savedState = this.sessionStore.read('isFormatBigNumbers');
-    this.isFormatBigNumbers = savedState === true;
-  }
-
-  saveFormatBigNumbersState(): void {
-    this.sessionStore.write('isFormatBigNumbers', this.isFormatBigNumbers);
-  }
-
-  toggleFormatBigNumbers(): void {
-    this.isFormatBigNumbers = !this.isFormatBigNumbers;
-    this.saveFormatBigNumbersState();
-  }
-
-  toggleScaleBarChart() {
-    this.isBarChartScaled = !this.isBarChartScaled;
-    this.getScaleValue();
-  }
-
-  toggleAnomalyReports() {
-    this.anomalyReportsExpanded = !this.anomalyReportsExpanded;
-  }
-  //#endregion
-
-
 
 
 
@@ -957,6 +754,18 @@ export class StorageManagerComponent extends BasePageComponent implements OnInit
     })
   }
 
+
+  getCategoryReport(categoryId: string) {
+    return this.categoryReports().find(category => category.categoryName === categoryId);
+  }
+
+  getCategoryLabel(categoryId: string): string {
+    return this.categoryService.label(categoryId);
+  }
+
+  openCategoryDetail(template: TemplateRef<{ $implicit: CategoryTrendSelection }>, selection: CategoryTrendSelection) {
+    this.dialog.open(template, { data: selection, width: '900px', maxWidth: '95vw' });
+  }
 
   /** This function is used to get details of the corresponding month. It opens the main page dialog.
    * @param month: string in YYYY-MM format.
@@ -995,19 +804,5 @@ export class StorageManagerComponent extends BasePageComponent implements OnInit
     return this.isPositiveBalance() ? 'positive-balance' : 'negative-balance';
   }
 
-  getSurplusClass(month: string): string {
-    if (!this.isHighlightSurplus) {
-      return ''
-    }
-    const balanceString: string = this.allMonthsData[month].remainingBalance || '0';
-    const numericBalance: number = parseLocaleStringToNumber(balanceString);
-    return numericBalance >= 0 ? 'positive-balance' : 'negative-balance';
-  }
-
-
   //#endregion
-
-  openInsightsDialog() {
-    this.dialogService.openInsightsDialog()
-  }
 }
