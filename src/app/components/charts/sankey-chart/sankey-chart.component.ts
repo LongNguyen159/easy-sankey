@@ -310,6 +310,8 @@ export class SankeyChartComponent extends BaseChartComponent implements OnChange
         {
           nodeAlign: 'left',
           type: 'sankey',
+          // animationEasing: 'cubicOut',
+          animationDuration: 650,
           data: nodes,
           links: expenseBranches.size
             ? links.map(link => expenseBranches.has(link.target) ? link : { ...link, lineStyle: { opacity: 0.06 } })
