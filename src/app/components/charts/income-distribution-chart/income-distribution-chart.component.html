@@ -36,28 +36,28 @@
 @if (savings; as summary) {
     @let currency = currencyService.getSelectedCurrency();
     <dl class="my-4 flex flex-wrap justify-center gap-3 text-start
-        [&>div]:w-40 [&>div]:max-w-full [&>div]:rounded-2xl [&>div]:bg-(--app-summary-card-background) [&>div]:p-4">
-        <div>
+        [&>div]:max-w-full [&>div]:rounded-2xl [&>div]:bg-(--app-summary-card-background) [&>div]:p-4">
+        <div class="w-56">
             <dt class="text-sm font-medium">Total savings</dt>
-            <dd class="text-xl font-bold tabular-nums"><span data-sensitive-data>{{ summary.totalSavings | currency: currency }}</span></dd>
-            <dd class="text-xs opacity-75">Cash surplus + investments</dd>
+            <dd class="text-2xl font-bold tabular-nums"><span data-sensitive-data>{{ summary.totalSavings | currency: currency }}</span></dd>
+            <!-- <dd class="text-xs opacity-75">Cash surplus + investments</dd> -->
         </div>
-        <div>
+        <div class="w-40">
             <dt class="text-sm font-medium">Savings rate</dt>
-            <dd class="text-xl  tabular-nums">
+            <dd class="text-base font-medium tabular-nums">
                 <span data-sensitive-data>{{ summary.savingsRate === null ? '—' : (summary.savingsRate / 100 | percent: '1.0-1') }}</span>
             </dd>
             @if (summary.savingsRate !== null) {
                 <dd class="text-xs opacity-75">Of net income</dd>
             }
         </div>
-        <div>
+        <div class="w-40">
             <dt class="text-sm font-medium">Invested</dt>
-            <dd class="text-xl font-semibold tabular-nums"><span data-sensitive-data>{{ summary.investments | currency: currency }}</span></dd>
+            <dd class="text-base font-medium tabular-nums"><span data-sensitive-data>{{ summary.investments | currency: currency }}</span></dd>
         </div>
-        <div>
+        <div class="w-40">
             <dt class="text-sm font-medium">Cash surplus</dt>
-            <dd class="text-xl font-semibold tabular-nums"><span data-sensitive-data>{{ (totalIncome - totalExpenses) | currency: currency }}</span></dd>
+            <dd class="text-base font-medium tabular-nums"><span data-sensitive-data>{{ (totalIncome - totalExpenses) | currency: currency }}</span></dd>
         </div>
     </dl>
 }

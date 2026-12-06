@@ -22,6 +22,7 @@
     </div>
 
     <div class="app-navbar-end flex items-center gap-2">
+        <ng-content select="[navbar-end-action]"></ng-content>
 
         @if (showAddInput) {
             <button mat-button class="app-navbar-island" (click)="dialogService.openInputListDialog()">

@@ -51,6 +51,7 @@ export class SankeyChartComponent extends BaseChartComponent implements OnChange
   @Input() allowInteractiveEdit: boolean = true
   @Input() showInsights: boolean = true
   @Input() highlightedCategoryId?: string;
+  @Input() highlightedExpenseNames: readonly string[] = [];
 
 
   dataService = inject(DataService)
@@ -222,11 +223,12 @@ export class SankeyChartComponent extends BaseChartComponent implements OnChange
 
 
   ngOnChanges(changes: SimpleChanges): void {
-    if (changes['highlightedCategoryId'] && this.highlightedCategoryId) {
+    const focusChanged = changes['highlightedCategoryId'] || changes['highlightedExpenseNames'];
+    if (focusChanged && (this.highlightedCategoryId || this.highlightedExpenseNames.length)) {
       this.showEnvelopes = false;
     }
 
-    if (changes['sankeyData'] || changes['orientation'] || changes['highlightedCategoryId']) {
+    if (changes['sankeyData'] || changes['orientation'] || focusChanged) {
       this.updateSankeyChart();
     }
   }
@@ -277,7 +279,24 @@ export class SankeyChartComponent extends BaseChartComponent implements OnChange
       }
     }
 
+    const expenseNames = new Set(this.highlightedExpenseNames);
+    const expenseBranches = new Set(displayedNodes
+      .filter(node => expenseNames.has(node.entryName ?? node.name))
+      .map(node => node.name));
+    for (const name of expenseBranches) {
+      for (const target of targetsBySource.get(name) ?? []) {
+        expenseBranches.add(target);
+      }
+    }
+    const focusedNodes = new Set(expenseBranches);
+    for (const { source, target } of links) {
+      if (expenseBranches.has(target)) focusedNodes.add(source);
+    }
+
     const nodes = displayedNodes.map(node => {
+      if (expenseBranches.size && !focusedNodes.has(node.name)) {
+        return { ...node, itemStyle: { color: colorsByNode.get(node.name), opacity: 0.12 }, label: { show: false } };
+      }
       const color = colorsByNode.get(node.name);
       return color ? { ...node, itemStyle: { color } } : node;
     });
@@ -292,8 +311,10 @@ export class SankeyChartComponent extends BaseChartComponent implements OnChange
           nodeAlign: 'left',
           type: 'sankey',
           data: nodes,
-          links,
-          silent: hasSelectedCategory,
+          links: expenseBranches.size
+            ? links.map(link => expenseBranches.has(link.target) ? link : { ...link, lineStyle: { opacity: 0.06 } })
+            : links,
+          silent: hasSelectedCategory || expenseBranches.size > 0,
           emphasis: { focus: 'adjacency' },
           orient: this.orientation,
           label: {

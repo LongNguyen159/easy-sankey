@@ -1,3 +1,5 @@
+import { A11yModule } from '@angular/cdk/a11y';
+import { OverlayModule } from '@angular/cdk/overlay';
 import { calculateMonth, savingsRate } from '../../utils/month-calculation';
 import { CategoryService } from '../../services/category.service';
 import { ChangeDetectionStrategy, Component, computed, inject, input, OnInit, signal, TemplateRef, ViewEncapsulation } from '@angular/core';
@@ -14,7 +16,7 @@ import { UiService } from '../../services/ui.service';
 import { MatDialog, MatDialogModule } from '@angular/material/dialog';
 import { ConfirmDialogData } from '../dialogs/confirm-dialog/confirm-dialog.component';
 import { MatSelectModule } from '@angular/material/select';
-import { detectAbnormalities, formatYYYYMMtoDate, getNextMonths, MONTHS_TO_PREDICT, parseLocaleStringToNumber } from '../../utils/utils';
+import { detectAbnormalities, formatDateToYYYYMM, formatYYYYMMtoDate, getNextMonths, MONTHS_TO_PREDICT, parseLocaleStringToNumber } from '../../utils/utils';
 import { SavingsAndSurplusLineChartComponent } from "../charts/savings-and-surplus-line-chart/savings-and-surplus-line-chart.component";
 import { forkJoin, of, Subscription, takeUntil } from 'rxjs';
 import { BasePageComponent } from '../../base-components/base-page/base-page.component';
@@ -34,7 +36,7 @@ import { PredictService } from '../../services/predict.service';
 
 @Component({
     selector: 'app-storage-manager',
-    imports: [FormsModule, MatFormFieldModule, MatIconModule, CommonModule, ReactiveFormsModule, NgxMatSelectSearchModule,
+    imports: [A11yModule, OverlayModule, FormsModule, MatFormFieldModule, MatIconModule, CommonModule, ReactiveFormsModule, NgxMatSelectSearchModule,
         MatSelectModule, SavingsAndSurplusLineChartComponent, MatButtonModule, MatButtonToggleModule, MatDialogModule,
         MatSlideToggleModule,
         MatTooltipModule,
@@ -50,7 +52,8 @@ import { PredictService } from '../../services/predict.service';
     changeDetection: ChangeDetectionStrategy.Eager
 })
 export class StorageManagerComponent extends BasePageComponent implements OnInit {
-  readonly navbarTemplate = input<TemplateRef<{ $implicit: TemplateRef<unknown>; hasPeriod: boolean }>>();
+  readonly uncategorizedId = 'Uncategorized';
+  readonly navbarTemplate = input<TemplateRef<{ $implicit: TemplateRef<unknown>; hasPeriod: boolean; timeframeSelector: TemplateRef<unknown> }>>();
 
   private readonly minimumForecastMonths = 11;
   dataService = inject(DataService);
@@ -67,24 +70,24 @@ export class StorageManagerComponent extends BasePageComponent implements OnInit
   /** Extract stored months */
   storedMonths: string[] = [];
 
+  readonly customRangeOpen = signal(false);
   selectedOption: string = '3-months'; // Default selection for the dropdown
 
   categoryTrendView: CategoryTrendsView = 'stacked-bars';
 
   /** Available time frame options for the dropdown menu */
-  availableOptions: { value: string, label: string }[] = [
+  readonly availableOptions: { value: string, label: string }[] = [
     { value: '3-months', label: 'Last 3 months' },
     { value: '6-months', label: 'Last 6 months' },
     { value: 'whole-year', label: 'This Year' },
     { value: '2-years', label: '2 Years' },
-    { value: 'show-all', label: 'All time' }
+    { value: 'show-all', label: 'All time' },
+    { value: 'custom-range', label: 'Custom' },
   ];
 
   /** Start Month: The start of selected range.
    * End Month: The end of selected range.
    * All in YYYY-MM format.
-   * Fallback: If user selects a range that has no data, it will fallback to the available range
-   * (months range with data)
    */
   startMonth: string = '';
   endMonth: string = '';
@@ -170,6 +173,29 @@ export class StorageManagerComponent extends BasePageComponent implements OnInit
   readonly selectedCategoryReport = computed(() => {
     const reports = this.categoryReports();
     return this.getCategoryReport(this.selectedCategoryId()) ?? reports[0];
+  });
+  private readonly categoryAnalysisMonths = signal<MonthlyTrendChartData[]>([]);
+  readonly hasUncategorizedSpending = computed(() => this.categoryAnalysisMonths().some(month =>
+    month.categories.some(category => category.name === this.uncategorizedId && category.value !== 0)));
+
+  readonly categoryChanges = computed(() => {
+    const [previous, latest] = this.categoryAnalysisMonths().slice(-2);
+    if (!previous || !latest) return undefined;
+
+    const amounts = new Map(previous.categories.map(({ name, value }) => [name, -value]));
+    for (const { name, value } of latest.categories) {
+      amounts.set(name, (amounts.get(name) ?? 0) + value);
+    }
+    const items = Array.from(amounts, ([id, amount]) => ({
+      id,
+      label: this.categoryService.label(id),
+      amount: Math.round(amount * 100) / 100,
+    }))
+      .filter(change => change.id !== this.uncategorizedId && change.amount !== 0)
+      .sort((left, right) => Math.abs(right.amount) - Math.abs(left.amount))
+      .slice(0, 3);
+
+    return { latest: latest.month, previous: previous.month, items };
   });
 
   private readonly categoryService = inject(CategoryService);
@@ -312,25 +338,20 @@ export class StorageManagerComponent extends BasePageComponent implements OnInit
 
   /** Trigger filtering when a new option is selected from the dropdown */
   async onOptionSelected() {
-    if (this.selectedOption == 'custom-range') {
-      await this.onDateChanges();
-      return
-    }
-    this.startMonth = '';
-    this.endMonth = '';
-    this.availableOptions = this.availableOptions.filter(option => option.value !== 'custom-range');
-    await this.filterMonths(); // Filter the months based on selected option
-  }
-  
-  /** Custom-Range: When user uses the calendar to choose range. */
-  async onDateChanges() {
-    this.selectedOption = 'custom-range';
-    if (!this.availableOptions.find(option => option.value === 'custom-range')) {
-      this.availableOptions.push({ value: 'custom-range', label: 'Custom' });
+    if (this.selectedOption === 'custom-range') {
+      const currentMonth = formatDateToYYYYMM(this.currentDate);
+      this.startMonth ||= currentMonth;
+      this.endMonth ||= currentMonth;
+    } else {
+      this.startMonth = '';
+      this.endMonth = '';
     }
     await this.filterMonths();
   }
 
+  async onDateChanges() {
+    await this.filterMonths();
+  }
 
   //#endregion
 
@@ -344,6 +365,14 @@ export class StorageManagerComponent extends BasePageComponent implements OnInit
     this.projectionsSubscription?.unsubscribe();
     // Filter and process data
     const filteredData = this.filterMonthlyData(this.allMonthsData, allMonths);
+    const sortedData = this.prepareSortedTrendsData(filteredData);
+    const historicalData = this.computeSurplusChartData(sortedData);
+    const analysisMonths = historicalData.map(month => ({
+      ...month,
+      categories: this.categorySpending(filteredData[month.month]),
+    }));
+    this.categoryAnalysisMonths.set(analysisMonths);
+
 
     // Calculate and update total net income and expenses
     this.updateTotals(filteredData);
@@ -354,16 +383,8 @@ export class StorageManagerComponent extends BasePageComponent implements OnInit
 
     this.treeMapData = treeMapData;
 
-    // Prepare sorted surplus data
-    const sortedData = this.prepareSortedTrendsData(filteredData);
-
     // Handle and validate date range
     this.updateDateRange(sortedData);
-
-    // Compute and update surplus chart data
-    const historicalData = this.computeSurplusChartData(sortedData);
-
-    // Adjust chart scale
 
     // Include missing months in the chart data
     this.includeMissingMonths(historicalData);
@@ -399,7 +420,7 @@ export class StorageManagerComponent extends BasePageComponent implements OnInit
 
 
     /** Get Anomalies Detection. Filter out months with missing data (no input from users) to ensure prediction accuracy. */
-    ;detectAbnormalities(recordedMonths, sortedArray, this.currencyService.getCurrencySymbol(this.currencyService.getSelectedCurrency()), canForecast ? this.predictionService : null, onPredictionError, name => this.categoryService.label(name))
+    ;detectAbnormalities(analysisMonths, sortedArray, this.currencyService.getCurrencySymbol(this.currencyService.getSelectedCurrency()), canForecast ? this.predictionService : null, onPredictionError, name => this.categoryService.label(name))
       .then(insights => {
         if (request !== this.chartDataRequest) return;
 
@@ -542,6 +563,15 @@ export class StorageManagerComponent extends BasePageComponent implements OnInit
       .map(({ name, value }) => ({ name, value }));
   }
 
+  private categorySpending(month: SingleMonthData) {
+    const totals = new Map<string, number>();
+    for (const { name, value } of this.expenseCategories(month)) {
+      const categoryId = this.categoryService.get(name) ? name : this.uncategorizedId;
+      totals.set(categoryId, (totals.get(categoryId) ?? 0) + value);
+    }
+    return Array.from(totals, ([name, value]) => ({ name, value }));
+  }
+
   /** Helper function: Calculate and update total net income and expenses */
   private updateTotals(filteredData: Record<string, SingleMonthData>) {
     const { totalNetIncome, totalExpenses } = Object.values(filteredData).reduce(
@@ -572,33 +602,21 @@ export class StorageManagerComponent extends BasePageComponent implements OnInit
 
   /** Helper function: Update start and end months based on sorted data */
   private updateDateRange(sortedData: Array<{ month: string }>) {
-    const sortedMonths = sortedData.map(entry => entry.month);
-
-    if (
-      (this.startMonth &&
-      this.endMonth) &&
-      (!sortedMonths.includes(this.startMonth) || !sortedMonths.includes(this.endMonth))
-    ) {
-      this.uiService.showSnackBar(
-        'No data found for the selected range. Showing available range instead.',
-        'OK',
-        5000
-      );
+    if (this.selectedOption !== 'custom-range') {
+      this.startMonth = sortedData[0]?.month ?? '';
+      this.endMonth = sortedData.at(-1)?.month ?? '';
     }
-
-    this.startMonth = sortedMonths[0] || '';
-    this.endMonth = sortedMonths.at(-1) || '';
     this.startMonthDate = formatYYYYMMtoDate(this.startMonth);
     this.endMonthDate = formatYYYYMMtoDate(this.endMonth);
   }
 
   /** Helper function: Compute surplus chart data (cummulative balance) */
-  private computeSurplusChartData(sortedData: Array<any>) {
+  private computeSurplusChartData(sortedData: ReturnType<StorageManagerComponent['prepareSortedTrendsData']>): MonthlyTrendChartData[] {
     let previousBalance = 0;
     return sortedData.map(entry => {
       const balance = Math.round((previousBalance + entry.surplus) * 100) / 100;
       previousBalance = balance;
-      return { ...entry, balance };
+      return { ...entry, balance, isMissing: false, isPrediction: false };
     });
   }
 
@@ -764,7 +782,12 @@ export class StorageManagerComponent extends BasePageComponent implements OnInit
   }
 
   openCategoryDetail(template: TemplateRef<{ $implicit: CategoryTrendSelection }>, selection: CategoryTrendSelection) {
-    this.dialog.open(template, { data: selection, width: '900px', maxWidth: '95vw' });
+    const categoryId = this.categoryService.get(selection.categoryId) ? selection.categoryId : this.uncategorizedId;
+    if (selection.month && !this.getCategoryReport(categoryId)) {
+      this.getMonthsDetails(selection.month, categoryId);
+      return;
+    }
+    this.dialog.open(template, { data: { ...selection, categoryId }, width: '900px', maxWidth: '95vw' });
   }
 
   /** This function is used to get details of the corresponding month. It opens the main page dialog.
@@ -776,7 +799,9 @@ export class StorageManagerComponent extends BasePageComponent implements OnInit
       return;
     }
     this.dialog.open<MainPageDialogComponent, MainPageDialogData>(MainPageDialogComponent, {
-      data: {monthData, categoryId},
+      data: categoryId === this.uncategorizedId
+        ? {monthData, focusUncategorized: true}
+        : {monthData, categoryId},
       width: '95%',
       minWidth: '1024px',
       height: '95vh',

@@ -22,6 +22,7 @@ import { MatButtonModule } from '@angular/material/button';
 export class MainPageSingleMonthComponent implements OnChanges {
   @Input() chartData: SingleMonthData
   @Input() highlightedCategoryId?: string;
+  @Input() highlightedExpenseNames: readonly string[] = [];
 
   protected readonly isSankeyVertical = signal(false);
 

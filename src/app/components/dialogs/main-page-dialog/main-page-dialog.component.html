@@ -11,5 +11,12 @@
             <span data-sensitive-data>{{ categorySpending | currency: currencyService.getSelectedCurrency() }}</span>
         </p>
     }
-    <app-main-page-single-month [chartData]="dialogData.monthData" [highlightedCategoryId]="dialogData.categoryId"></app-main-page-single-month>
+    @if (dialogData.focusUncategorized && highlightedExpenseNames.length) {
+        <p class="mb-4">
+            <strong>Uncategorized</strong>
+            <span data-sensitive-data>{{ uncategorizedSpending | currency: currencyService.getSelectedCurrency() }}</span>
+        </p>
+    }
+    <app-main-page-single-month [chartData]="dialogData.monthData" [highlightedCategoryId]="dialogData.categoryId"
+        [highlightedExpenseNames]="highlightedExpenseNames"></app-main-page-single-month>
 </mat-dialog-content>

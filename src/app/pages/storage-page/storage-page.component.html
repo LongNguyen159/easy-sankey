@@ -1,11 +1,17 @@
-<ng-template #navbar let-summary let-hasPeriod="hasPeriod">
+<ng-template #navbar let-summary let-hasPeriod="hasPeriod" let-timeframeSelector="timeframeSelector">
   <app-navbar class="finance-navbar" [backLink]="RoutePath.MainPage" backLabel="Main" [showLogo]="false">
+    <button navbar-end-action mat-button type="button" class="app-navbar-island app-button-primary finance-navbar-predictions"
+      [attr.aria-pressed]="manager.showPredictions()"
+      [matTooltip]="manager.showPredictions() ? 'Hide predictions' : 'Show predictions'"
+      (click)="manager.setShowPredictions(!manager.showPredictions())">
+      <mat-icon fontSet="material-symbols-outlined">query_stats</mat-icon>
+      Predictions
+      <span aria-hidden="true" class="inline-block min-w-[2.25ch] font-semibold">{{ manager.showPredictions() ? 'On' : 'Off' }}</span>
+    </button>
     <div class="finance-navbar-heading">
-      <h1 class="app-navbar-island font-bold text-lg m-0!"
-        [class.finance-navbar-title-replaced]="hasPeriod"
-        [class]="colorService.isDarkMode() ? 'text-darkmode-blue' : 'text-lightmode-blue'">
-        Finance Manager
-      </h1>
+      <div class="app-navbar-island finance-navbar-timeframe">
+        <ng-container [ngTemplateOutlet]="timeframeSelector"></ng-container>
+      </div>
       @if (hasPeriod) {
         <div class="app-navbar-island finance-navbar-summary">
           <ng-container [ngTemplateOutlet]="summary"></ng-container>
@@ -15,4 +21,4 @@
   </app-navbar>
 </ng-template>
 
-<app-storage-manager class="block" [navbarTemplate]="navbar"></app-storage-manager>
+<app-storage-manager #manager class="block" [navbarTemplate]="navbar"></app-storage-manager>

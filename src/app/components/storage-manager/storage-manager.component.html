@@ -1,3 +1,35 @@
+<ng-template #timeframeSelector>
+  <mat-form-field cdkOverlayOrigin #timeframeOrigin="cdkOverlayOrigin" appearance="outline" class="w-64 max-w-full" subscriptSizing="dynamic">
+    <mat-icon matPrefix fontSet="material-symbols-outlined" aria-hidden="true">date_range</mat-icon>
+    <mat-select aria-label="Timeframe" [(ngModel)]="selectedOption" (selectionChange)="onOptionSelected()">
+      @for (option of availableOptions; track option) {
+        <mat-option [value]="option.value"
+          (onSelectionChange)="option.value === 'custom-range' && $event.isUserInput && customRangeOpen.set(true)">
+          {{ option.label }}
+        </mat-option>
+      }
+    </mat-select>
+  </mat-form-field>
+
+  <ng-template cdkConnectedOverlay [cdkConnectedOverlayOrigin]="timeframeOrigin"
+    [cdkConnectedOverlayOpen]="customRangeOpen()" [cdkConnectedOverlayHasBackdrop]="true"
+    cdkConnectedOverlayBackdropClass="cdk-overlay-transparent-backdrop"
+    (backdropClick)="customRangeOpen.set(false)" (detach)="customRangeOpen.set(false)">
+    <div role="dialog" aria-label="Custom timeframe" cdkTrapFocus [cdkTrapFocusAutoCapture]="true"
+      class="mt-2 grid gap-2 rounded-2xl bg-(--app-summary-card-background) p-4 shadow-lg">
+      <div class="grid grid-cols-[auto_1fr] items-center gap-x-3 gap-y-2">
+        <span>From</span>
+        <app-simple-month-picker label="Choose start month" type="start" [dateValue]="startMonthDate"
+          [comparator]="endMonthDate" (selectedMonth)="startMonth = $event; onDateChanges()"></app-simple-month-picker>
+        <span>To</span>
+        <app-simple-month-picker label="Choose end month" type="end" [dateValue]="endMonthDate"
+          [comparator]="startMonthDate" (selectedMonth)="endMonth = $event; onDateChanges()"></app-simple-month-picker>
+      </div>
+      <button mat-button type="button" class="justify-self-end" (click)="customRangeOpen.set(false)">Done</button>
+    </div>
+  </ng-template>
+</ng-template>
+
 <ng-template #periodSummary>
   <div class="flex flex-wrap items-baseline justify-center gap-x-6 gap-y-1 text-sm">
     <span class="font-semibold" aria-label="Selected period">
@@ -14,39 +46,18 @@
 </ng-template>
 
 @if (navbarTemplate(); as navbar) {
-  <ng-container [ngTemplateOutlet]="navbar" [ngTemplateOutletContext]="{ $implicit: periodSummary, hasPeriod: !!(startMonth && endMonth) }"></ng-container>
+  <ng-container [ngTemplateOutlet]="navbar" [ngTemplateOutletContext]="{ $implicit: periodSummary, timeframeSelector, hasPeriod: !!(startMonth && endMonth) }"></ng-container>
 }
 
 <div [class]="navbarTemplate() ? 'p-8' : 'p-4'">
-  <div class="flex flex-wrap w-full justify-between items-baseline gap-x-4">
-    <div class="flex flex-row gap-4 items-center">
-      <div class="flex flex-row gap-2 items-center font-bold">
-        <span>From: </span>
-        <app-simple-month-picker type="start" [dateValue]="startMonthDate" [comparator]="endMonthDate" (selectedMonth)="startMonth = $event; onDateChanges()"></app-simple-month-picker>
-      </div>
-      <div class="flex flex-row gap-2 items-center font-bold">
-        <span>To: </span>
-        <app-simple-month-picker type="end" [dateValue]="endMonthDate" [comparator]="startMonthDate" (selectedMonth)="endMonth = $event; onDateChanges()"></app-simple-month-picker>
-      </div>
-    </div>
-
-    <!-- TIMEFRAME FILTER OPTIONS -->
-    <div class="flex flex-wrap items-baseline gap-x-4 min-w-0 max-w-full">
+  @if (!navbarTemplate()) {
+    <div class="flex flex-wrap items-baseline gap-x-4">
       <mat-slide-toggle [checked]="showPredictions()" (change)="setShowPredictions($event.checked)">
         Show predictions
       </mat-slide-toggle>
-      <mat-form-field appearance="outline" class="w-64 max-w-full">
-        <mat-icon matPrefix fontSet="material-symbols-outlined" aria-hidden="true">date_range</mat-icon>
-        <mat-select aria-label="Timeframe" [(ngModel)]="selectedOption" (selectionChange)="onOptionSelected()">
-          @for (option of availableOptions; track option) {
-            <mat-option [value]="option.value">
-              {{ option.label }}
-            </mat-option>
-          }
-        </mat-select>
-      </mat-form-field>
+      <ng-container [ngTemplateOutlet]="timeframeSelector"></ng-container>
     </div>
-  </div>
+  }
 
   @let savings = periodSavings();
   @let currency = currencyService.getSelectedCurrency();
@@ -156,7 +167,39 @@
                 </mat-select>
               </mat-form-field>
             </div>
+          }
 
+          @if (categoryChanges(); as changes) {
+            @if (changes.items.length) {
+              <div class="mb-4 text-center">
+                <p class="mb-2 text-sm opacity-75">
+                  Biggest changes · {{ changes.latest | date:'MMM yyyy' }} vs {{ changes.previous | date:'MMM yyyy' }}
+                </p>
+                <div class="flex flex-wrap justify-center gap-2" role="group" aria-label="Categories with the biggest spending changes">
+                  @for (change of changes.items; track change.id) {
+                    <button type="button" [matButton]="change.id === (selectedCategoryId() || selectedCategoryReport()?.categoryName) ? 'tonal' : 'outlined'"
+                      [attr.aria-pressed]="change.id === (selectedCategoryId() || selectedCategoryReport()?.categoryName)"
+                      (click)="selectedCategoryId.set(change.id)">
+                      <span class="inline-flex flex-wrap items-baseline justify-center gap-x-2">
+                        <span data-sensitive-data>{{ change.label }}</span>
+                        <span class="tabular-nums opacity-75" data-sensitive-data>{{ change.amount > 0 ? '+' : '' }}{{ change.amount | currency: currency }}</span>
+                      </span>
+                    </button>
+                  }
+                </div>
+              </div>
+            }
+          }
+
+          @if (hasUncategorizedSpending()) {
+            <div class="flex justify-center">
+              <button mat-button type="button" (click)="selectedCategoryId.set(uncategorizedId)">
+                View uncategorized spending
+              </button>
+            </div>
+          }
+
+          @if (selectedCategoryReport(); as category) {
             <app-category-regression-chart class="block"
               [chartData]="category.chartData" [showInsights]="false"
               (monthSelected)="getMonthsDetails($event, category.categoryName)">
