@@ -7,6 +7,7 @@ import { CdkMenuModule } from '@angular/cdk/menu';
 import { CdkDrag, CdkDragDrop, CdkDragHandle, CdkDropList, moveItemInArray } from '@angular/cdk/drag-drop';
 import { CdkScrollable } from '@angular/cdk/scrolling';
 import { afterNextRender, Component, computed, DestroyRef, ElementRef, inject, Injector, signal, OnDestroy, OnInit, QueryList, TemplateRef, ViewChild, ViewChildren, viewChild, ViewEncapsulation, ChangeDetectionStrategy } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
 import {MatButtonModule} from '@angular/material/button';
 import { DataService } from '../../services/data.service';
 import { MonthlyData, SingleMonthData } from '../models';
@@ -18,7 +19,7 @@ import {MatInputModule} from '@angular/material/input';
 import {MatFormFieldModule} from '@angular/material/form-field';
 import {MatSelectModule} from '@angular/material/select';
 import {MatIconModule} from '@angular/material/icon';
-import { debounceTime, firstValueFrom, takeUntil } from 'rxjs';
+import { catchError, debounceTime, firstValueFrom, map, of, startWith, Subject, switchMap, takeUntil, timer } from 'rxjs';
 import { CategoryService } from '../../services/category.service';
 import { MatAutocompleteModule, MatAutocompleteTrigger} from '@angular/material/autocomplete';
 import { CategorySelectComponent } from '../category-select/category-select.component';
@@ -40,6 +41,7 @@ import { MatMenuModule } from '@angular/material/menu';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { RoutePath } from '../models';
 import { exportMonth, MonthTransfer, readMonth } from '../../utils/data-transfer';
+import { DATABASE_CLIENT } from '../../data/database';
 
 /** Prevent user to define a certain node name that coincides with our system generated node name. */
 function restrictedNodeNamesValidator(restrictedNames: string[]): ValidatorFn {
@@ -146,6 +148,7 @@ const expandEntryPanelTiming = '250ms ease-out';
 
 export class InputListComponent extends BasePageComponent implements OnInit, OnDestroy {
   readonly entryClipboardMenu = viewChild<TemplateRef<unknown>>('entryClipboardMenu');
+  private readonly searchInput = viewChild<ElementRef<HTMLInputElement>>('inputValue');
   protected readonly preferences = inject(SettingsService);
   protected readonly currencyService = inject(CurrencyService);
 
@@ -157,8 +160,24 @@ export class InputListComponent extends BasePageComponent implements OnInit, OnD
 
   router = inject(Router)
 
-  @ViewChildren(MatAutocompleteTrigger) autocompleteTriggers!: QueryList<MatAutocompleteTrigger>;
   @ViewChildren('entryName') private entryNames!: QueryList<ElementRef<HTMLInputElement>>;
+
+  private readonly database = inject(DATABASE_CLIENT);
+  private readonly entryNameQuery = new Subject<{ input: HTMLInputElement; month: string; prefix: string } | null>();
+  protected readonly entryNameMatches = toSignal(this.entryNameQuery.pipe(
+    switchMap(query => {
+      if (!query) return of(null);
+      const { input, month, prefix } = query;
+      return timer(180).pipe(
+        switchMap(() => input === input.ownerDocument.activeElement && month === this.dataMonth
+          ? this.database.api.entries.suggestNames({ month, prefix })
+          : of([])),
+        map(suggestions => input === input.ownerDocument.activeElement ? { input, month, suggestions } : null),
+        catchError(() => of(null)),
+        startWith(null),
+      );
+    }),
+  ));
 
   private readonly injector = inject(Injector);
   private readonly destroyRef = inject(DestroyRef);
@@ -166,6 +185,7 @@ export class InputListComponent extends BasePageComponent implements OnInit, OnD
   private readonly clipboard = inject(Clipboard);
   private readonly announcer = inject(LiveAnnouncer);
   protected readonly newEntries = new Set<FormGroup>();
+  private readonly removingEntries = new WeakSet<FormGroup>();
   protected readonly editMode = signal(false);
   protected readonly bulkBusy = signal(false);
   protected readonly selectedEntryIds = new Set<string>();
@@ -1286,8 +1306,24 @@ export class InputListComponent extends BasePageComponent implements OnInit, OnD
       name.style.scrollMarginTop = `${headerClearance}px`;
       name.scrollIntoView({ block: 'nearest', inline: 'nearest' });
       name.focus({ preventScroll: true });
+
+      this.animateEntryRow(name, 'enter');
     }, { injector: this.injector });
     return row;
+  }
+
+  private animateEntryRow(name: HTMLInputElement | undefined, direction: 'enter' | 'leave'): Animation | undefined {
+    const entry = name?.closest<HTMLElement>('.entry-editor-row');
+    if (!entry || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+
+    const { height, paddingTop, marginBottom } = getComputedStyle(entry);
+    const collapsed = { height: '0px', paddingTop: '0px', marginBottom: '0px', opacity: 0, overflow: 'clip' };
+    const expanded = { height, paddingTop, marginBottom, opacity: 1, overflow: 'clip' };
+    return entry.animate(direction === 'enter' ? [collapsed, expanded] : [expanded, collapsed], {
+      duration: direction === 'enter' ? 150 : 120,
+      easing: 'ease-out',
+      fill: direction === 'enter' ? 'none' : 'forwards',
+    });
   }
 
   protected async dropEntries(event: CdkDragDrop<FormGroup[]>): Promise<void> {
@@ -1338,6 +1374,25 @@ export class InputListComponent extends BasePageComponent implements OnInit, OnD
   async removeLink(index: number): Promise<void> {
     if (index < 0) return;
     const row = this.linkArray.at(index);
+    if (!row || this.removingEntries.has(row)) return;
+    const name = this.entryNames.find(field => field.nativeElement.dataset['entryId'] === row.get('id')?.value)?.nativeElement;
+    const animation = this.animateEntryRow(name, 'leave');
+    if (animation) {
+      this.removingEntries.add(row);
+      try {
+        await animation.finished;
+      } catch {
+        return;
+      } finally {
+        this.removingEntries.delete(row);
+      }
+      index = this.linkArray.controls.indexOf(row);
+      if (index < 0 || this.destroyRef.destroyed) {
+        animation.cancel();
+        return;
+      }
+      afterNextRender(() => animation.cancel(), { injector: this.injector });
+    }
     const link: UserDefinedLink = row.value;
     this.newEntries.delete(row);
     this.filteredLinkIds.delete(link.id);
@@ -1360,6 +1415,18 @@ export class InputListComponent extends BasePageComponent implements OnInit, OnD
     return this.linkArray.value.filter((link: UserDefinedLink) => link.isFixCost);
   }
   
+  focusSearch(): void {
+    this.clearEntryNameSuggestions();
+    this.searchInput()?.nativeElement.focus();
+  }
+
+  protected clearSearch(event: Event, input: HTMLInputElement): void {
+    event.preventDefault();
+    event.stopPropagation();
+    input.value = '';
+    this.filterLinks('');
+  }
+
   /** For the search function */
   filterLinks(query: string): void {
     this.isSearching = Boolean(query?.trim());
@@ -1386,11 +1453,61 @@ export class InputListComponent extends BasePageComponent implements OnInit, OnD
     await this.dataService.saveMonthDraft(formData, this.dataMonth);
   }
 
-  closeAutoComplete(index: number): void {
-    const trigger = this.autocompleteTriggers.toArray()[index];
-    setTimeout(() => {
+  protected suggestEntryNames(input: HTMLInputElement, event: Event): void {
+    if (event instanceof InputEvent && event.isComposing) return;
+    const prefix = input.value.trim();
+    this.entryNameQuery.next(this.dataMonth && !this.dataService.isDemo() && Array.from(prefix).length >= 2
+      ? { input, month: this.dataMonth, prefix }
+      : null);
+  }
+
+  protected clearEntryNameSuggestions(): void {
+    this.entryNameQuery.next(null);
+  }
+
+  protected isEntryNameSuggestionDisabled(row: FormGroup, type: EntryType): boolean {
+    return type === EntryType.Tax && this.taxNodeExists && row.get('type')?.value !== EntryType.Tax;
+  }
+
+  private firstEntryNameSuggestion(input: HTMLInputElement, row: FormGroup) {
+    const matches = this.entryNameMatches();
+    if (matches?.input !== input || matches.month !== this.dataMonth) return;
+    return matches.suggestions.find(suggestion => !this.isEntryNameSuggestionDisabled(row, suggestion.type));
+  }
+
+  protected entryNameCompletion(input: HTMLInputElement, row: FormGroup): string {
+    const name = this.firstEntryNameSuggestion(input, row)?.name;
+    const typed = input.value;
+    return typed && name?.toLowerCase().startsWith(typed.toLowerCase()) ? name.slice(typed.length) : '';
+  }
+
+  protected acceptFirstEntryNameSuggestion(event: Event, input: HTMLInputElement, row: FormGroup, trigger: MatAutocompleteTrigger): void {
+    // Material can close the panel on Tab before this handler runs.
+    const first = this.firstEntryNameSuggestion(input, row);
+    if (!first) return;
+
+    event.preventDefault();
+    row.get('target')?.setValue(first.name);
+    this.applyEntryNameSuggestion(row, first.name);
+    trigger.closePanel();
+  }
+
+  protected applyEntryNameSuggestion(row: FormGroup, name: string): void {
+    const suggestion = this.entryNameMatches()?.suggestions.find(item => item.name === name);
+    const type = row.get('type');
+    if (suggestion && type && type.value !== suggestion.type) {
+      type.setValue(suggestion.type);
+      this.checkTaxNodeExists();
+    }
+    this.clearEntryNameSuggestions();
+  }
+
+  protected dismissEntryNameSuggestions(event: Event, trigger: MatAutocompleteTrigger): void {
+    this.clearEntryNameSuggestions();
+    if (trigger.panelOpen) {
+      event.stopPropagation();
       trigger.closePanel();
-    }, 0);
+    }
   }
 
 

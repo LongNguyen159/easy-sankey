@@ -92,6 +92,7 @@ html, body, h1, h2, h3, h4, h5, h6, p, span, button, input, textarea, select, a,
   @include mat.all-component-densities($theme);
 
   --app-form-field-background: #{mat.get-theme-color($theme, surface-container-highest)};
+  --app-form-field-preview-color: #{mat.get-theme-color($theme, on-surface-variant)};
   --app-summary-card-background: #{if(sass(mat.get-theme-type($theme) == dark): #353535; else: mat.get-theme-color($theme, surface-container))};
   --app-category-heading-hover-background: #{mat.get-theme-color($theme, surface-container)};
   --app-drag-preview-background: #{mat.get-theme-color($theme, surface-container)};

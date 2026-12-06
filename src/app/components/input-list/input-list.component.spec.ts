@@ -380,6 +380,49 @@ describe('InputListComponent manual sorting', () => {
 
 });
 
+describe('entry name suggestions', () => {
+  it('debounces typing and accepts the first suggestion on Tab before resuming focus navigation', async () => {
+    const fake = testDatabase();
+    const suggestNames = spyOn(fake.api.entries, 'suggestNames').and.resolveTo([
+      { name: 'Coffee Shop', type: EntryType.Investment },
+      { name: 'Coffee Supplies', type: EntryType.Expense },
+    ]);
+    const entries = [{ id: 'groceries', type: EntryType.Expense, target: 'Groceries', value: 20 }];
+    fake.months.set('2026-11', { month: '2026-11', lastUpdated: '-', revision: 0, entries });
+    await TestBed.configureTestingModule({ imports: [InputListComponent], providers: [
+      ...fake.providers, DatePipe, provideRouter([]), provideNoopAnimations(), provideZonelessChangeDetection(),
+    ] }).compileComponents();
+    const service = TestBed.inject(DataService);
+    await service.ready;
+    service.selectedActiveDate = new Date(2026, 10, 1);
+    await service.selectMonth('2026-11');
+
+    const fixture = TestBed.createComponent(InputListComponent);
+    fixture.autoDetectChanges();
+    await fixture.whenStable();
+    const input = (fixture.nativeElement as HTMLElement).querySelector<HTMLInputElement>('[data-entry-id="groceries"]')!;
+    input.focus();
+    for (const prefix of ['c', 'co', 'cof']) {
+      input.value = prefix;
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+    }
+    expect(suggestNames).not.toHaveBeenCalled();
+    await new Promise(resolve => setTimeout(resolve, 220));
+    await fixture.whenStable();
+    expect(suggestNames).toHaveBeenCalledOnceWith({ month: '2026-11', prefix: 'cof' });
+
+    const pressTab = () => input.dispatchEvent(new KeyboardEvent('keydown', {
+      key: 'Tab', keyCode: 9, bubbles: true, cancelable: true,
+    }));
+    expect(pressTab()).toBeFalse();
+    await fixture.whenStable();
+    expect(input.value).toBe('Coffee Shop');
+    expect(fixture.componentInstance.linkArray.at(0).get('target')?.value).toBe('Coffee Shop');
+    expect(fixture.componentInstance.linkArray.at(0).get('type')?.value).toBe(EntryType.Investment);
+    expect(pressTab()).toBeTrue();
+  });
+});
+
 
 describe('envelope dialog cancellation rendering', () => {
   it('unlocks and redraws the editor when cancellation completes outside Angular', async () => {

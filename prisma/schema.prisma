@@ -54,6 +54,7 @@ model Entry {
   history       EntryHistory[]
   @@id([monthId, id])
   @@unique([monthId, normalizedName])
+  @@index([normalizedName, monthId, name])
   @@index([monthId, position])
   @@index([monthId, parentEntryId])
   @@index([categoryId])

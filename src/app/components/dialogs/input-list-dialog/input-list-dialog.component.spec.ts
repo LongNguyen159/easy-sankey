@@ -32,6 +32,39 @@ describe('InputListDialogComponent', () => {
     expect(component).toBeTruthy();
   });
 
+  it('focuses search with Command+F and consumes Escape only in the search field', async () => {
+    await TestBed.inject(DataService).ready;
+    fixture.detectChanges();
+
+    const dialog: HTMLElement = fixture.nativeElement;
+    const search = dialog.querySelector<HTMLInputElement>('[aria-label="Search entries"]')!;
+    const close = dialog.querySelector<HTMLButtonElement>('[aria-label="Close entries dialog"]')!;
+    const find = new KeyboardEvent('keydown', { key: 'f', metaKey: true, bubbles: true, cancelable: true });
+
+    close.focus();
+    close.dispatchEvent(find);
+    expect(find.defaultPrevented).toBeTrue();
+    expect(document.activeElement).toBe(search);
+
+    search.value = 'Dinner';
+    search.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+
+    const onEscape = jasmine.createSpy('onEscape');
+    dialog.addEventListener('keydown', onEscape);
+    const escape = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
+    search.dispatchEvent(escape);
+    fixture.detectChanges();
+
+    expect(search.value).toBe('');
+    expect(document.activeElement).toBe(search);
+    expect(onEscape).not.toHaveBeenCalled();
+
+    close.focus();
+    close.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    expect(onEscape).toHaveBeenCalledTimes(1);
+  });
+
   it('opens the clipboard menu from empty dialog space', async () => {
     await TestBed.inject(DataService).ready;
     fixture.detectChanges();

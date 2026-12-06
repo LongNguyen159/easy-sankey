@@ -28,7 +28,8 @@
 
     <div class="entry-toolbar-actions">
       <mat-form-field class="min-w-0" appearance="outline" floatLabel="always" subscriptSizing="dynamic">
-        <input #inputValue matInput aria-label="Search entries" (input)="filterLinks(inputValue.value)" [value]="filterQuery" placeholder="Search">
+        <input #inputValue matInput aria-label="Search entries" (input)="filterLinks(inputValue.value)"
+          (keydown.escape)="clearSearch($event, inputValue)" [value]="filterQuery" placeholder="Search">
         <mat-icon matPrefix fontSet="material-symbols-outlined">search</mat-icon>
       </mat-form-field>
 
@@ -275,7 +276,28 @@
           @if (groupedEntries && linkGroup.get('isFixCost')?.value) {
             <mat-icon matPrefix fontSet="material-symbols-outlined" matTooltip="Repeats monthly" aria-label="Repeats monthly">event_repeat</mat-icon>
           }
-          <input #entryName matInput [attr.data-entry-id]="linkGroup.get('id')?.value" formControlName="target" placeholder="Entry name" />
+          <div class="relative">
+            <input #entryName #nameTrigger="matAutocompleteTrigger" matInput class="peer" [attr.data-entry-id]="linkGroup.get('id')?.value"
+              formControlName="target" placeholder="Entry name" [matAutocomplete]="nameOptions"
+              (input)="suggestEntryNames(entryName, $event)" (focus)="clearEntryNameSuggestions()"
+              (keydown.tab)="acceptFirstEntryNameSuggestion($event, entryName, linkGroup, nameTrigger)"
+              (keydown.escape)="dismissEntryNameSuggestions($event, nameTrigger)" />
+            @if (entryNameCompletion(entryName, linkGroup); as completion) {
+              <span aria-hidden="true" class="invisible pointer-events-none absolute inset-0 overflow-hidden whitespace-pre text-(--app-form-field-preview-color) opacity-70 peer-focus:visible"><span class="invisible">{{ entryName.value }}</span>{{ completion }}</span>
+            }
+          </div>
+          <mat-autocomplete #nameOptions="matAutocomplete" (optionSelected)="applyEntryNameSuggestion(linkGroup, $event.option.value)">
+            @if (entryNameMatches(); as matches) {
+              @if (matches.input === entryName && matches.month === dataMonth) {
+                @for (suggestion of matches.suggestions; track suggestion.name) {
+                  <mat-option [value]="suggestion.name"
+                    [disabled]="isEntryNameSuggestionDisabled(linkGroup, suggestion.type)">
+                    <span data-sensitive-data>{{ suggestion.name }}</span>
+                  </mat-option>
+                }
+              }
+            }
+          </mat-autocomplete>
           @if (linkGroup.get('target')?.hasError('restrictedNodeName')) {
             <mat-error>
               This name is not allowed.

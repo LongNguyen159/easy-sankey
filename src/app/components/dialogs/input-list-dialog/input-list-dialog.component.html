@@ -1,4 +1,5 @@
-<div class="flex h-full flex-col" [cdkContextMenuTriggerFor]="entries.entryClipboardMenu()">
+<div class="flex h-full flex-col" [cdkContextMenuTriggerFor]="entries.entryClipboardMenu()"
+  (keydown.meta.f)="$event.preventDefault(); entries.focusSearch()">
   <div class="flex items-center justify-between gap-3 pr-4 shrink-0">
     <h2 mat-dialog-title class="font-bold! text-xl">
       <span data-sensitive-data>{{ monthString() }}</span>

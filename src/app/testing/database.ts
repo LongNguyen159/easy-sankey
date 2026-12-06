@@ -47,6 +47,7 @@ export function testDatabase() {
             remove: async ({ month }: any) => result(months.delete(month)), list: async () => [...months.keys()],
         },
         history: { list: async ({ month, id }: any) => result(histories.get(`${month}:${id}`) ?? []), cleanup: async () => result(null) },
+        entries: { suggestNames: async () => [] },
         deleteCategory: async ({ id }: any) => { configuration.categories = configuration.categories.filter(item => item.value !== id); for (const record of months.values())
             record.entries = record.entries.map(item => { if (item.source !== id)
                 return item; const { source, ...rest } = item; return rest; }); return result(null); },

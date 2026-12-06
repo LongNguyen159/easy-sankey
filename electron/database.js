@@ -2,7 +2,7 @@ const fs = require("node:fs");
 const { randomUUID } = require("node:crypto");
 const { isDeepStrictEqual } = require("node:util");
 const { PrismaBetterSqlite3 } = require("@prisma/adapter-better-sqlite3");
-const { PrismaClient } = require("../generated/prisma/client");
+const { Prisma, PrismaClient } = require("../generated/prisma/client");
 const { migrate } = require("./migrations");
 const { canonical, envelopes: validateEnvelopes, entries: validateEntries } = require("./import-export");
 const {
@@ -899,7 +899,40 @@ function openDatabase(filename, { onQuery } = {}) {
   function categoryDtoOrNull(row) {
     return row ? categoryDto(row) : null;
   }
+  async function suggestEntryNames({ month, prefix }) {
+    const normalized = prefix.trim().toLowerCase().toWellFormed();
+    const characters = Array.from(normalized);
+    if (characters.length < 2) return [];
+
+    // In SQLite's binary order, a prefix is a range ending at the next prefix.
+    while (characters.at(-1) === "\u{10ffff}") characters.pop();
+    const last = characters.pop()?.codePointAt(0);
+    const upperBound = last === undefined ? Prisma.empty : Prisma.sql`
+      AND normalized_name < ${characters.join("") + String.fromCodePoint(last === 0xd7ff ? 0xe000 : last + 1)}
+    `;
+
+    await ready;
+    // Find the latest match for each name in the covering index before fetching its type.
+    /** @type {{ name: string, type: import('../src/app/components/models').EntryType }[]} */
+    const suggestions = await prisma.$queryRaw`
+      WITH matches AS (
+        SELECT normalized_name, MAX(month_id) AS month_id
+        FROM finance_entries
+        WHERE normalized_name >= ${normalized} ${upperBound}
+          AND month_id < ${month}
+        GROUP BY normalized_name
+        ORDER BY normalized_name
+        LIMIT 8
+      )
+      SELECT entry.name, entry.type
+      FROM matches
+      JOIN finance_entries AS entry USING (month_id, normalized_name)
+      ORDER BY matches.normalized_name
+    `;
+    return suggestions;
+  }
   const entries={
+    suggestNames: suggestEntryNames,
     list:async p=>{await ready;return {revision:(await state()).revision,entries:(await getMonth(prisma,p.month))?.entries??[]};},
     get:async p=>{await ready;return entryDto(await prisma.entry.findUnique({where:{monthId_id:{monthId:p.month,id:p.id}},include:{parent:{select:{name:true}}}}));},
     create:p=>changeEntry('create',p),

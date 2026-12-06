@@ -35,6 +35,28 @@ async function fixture(run) {
 const save = (store, month = "2025-04", entries = [entry()]) =>
   store.crud.months.save({ month, lastUpdated: "-", entries });
 
+test("entry name suggestions reuse the latest historical spelling and type and cap prefix matches", () =>
+  fixture(async ({ store }) => {
+    await save(store, "2025-03", [entry("ÉPICERIE"), entry("A% groceries"), entry("Apple")]);
+    await save(store, "2025-04", [{ ...entry("Épicerie"), type: "investment" }, entry("Épicerie du coin")]);
+    await save(store, "2025-05", [entry("épicerie"), entry("Épicerie today")]);
+    await save(store, "2025-06", [entry("Épicerie future")]);
+    const suggest = (prefix) => store.crud.entries.suggestNames({ month: "2025-05", prefix });
+    assert.deepEqual(await suggest("  éP "), [
+      { name: "Épicerie", type: "investment" },
+      { name: "Épicerie du coin", type: "expense" },
+    ]);
+    assert.deepEqual(await suggest("a%"), [{ name: "A% groceries", type: "expense" }]);
+    assert.deepEqual(await suggest("é"), []);
+    assert.deepEqual(await suggest("missing"), []);
+
+    await save(store, "2025-04", Array.from({ length: 10 }, (_, index) => entry(`Coffee ${index}`)));
+    assert.deepEqual(await suggest("co"), Array.from({ length: 8 }, (_, index) => ({
+      name: `Coffee ${index}`, type: "expense",
+    })));
+    assert.deepEqual(await suggest("ép"), [{ name: "ÉPICERIE", type: "expense" }]);
+  }));
+
 test("actual ORM tables have columns and foreign keys, with no JSON persistence tables", () =>
   fixture(async ({ store, file }) => {
     await save(store);
