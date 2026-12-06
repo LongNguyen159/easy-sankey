@@ -283,7 +283,7 @@
               (keydown.tab)="acceptFirstEntryNameSuggestion($event, entryName, linkGroup, nameTrigger)"
               (keydown.escape)="dismissEntryNameSuggestions($event, nameTrigger)" />
             @if (entryNameCompletion(entryName, linkGroup); as completion) {
-              <span aria-hidden="true" class="invisible pointer-events-none absolute inset-0 overflow-hidden whitespace-pre text-(--app-form-field-preview-color) opacity-70 peer-focus:visible"><span class="invisible">{{ entryName.value }}</span>{{ completion }}</span>
+              <span aria-hidden="true" class="invisible pointer-events-none absolute inset-0 overflow-hidden whitespace-pre text-(--app-on-surface-variant) opacity-70 peer-focus:visible"><span class="invisible">{{ entryName.value }}</span>{{ completion }}</span>
             }
           </div>
           <mat-autocomplete #nameOptions="matAutocomplete" (optionSelected)="applyEntryNameSuggestion(linkGroup, $event.option.value)">
