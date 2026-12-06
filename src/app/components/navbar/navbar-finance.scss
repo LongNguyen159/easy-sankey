@@ -32,9 +32,13 @@
     display: grid;
     align-items: center;
 
-    > .app-navbar-island {
+    > * {
         grid-area: 1 / 1;
         justify-self: center;
+        max-width: 100%;
+    }
+
+    .app-navbar-island {
         justify-content: center;
         min-height: calc(3rem - 0.75rem * var(--navbar-progress));
         max-width: 100%;
@@ -65,6 +69,19 @@
 .finance-navbar-summary {
     opacity: clamp(0, 2 * var(--navbar-progress) - 1, 1);
     visibility: hidden;
+}
+
+@media (min-width: 50rem) {
+    .finance-navbar-summary {
+        display: grid;
+        grid-template-columns: 1fr auto 1fr;
+        width: max-content;
+    }
+
+    .finance-navbar-summary-dates {
+        justify-self: end;
+        white-space: nowrap;
+    }
 }
 
 .app-navbar-actions-hidden:not(:has(:focus-visible, [aria-expanded='true'])) .finance-navbar-summary {

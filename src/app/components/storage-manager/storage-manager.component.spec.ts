@@ -34,6 +34,33 @@ describe('StorageManagerComponent', () => {
     expect(component).toBeTruthy();
   });
 
+  it('falls back to recorded months when custom timeframe endpoints are out of bounds', async () => {
+    await fixture.whenStable();
+    component.showPredictions.set(false);
+    component.allMonthsData = {
+      '2026-09': calculateMonth([], '2026-09', '-', () => false),
+      '2026-11': calculateMonth([], '2026-11', '-', () => false),
+    };
+    component.selectedOption = 'custom-range';
+
+    const cases = [
+      { from: '2026-08', to: '2026-10', start: '2026-09', end: '2026-10', months: ['2026-09'] },
+      { from: '2026-10', to: '2026-12', start: '2026-10', end: '2026-11', months: ['2026-11'] },
+      { from: '2026-12', to: '2027-01', start: '2026-11', end: '2026-11', months: ['2026-11'] },
+      { from: '2026-07', to: '2026-08', start: '2026-09', end: '2026-09', months: ['2026-09'] },
+      { from: '2026-08', to: '2026-12', start: '2026-09', end: '2026-11', months: ['2026-11', '2026-09'] },
+    ];
+    for (const { from, to, start, end, months } of cases) {
+      component.startMonth = from;
+      component.endMonth = to;
+      await component.onDateChanges();
+
+      expect(component.startMonth).toBe(start);
+      expect(component.endMonth).toBe(end);
+      expect(component.allFilteredMonths).toEqual(months);
+    }
+  });
+
   it('updates the individual spending chart when a category is searched and selected', async () => {
     await fixture.whenStable();
     component.showPredictions.set(false);

@@ -1,7 +1,18 @@
 <ng-template #timeframeSelector>
-  <mat-form-field cdkOverlayOrigin #timeframeOrigin="cdkOverlayOrigin" appearance="outline" class="w-64 max-w-full" subscriptSizing="dynamic">
+  <mat-form-field cdkOverlayOrigin #timeframeOrigin="cdkOverlayOrigin" appearance="outline"
+    class="w-72 max-w-full" subscriptSizing="dynamic">
     <mat-icon matPrefix fontSet="material-symbols-outlined" aria-hidden="true">date_range</mat-icon>
-    <mat-select aria-label="Timeframe" [(ngModel)]="selectedOption" (selectionChange)="onOptionSelected()">
+    <mat-select #timeframeSelect aria-label="Timeframe" [(ngModel)]="selectedOption" (selectionChange)="onOptionSelected()">
+      <mat-select-trigger>
+        @if (selectedOption === 'custom-range' && startMonth && endMonth) {
+          <span data-sensitive-data>{{ startMonthDate | date: 'MMM y' }}</span>
+          @if (startMonth !== endMonth) {
+            to <span data-sensitive-data>{{ endMonthDate | date: 'MMM y' }}</span>
+          }
+        } @else {
+          {{ timeframeSelect.triggerValue }}
+        }
+      </mat-select-trigger>
       @for (option of availableOptions; track option) {
         <mat-option [value]="option.value"
           (onSelectionChange)="option.value === 'custom-range' && $event.isUserInput && customRangeOpen.set(true)">
@@ -14,7 +25,7 @@
   <ng-template cdkConnectedOverlay [cdkConnectedOverlayOrigin]="timeframeOrigin"
     [cdkConnectedOverlayOpen]="customRangeOpen()" [cdkConnectedOverlayHasBackdrop]="true"
     cdkConnectedOverlayBackdropClass="cdk-overlay-transparent-backdrop"
-    (backdropClick)="customRangeOpen.set(false)" (detach)="customRangeOpen.set(false)">
+    (backdropClick)="closeCustomRange()" (detach)="customRangeOpen.set(false)">
     <div role="dialog" aria-label="Custom timeframe" cdkTrapFocus [cdkTrapFocusAutoCapture]="true"
       class="mt-2 grid gap-2 rounded-2xl bg-(--app-summary-card-background) p-4 shadow-lg">
       <div class="grid grid-cols-[auto_1fr] items-center gap-x-3 gap-y-2">
@@ -25,28 +36,29 @@
         <app-simple-month-picker label="Choose end month" type="end" [dateValue]="endMonthDate"
           [comparator]="startMonthDate" (selectedMonth)="endMonth = $event; onDateChanges()"></app-simple-month-picker>
       </div>
-      <button mat-button type="button" class="justify-self-end" (click)="customRangeOpen.set(false)">Done</button>
+      <button mat-button type="button" class="justify-self-end" (click)="closeCustomRange()">Done</button>
     </div>
   </ng-template>
 </ng-template>
 
-<ng-template #periodSummary>
-  <div class="flex flex-wrap items-baseline justify-center gap-x-6 gap-y-1 text-sm">
-    <span class="font-semibold" aria-label="Selected period">
+<ng-template #periodDates>
+    <span class="whitespace-nowrap text-sm font-semibold" aria-label="Selected period">
       <span data-sensitive-data>{{ startMonthDate | date: 'MMM y' }}</span>
       @if (startMonth !== endMonth) {
         <span aria-hidden="true"> – </span><span data-sensitive-data>{{ endMonthDate | date: 'MMM y' }}</span>
       }
     </span>
-    <div class="flex flex-wrap justify-center gap-x-4 gap-y-1 tabular-nums">
+</ng-template>
+
+<ng-template #periodSummary>
+    <div class="flex flex-wrap justify-center gap-x-4 gap-y-1 text-sm tabular-nums">
       <span>Total savings <strong><span data-sensitive-data>{{ periodSavings().totalSavings | currency: currencyService.getSelectedCurrency() }}</span></strong></span>
       <span>Cash surplus <strong><span data-sensitive-data>{{ calculateTotalSurplusAllTimeFiltered() }}</span></strong></span>
     </div>
-  </div>
 </ng-template>
 
 @if (navbarTemplate(); as navbar) {
-  <ng-container [ngTemplateOutlet]="navbar" [ngTemplateOutletContext]="{ $implicit: periodSummary, timeframeSelector, hasPeriod: !!(startMonth && endMonth) }"></ng-container>
+  <ng-container [ngTemplateOutlet]="navbar" [ngTemplateOutletContext]="{ $implicit: periodSummary, periodDates, timeframeSelector, hasPeriod: !!(startMonth && endMonth) }"></ng-container>
 }
 
 <div [class]="navbarTemplate() ? 'p-8' : 'p-4'">
@@ -99,7 +111,10 @@
     <div class="finance-summary-position sticky top-0 z-[998] h-0">
       <div class="finance-summary-bar mx-auto w-fit max-w-full translate-y-3 rounded-full
         bg-(--app-summary-card-background)/80 px-5 py-2 shadow-md backdrop-blur-md">
-        <ng-container [ngTemplateOutlet]="periodSummary"></ng-container>
+        <div class="flex flex-wrap items-baseline justify-center gap-x-6 gap-y-1">
+          <ng-container [ngTemplateOutlet]="periodDates"></ng-container>
+          <ng-container [ngTemplateOutlet]="periodSummary"></ng-container>
+        </div>
       </div>
     </div>
   }
@@ -138,34 +153,36 @@
           <h2 class="mb-4 text-center text-2xl font-bold">Category Detail</h2>
 
           @if (selectedCategoryReport(); as category) {
-            <div class="flex justify-center">
-              <mat-form-field appearance="outline" class="w-full sm:w-80">
-                <mat-label>Category</mat-label>
-                <mat-select class="category-detail-select" aria-label="Spending category" [value]="category.categoryName"
-                  (selectionChange)="selectedCategoryId.set($event.value)">
-                  <mat-select-trigger class="flex h-6 items-center gap-2 leading-6">
-                    <mat-icon class="shrink-0" fontSet="material-symbols-outlined"
-                      [style.color]="colorService.isDarkMode() ? category.categoryConfig?.colorDark : category.categoryConfig?.colorLight">
-                      {{ category.categoryConfig?.icon }}
-                    </mat-icon>
-                    <span class="truncate" data-sensitive-data>{{ category.name }}</span>
-                  </mat-select-trigger>
-                  <mat-option>
-                    <ngx-mat-select-search [formControl]="categorySearch"
-                      placeholderLabel="Search categories…" noEntriesFoundLabel="No matching categories">
-                    </ngx-mat-select-search>
-                  </mat-option>
-                  @for (option of filteredCategoryReports(); track option.categoryName) {
-                    <mat-option [value]="option.categoryName">
-                      <mat-icon fontSet="material-symbols-outlined"
-                        [style.color]="colorService.isDarkMode() ? option.categoryConfig?.colorDark : option.categoryConfig?.colorLight">
-                        {{ option.categoryConfig?.icon }}
+            <div class="flex w-full justify-center">
+              <div>
+                <mat-form-field appearance="outline" class="w-full sm:w-80">
+                  <mat-label>Category</mat-label>
+                  <mat-select class="category-detail-select" aria-label="Spending category" [value]="category.categoryName"
+                    (selectionChange)="selectedCategoryId.set($event.value)">
+                    <mat-select-trigger class="flex h-6 items-center gap-2 leading-6">
+                      <mat-icon class="shrink-0" fontSet="material-symbols-outlined"
+                        [style.color]="colorService.isDarkMode() ? category.categoryConfig?.colorDark : category.categoryConfig?.colorLight">
+                        {{ category.categoryConfig?.icon }}
                       </mat-icon>
-                      <span data-sensitive-data>{{ option.name }}</span>
+                      <span class="truncate" data-sensitive-data>{{ category.name }}</span>
+                    </mat-select-trigger>
+                    <mat-option>
+                      <ngx-mat-select-search [formControl]="categorySearch"
+                        placeholderLabel="Search categories…" noEntriesFoundLabel="No matching categories">
+                      </ngx-mat-select-search>
                     </mat-option>
-                  }
-                </mat-select>
-              </mat-form-field>
+                    @for (option of filteredCategoryReports(); track option.categoryName) {
+                      <mat-option [value]="option.categoryName">
+                        <mat-icon fontSet="material-symbols-outlined"
+                          [style.color]="colorService.isDarkMode() ? option.categoryConfig?.colorDark : option.categoryConfig?.colorLight">
+                          {{ option.categoryConfig?.icon }}
+                        </mat-icon>
+                        <span data-sensitive-data>{{ option.name }}</span>
+                      </mat-option>
+                    }
+                  </mat-select>
+                </mat-form-field>
+              </div>
             </div>
           }
 

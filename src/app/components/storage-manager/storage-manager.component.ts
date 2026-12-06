@@ -53,7 +53,12 @@ import { PredictService } from '../../services/predict.service';
 })
 export class StorageManagerComponent extends BasePageComponent implements OnInit {
   readonly uncategorizedId = 'Uncategorized';
-  readonly navbarTemplate = input<TemplateRef<{ $implicit: TemplateRef<unknown>; hasPeriod: boolean; timeframeSelector: TemplateRef<unknown> }>>();
+  readonly navbarTemplate = input<TemplateRef<{
+    $implicit: TemplateRef<unknown>;
+    periodDates: TemplateRef<unknown>;
+    hasPeriod: boolean;
+    timeframeSelector: TemplateRef<unknown>;
+  }>>();
 
   private readonly minimumForecastMonths = 11;
   dataService = inject(DataService);
@@ -249,8 +254,12 @@ export class StorageManagerComponent extends BasePageComponent implements OnInit
   async filterMonths() {
     const currentYear = this.currentDate.getFullYear();
     const currentMonth = this.currentDate.getMonth() + 1; // 1-based
+    const storedMonths = Object.keys(this.allMonthsData);
+    if (this.selectedOption === 'custom-range' && storedMonths.length) {
+      this.applyCustomRangeFallback(storedMonths);
+    }
   
-    this.filteredMonthsByYear = Object.keys(this.allMonthsData).reduce((acc, monthKey) => {
+    this.filteredMonthsByYear = storedMonths.reduce((acc, monthKey) => {
       /** Since monthKey is in YYYY-MM format, we can split them using '-' here to get the year and the month. */
       const [year, monthStr] = monthKey.split('-').map(Number);
 
@@ -307,6 +316,14 @@ export class StorageManagerComponent extends BasePageComponent implements OnInit
   
     this.allFilteredMonths = Object.values(this.filteredMonthsByYear).flat();
 
+    if (!this.allFilteredMonths.length && this.storedMonths.length &&
+        this.selectedOption !== 'show-all' && !this.customRangeOpen()) {
+      this.selectedOption = 'show-all';
+      this.uiService.showSnackBar('No data found for the selected range. Showing available range instead.');
+      await this.filterMonths();
+      return;
+    }
+
     await this.populateChartData(this.allFilteredMonths);
   }
 
@@ -321,6 +338,25 @@ export class StorageManagerComponent extends BasePageComponent implements OnInit
   
     // Convert the filtered entries back into an object
     return Object.fromEntries(filteredEntries);
+  }
+
+  private applyCustomRangeFallback(storedMonths: string[]) {
+    const sortedMonths = [...storedMonths].sort();
+    const earliestMonth = sortedMonths[0];
+    const latestMonth = sortedMonths[sortedMonths.length - 1];
+    const clampMonth = (month: string) => {
+      if (month < earliestMonth) return earliestMonth;
+      if (month > latestMonth) return latestMonth;
+      return month;
+    };
+
+    const startMonth = clampMonth(this.startMonth);
+    const endMonth = clampMonth(this.endMonth);
+    if (startMonth === this.startMonth && endMonth === this.endMonth) return;
+
+    this.startMonth = startMonth;
+    this.endMonth = endMonth;
+    this.uiService.showSnackBar('No data found for the selected range. Showing available range instead.');
   }
 
   /** Helper Function for `filterMonths()` 
@@ -351,6 +387,13 @@ export class StorageManagerComponent extends BasePageComponent implements OnInit
 
   async onDateChanges() {
     await this.filterMonths();
+  }
+
+  async closeCustomRange() {
+    this.customRangeOpen.set(false);
+    if (!this.allFilteredMonths.length) {
+      await this.filterMonths();
+    }
   }
 
   //#endregion

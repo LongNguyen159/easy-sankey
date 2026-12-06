@@ -1,4 +1,4 @@
-<ng-template #navbar let-summary let-hasPeriod="hasPeriod" let-timeframeSelector="timeframeSelector">
+<ng-template #navbar let-summary let-periodDates="periodDates" let-hasPeriod="hasPeriod" let-timeframeSelector="timeframeSelector">
   <app-navbar class="finance-navbar" [backLink]="RoutePath.MainPage" backLabel="Main" [showLogo]="false">
     <button navbar-end-action mat-button type="button" class="app-navbar-island app-button-primary finance-navbar-predictions"
       [attr.aria-pressed]="manager.showPredictions()"
@@ -13,8 +13,13 @@
         <ng-container [ngTemplateOutlet]="timeframeSelector"></ng-container>
       </div>
       @if (hasPeriod) {
-        <div class="app-navbar-island finance-navbar-summary">
-          <ng-container [ngTemplateOutlet]="summary"></ng-container>
+        <div class="finance-navbar-summary flex flex-wrap items-center justify-center gap-2">
+          <div class="app-navbar-island finance-navbar-summary-dates">
+            <ng-container [ngTemplateOutlet]="periodDates"></ng-container>
+          </div>
+          <div class="app-navbar-island">
+            <ng-container [ngTemplateOutlet]="summary"></ng-container>
+          </div>
         </div>
       }
     </div>
