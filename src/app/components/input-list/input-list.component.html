@@ -146,7 +146,7 @@
             Edit Monthly Recurring
           </button>
           @if (!groupedEntries || fixedLinks.length > 0) {
-            <button [matButton]="groupedEntries ? 'text' : 'outlined'" type="button"
+            <button [matButton]="groupedEntries ? 'text' : 'outlined'" class="app-button-primary" type="button"
               (click)="pasteFixCosts()" [disabled]="fixedLinks.length === 0">
               <mat-icon fontSet="material-symbols-outlined">{{ fixCosts.length ? 'update' : 'content_paste' }}</mat-icon>
               <span data-sensitive-data>{{ fixCosts.length ? 'Update Monthly Recurring' : fixedLinks.length ? 'Apply Monthly Recurring' : 'No recurring amounts set up' }}</span>

@@ -87,6 +87,7 @@ html, body, h1, h2, h3, h4, h5, h6, p, span, button, input, textarea, select, a,
 @mixin apply-theme($theme, $bg-color, $text-color, $secondary-text-color) {
   @include mat.elevation-classes();
   @include mat.app-background();
+  @include mat.system-level-colors($theme);
   @include mat.all-component-colors($theme);
   @include mat.all-component-typographies($theme);
   @include mat.all-component-densities($theme);
