@@ -40,7 +40,6 @@ export class SimpleMonthPickerComponent implements OnChanges {
 
   /** Set Selected date to be the start or end date of the Input */
   selectedDate = signal(new Date());
-  calendarVisible = signal(false);
 
   /** Date filter validation: Validates if start always <= end */
   rangeValidator = (date: Date | null): boolean => {
@@ -105,8 +104,6 @@ export class SimpleMonthPickerComponent implements OnChanges {
     
     this.selectedMonth.emit(formatDateToYYYYMM(newDate));
 
-    // Hide calendar & close menu after selection
-    this.calendarVisible.set(false);
     this.calendarMenuTrigger.closeMenu();
   }
 }
