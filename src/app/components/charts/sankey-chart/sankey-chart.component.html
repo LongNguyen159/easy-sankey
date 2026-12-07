@@ -2,7 +2,7 @@
     <div class="sankey-title">
         <h2 class="font-bold">Income Flow and Expense Allocation</h2>
         @if (showTooltip) {
-            <button mat-icon-button aria-label="Chart information" matTooltip="Click an entry to edit its amount. Budget labels show spent / allowance; Cash surplus uses actual spending.">
+            <button mat-icon-button aria-label="Chart information" matTooltip="Click a node to open its entry in the editor. Budget labels show spent / allowance; Cash surplus uses actual spending.">
                 <mat-icon fontSet="material-symbols-outlined">info</mat-icon>
             </button>
         }
@@ -135,7 +135,6 @@
             [options]="sankeyOption"
             [merge]="sankeyMerge"
             (chartInit)="onChartInit($event)"
-            (chartFinished)="applyCategoryEmphasis()"
         ></div>
     </div>
     <button type="button" class="sankey-resize-handle"

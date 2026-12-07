@@ -39,15 +39,37 @@ describe('SankeyChartComponent', () => {
     fixture.componentRef.setInput('highlightedEntryName', 'Coffee');
     fixture.detectChanges();
 
-    expect(series().silent).toBeTrue();
+    expect(series().silent).toBeFalse();
+    expect(series().emphasis?.disabled).toBeTrue();
     expect(series().data?.[2]?.itemStyle?.opacity).toBe(0.12);
     expect(series().links?.[1]?.lineStyle?.opacity).toBe(0.06);
 
     fixture.componentRef.setInput('highlightedEntryName', undefined);
     fixture.detectChanges();
     expect(series().silent).toBeFalse();
+    expect(series().emphasis?.disabled).toBeFalse();
     expect(series().data?.[2]?.itemStyle?.opacity).toBeUndefined();
     expect(series().links?.[1]?.lineStyle?.opacity).toBeUndefined();
+  });
+
+  it('keeps category branches highlighted without disabling entry clicks', () => {
+    fixture.componentRef.setInput('sankeyData', {
+      nodes: [{ name: 'Income', value: 12 }, { name: 'Food', value: 5 }, { name: 'Coffee', value: 5 }, { name: 'Books', value: 7 }],
+      links: [{ source: 'Income', target: 'Food', value: 5 }, { source: 'Food', target: 'Coffee', value: 5 }, { source: 'Income', target: 'Books', value: 7 }],
+    });
+    fixture.componentRef.setInput('highlightedCategoryId', 'Food');
+    fixture.detectChanges();
+
+    const series = () => (component.sankeyMerge.series as SankeySeriesOption[])[0];
+    expect(series().silent).toBeFalse();
+    expect(series().emphasis?.disabled).toBeTrue();
+    expect(series().links?.[1]?.lineStyle?.opacity).toBeUndefined();
+    expect(series().links?.[2]?.lineStyle?.opacity).toBe(0.06);
+
+    fixture.componentRef.setInput('highlightedCategoryId', undefined);
+    fixture.detectChanges();
+    expect(series().emphasis?.disabled).toBeFalse();
+    expect(series().links?.[2]?.lineStyle?.opacity).toBeUndefined();
   });
 
   it('sizes the horizontal canvas from the busiest column in the displayed view', () => {

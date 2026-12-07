@@ -8,6 +8,7 @@
         </div>
         <app-sankey-chart
             [sankeyData]="chartData.sankeyData"
+            [entries]="chartData.rawInput"
             [remainingBalance]="chartData.remainingBalance"
             [savings]="chartData.savings"
             [surplusAfterBudgets]="chartData.surplusAfterBudgets"
@@ -18,8 +19,9 @@
             [highlightedCategoryId]="highlightedCategoryId"
             [highlightedExpenseNames]="highlightedExpenseNames"
             [showTooltip]="false"
-            [allowInteractiveEdit]="false"
+            [allowInteractiveEdit]="allowInteractiveEdit"
             [showInsights]="false"
+            (entryClicked)="entryClicked.emit($event)"
         ></app-sankey-chart>
     </section>
     <!-- NETTO CHART -->

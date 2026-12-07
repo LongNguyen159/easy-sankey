@@ -4,7 +4,6 @@ import { MatDialog } from '@angular/material/dialog';
 import { DidYouKnowDialogComponent } from '../components/dialogs/did-you-know-dialog/did-you-know-dialog.component';
 import { SettingsDialogComponent } from '../components/dialogs/settings-dialog/settings-dialog.component';
 import { InputListDialogComponent } from '../components/dialogs/input-list-dialog/input-list-dialog.component';
-import { InsertExpenseDialogComponent } from '../components/dialogs/insert-expense-dialog/insert-expense-dialog.component';
 import { InsightsDialogComponent } from '../components/dialogs/insights-dialog/insights-dialog.component';
 import { TrackerDialogComponent } from '../components/dialogs/tracker-dialog/tracker-dialog.component';
 import { TrackerSelectorDialogComponent } from '../components/dialogs/tracker-selector-dialog/tracker-selector-dialog.component';
@@ -31,17 +30,6 @@ export class DialogsService {
     })
   }
 
-
-  openInsertIntoDialog(entryToModify: {name: string, value: number} ) {
-    this.dialog.open(InsertExpenseDialogComponent, {
-        width: '40rem',
-        maxWidth: '90vw',
-        // minHeight: '23rem',
-        // height: '27rem',
-        // maxHeight: '90vh',
-        data: entryToModify
-    })
-  }
 
   openTrackerSelectorDialog() {
     const dialogRef = this.dialog.open(TrackerSelectorDialogComponent, {
@@ -100,5 +88,6 @@ export class DialogsService {
       if (entryId) {
         dialogRef.afterOpened().subscribe(() => dialogRef.componentInstance.revealEntry(entryId));
       }
+      return dialogRef;
   }
 }

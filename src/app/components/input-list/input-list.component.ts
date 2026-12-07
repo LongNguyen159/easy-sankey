@@ -6,7 +6,7 @@ import { Clipboard } from '@angular/cdk/clipboard';
 import { CdkMenuModule } from '@angular/cdk/menu';
 import { CdkDrag, CdkDragDrop, CdkDragHandle, CdkDropList, moveItemInArray } from '@angular/cdk/drag-drop';
 import { CdkScrollable } from '@angular/cdk/scrolling';
-import { afterNextRender, Component, computed, DestroyRef, ElementRef, inject, Injector, output, signal, OnDestroy, OnInit, QueryList, TemplateRef, ViewChild, ViewChildren, viewChild, ViewEncapsulation, ChangeDetectionStrategy, ChangeDetectorRef } from '@angular/core';
+import { afterNextRender, Component, computed, DestroyRef, DOCUMENT, ElementRef, inject, Injector, output, signal, OnDestroy, OnInit, QueryList, TemplateRef, ViewChild, ViewChildren, viewChild, ViewEncapsulation, ChangeDetectionStrategy, ChangeDetectorRef } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import {MatButtonModule} from '@angular/material/button';
 import { DataService } from '../../services/data.service';
@@ -19,18 +19,18 @@ import {MatInputModule} from '@angular/material/input';
 import {MatFormFieldModule} from '@angular/material/form-field';
 import {MatSelectModule} from '@angular/material/select';
 import {MatIconModule} from '@angular/material/icon';
-import { catchError, debounceTime, firstValueFrom, map, of, startWith, Subject, switchMap, takeUntil, timer } from 'rxjs';
+import { catchError, debounceTime, firstValueFrom, fromEvent, map, of, startWith, Subject, switchMap, takeUntil, timer } from 'rxjs';
 import { CategoryService } from '../../services/category.service';
 import { MatAutocompleteModule, MatAutocompleteTrigger} from '@angular/material/autocomplete';
 import { CategorySelectComponent } from '../category-select/category-select.component';
 import { BasePageComponent } from '../../base-components/base-page/base-page.component';
 import {MatSlideToggleModule} from '@angular/material/slide-toggle';
+import { ColorService } from '../../services/color.service';
 import { UiService } from '../../services/ui.service';
 import { MonthPickerComponent } from "../month-picker/month-picker.component";
 import { addImplicitPlusSigns, formatDateToYYYYMM, formatYYYYMMtoDate, processStringAmountToNumber } from '../../utils/utils';
 import { MatCardModule } from '@angular/material/card';
 import { ErrorCardComponent } from "../error-card/error-card.component";
-import { ColorService } from '../../services/color.service';
 import { Router } from '@angular/router';
 import { trigger, state, style, transition, animate } from '@angular/animations';
 import { MatDividerModule } from '@angular/material/divider';
@@ -155,7 +155,16 @@ export class InputListComponent extends BasePageComponent implements OnInit, OnD
 
   dataService = inject(DataService)
   uiService = inject(UiService)
-  colorService = inject(ColorService)
+  colorService = inject(ColorService);
+  private readonly document = inject(DOCUMENT);
+  protected readonly revealedEntry = signal<{ id: string; month: string } | null>(null);
+  protected readonly revealedEntryStyle = computed(() => {
+    const darkMode = this.colorService.isDarkMode();
+    return {
+      backgroundColor: `color-mix(in srgb, var(--mat-sys-primary) ${darkMode ? 56 : 24}%, transparent)`,
+      boxShadow: `0 3px 14px color-mix(in srgb, var(--mat-sys-primary) ${darkMode ? 42 : 25}%, transparent)`,
+    };
+  });
 
   logService = inject(LogsService)
 
@@ -309,6 +318,11 @@ export class InputListComponent extends BasePageComponent implements OnInit, OnD
 
   private unregisterEditor?:()=>unknown;
   ngOnInit(): void {
+    fromEvent(this.document, 'click', { capture: true }).pipe(
+      takeUntil(this.componentDestroyed$),
+    ).subscribe(() => {
+      if (this.revealedEntry()) this.revealedEntry.set(null);
+    });
     this.unregisterEditor=this.dataService.registerEditor(()=>this.flushPendingEdits());
     /** Retrieve fixed costs from local storage */
     this.fixedLinks = this.dataService.retrieveFixCostsLinks()
@@ -1431,6 +1445,7 @@ export class InputListComponent extends BasePageComponent implements OnInit, OnD
       this.isVariableCostsExpanded = true;
     }
 
+    this.revealedEntry.set({ id, month: this.dataMonth });
     this.changeDetector.markForCheck();
     afterNextRender(() => {
       const input = this.entryNames.find(ref => ref.nativeElement.dataset['entryId'] === id)?.nativeElement;
@@ -1438,14 +1453,6 @@ export class InputListComponent extends BasePageComponent implements OnInit, OnD
 
       input.scrollIntoView({ block: 'center', inline: 'nearest' });
       input.focus({ preventScroll: true });
-      const reducedMotion = input.ownerDocument.defaultView?.matchMedia('(prefers-reduced-motion: reduce)').matches;
-      const highlightStrength = this.colorService.isDarkMode() ? '56%' : '24%';
-      const highlight = `color-mix(in srgb, var(--mat-sys-primary) ${highlightStrength}, transparent)`;
-      input.closest('.entry-editor-row')?.animate([
-        { backgroundColor: highlight, offset: 0 },
-        { backgroundColor: highlight, offset: 0.8 },
-        { backgroundColor: 'transparent', offset: 1 },
-      ], { duration: 2500, easing: reducedMotion ? 'step-end' : 'linear' });
     }, { injector: this.injector });
     return true;
   }

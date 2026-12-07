@@ -1,22 +1,27 @@
 <div class="dialog-header">
     <h2 mat-dialog-title class="font-bold!">Details for <span data-sensitive-data>{{ dialogData.monthData.month }}</span></h2>
-    <button mat-icon-button class="app-button-warn" type="button" aria-label="Close month details" [mat-dialog-close]="true" cdkFocusInitial>
-        <mat-icon fontSet="material-symbols-outlined">close</mat-icon>
-    </button>
+    <div class="flex shrink-0 items-center gap-2">
+        @if (dialogData.entryId) {
+            <button #editEntryButton mat-button type="button" [disabled]="openingEditor()" (click)="editEntry()">Edit entry</button>
+        }
+        <button mat-icon-button class="app-button-warn" type="button" aria-label="Close month details" [mat-dialog-close]="true" cdkFocusInitial>
+            <mat-icon fontSet="material-symbols-outlined">close</mat-icon>
+        </button>
+    </div>
 </div>
 <mat-dialog-content>
     @if (dialogData.categoryId; as categoryId) {
         <p class="mb-4">
-            <strong><span data-sensitive-data>{{ categoryService.label(categoryId) }}</span></strong>
-            <span data-sensitive-data>{{ categorySpending | currency: currencyService.getSelectedCurrency() }}</span>
+            <strong><span data-sensitive-data>{{ categoryService.label(categoryId) }}</span></strong>&nbsp;<span data-sensitive-data>{{ categorySpending | currency: currencyService.getSelectedCurrency() }}</span>
         </p>
     }
-    @if (dialogData.focusUncategorized && highlightedExpenseNames.length) {
+    @if (dialogData.focusUncategorized && highlightedExpenseNames().length) {
         <p class="mb-4">
-            <strong>Uncategorized</strong>
-            <span data-sensitive-data>{{ uncategorizedSpending | currency: currencyService.getSelectedCurrency() }}</span>
+            <strong>Uncategorized</strong>&nbsp;<span data-sensitive-data>{{ uncategorizedSpending() | currency: currencyService.getSelectedCurrency() }}</span>
         </p>
     }
-    <app-main-page-single-month [chartData]="dialogData.monthData" [highlightedCategoryId]="dialogData.categoryId"
-        [highlightedExpenseNames]="highlightedExpenseNames" [highlightedEntryName]="highlightedEntryName()"></app-main-page-single-month>
+    <app-main-page-single-month [chartData]="monthData()" [highlightedCategoryId]="highlightActive() ? dialogData.categoryId : undefined"
+        [highlightedExpenseNames]="highlightActive() ? highlightedExpenseNames() : []"
+        [highlightedEntryName]="highlightActive() ? highlightedEntryName() : undefined"
+        [allowInteractiveEdit]="true" (entryClicked)="editEntry($event)"></app-main-page-single-month>
 </mat-dialog-content>

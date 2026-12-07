@@ -1,4 +1,4 @@
-import { Component, inject, Input, OnChanges, signal, SimpleChanges, ChangeDetectionStrategy } from '@angular/core';
+import { Component, inject, Input, output, OnChanges, signal, SimpleChanges, ChangeDetectionStrategy } from '@angular/core';
 import { SankeyChartComponent } from "../../components/charts/sankey-chart/sankey-chart.component";
 import { IncomeDistributionChartComponent } from "../../components/charts/income-distribution-chart/income-distribution-chart.component";
 import { ColorService } from '../../services/color.service';
@@ -23,6 +23,8 @@ export class MainPageSingleMonthComponent implements OnChanges {
   @Input() chartData: SingleMonthData
   @Input() highlightedCategoryId?: string;
   @Input() highlightedEntryName?: string;
+  @Input() allowInteractiveEdit = false;
+  readonly entryClicked = output<string>();
   @Input() highlightedExpenseNames: readonly string[] = [];
 
   protected readonly isSankeyVertical = signal(false);

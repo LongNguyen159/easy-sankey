@@ -34,6 +34,8 @@
           </div>
           <app-sankey-chart
             [sankeyData]="entriesOfOneMonth.sankeyData"
+            [entries]="entriesOfOneMonth.rawInput"
+            (entryClicked)="dialogService.openInputListDialog($event)"
             [remainingBalance]="entriesOfOneMonth.remainingBalance"
             [savings]="entriesOfOneMonth.savings"
             [surplusAfterBudgets]="entriesOfOneMonth.surplusAfterBudgets"

@@ -2,19 +2,29 @@ import { emptyMonth } from '../../../testing/fixtures';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { DatePipe } from '@angular/common';
 import { provideRouter } from '@angular/router';
-import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
+import { MAT_DIALOG_DATA, MatDialogRef, MatDialogState } from '@angular/material/dialog';
 import { provideTestDatabase } from '../../../testing/database';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
+import { of, Subject } from 'rxjs';
+import { EntryType } from '../../models';
+import { SankeyChartComponent } from '../../charts/sankey-chart/sankey-chart.component';
+import { DataService } from '../../../services/data.service';
+import { DialogsService } from '../../../services/dialogs.service';
 
-import { MainPageDialogComponent } from './main-page-dialog.component';
+import { MainPageDialogComponent, type MainPageDialogData } from './main-page-dialog.component';
 
 describe('MainPageDialogComponent', () => {
   let component: MainPageDialogComponent;
   let fixture: ComponentFixture<MainPageDialogComponent>;
+  const monthData = {
+    ...emptyMonth,
+    rawInput: [{ id: 'coffee', type: EntryType.Expense, target: 'Coffee', value: 5 }],
+  };
 
-  beforeEach(async () => {
+  async function createDialog(data: MainPageDialogData) {
     await TestBed.configureTestingModule({
-      providers: [DatePipe, provideNoopAnimations(), provideRouter([]), { provide: MAT_DIALOG_DATA, useValue: {monthData: emptyMonth} }, { provide: MatDialogRef, useValue: { close: () => {} } }, ...provideTestDatabase()],
+      providers: [DatePipe, provideNoopAnimations(), provideRouter([]), { provide: MAT_DIALOG_DATA, useValue: data }, { provide: MatDialogRef, useValue: { close: () => {}, getState: () => MatDialogState.OPEN, afterClosed: () => of(undefined) } }, ...provideTestDatabase()],
       imports: [MainPageDialogComponent]
     })
     .compileComponents();
@@ -22,9 +32,59 @@ describe('MainPageDialogComponent', () => {
     fixture = TestBed.createComponent(MainPageDialogComponent);
     component = fixture.componentInstance;
     fixture.detectChanges();
+  }
+
+  it('clears the entry highlight on the next click, including a dialog control', async () => {
+    await createDialog({ monthData, entryId: 'coffee' });
+    const chart = fixture.debugElement.query(By.directive(SankeyChartComponent)).componentInstance as SankeyChartComponent;
+    expect(chart.highlightedEntryName).toBe('Coffee');
+
+    const orientationButton = fixture.nativeElement.querySelector('app-main-page-single-month section button');
+    orientationButton.click();
+    fixture.detectChanges();
+    expect(chart.highlightedEntryName).toBeUndefined();
   });
 
-  it('should create', () => {
-    expect(component).toBeTruthy();
+  it('clears a category-only highlight on the next click anywhere', async () => {
+    const categoryId = 'Housing@__system/category__';
+    await createDialog({ monthData, categoryId });
+    const chart = fixture.debugElement.query(By.directive(SankeyChartComponent)).componentInstance as SankeyChartComponent;
+    expect(chart.highlightedCategoryId).toBe(categoryId);
+
+    document.body.click();
+    fixture.detectChanges();
+    expect(chart.highlightedCategoryId).toBeUndefined();
+  });
+
+  it('opens an entry from the category chart for editing in its original month without closing the chart dialog', async () => {
+    await createDialog({ monthData, categoryId: 'Housing@__system/category__' });
+    const data = TestBed.inject(DataService);
+    spyOn(data, 'flushEdits').and.resolveTo(true);
+    const selectMonth = spyOn(data, 'selectMonth').and.resolveTo();
+    const close = spyOn(component.dialogRef, 'close');
+    const editorClosed = new Subject<void>();
+    const openEditor = spyOn(TestBed.inject(DialogsService), 'openInputListDialog')
+      .and.returnValue({ afterClosed: () => editorClosed.asObservable() } as ReturnType<DialogsService['openInputListDialog']>);
+    const chart = fixture.debugElement.query(By.directive(SankeyChartComponent)).componentInstance as SankeyChartComponent;
+    expect(chart.allowInteractiveEdit).toBeTrue();
+    chart.entryClicked.emit('coffee');
+    await fixture.whenStable();
+
+    expect(selectMonth).toHaveBeenCalledOnceWith(monthData.month);
+    expect(close).not.toHaveBeenCalled();
+    expect(openEditor).toHaveBeenCalledOnceWith('coffee');
+
+    document.body.click();
+    fixture.detectChanges();
+    expect(chart.highlightedCategoryId).toBe('Housing@__system/category__');
+
+    editorClosed.next();
+    editorClosed.complete();
+    await fixture.whenStable();
+    expect(chart.highlightedCategoryId).toBe('Housing@__system/category__');
+
+    document.body.click();
+    fixture.detectChanges();
+    expect(chart.highlightedCategoryId).toBeUndefined();
   });
 });

@@ -319,11 +319,6 @@ export class DataService {
         return data;
     }
 
-    getEntryForChart(name: string): UserDefinedLink | undefined {
-      const active = this.processedSingleMonthEntries$.value;
-      return (this.sources.get(active.month)?.entries ?? active.rawInput).find(entry => entry.target === name);
-    }
-
     async updateEntryAmount(month:string,entry:UserDefinedLink,value:number,expression:string|number):Promise<void> {
       const source=this.sources.get(month);
       if(!source)throw new Error('Month is not loaded.');
