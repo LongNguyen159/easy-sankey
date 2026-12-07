@@ -10,6 +10,7 @@ import { MatTooltipModule } from '@angular/material/tooltip';
 import { CATEGORY_COLORS, CATEGORY_ICON_GROUPS, CategoryService } from '../../../services/category.service';
 import { ColorService } from '../../../services/color.service';
 import { ExpenseCategoryDetails } from '../../models';
+import { createCategoryIconSearch } from './category-icon-search';
 
 // cspell:words fastfood horiz icecream
 
@@ -132,6 +133,8 @@ const iconKeywords: Record<string, string> = {
   wifi: 'internet broadband',
 };
 
+const findIcons = createCategoryIconSearch(CATEGORY_ICON_GROUPS, iconLabels, iconKeywords);
+
 @Component({
   selector: 'app-category-editor-dialog',
   imports: [FormsModule, MatButtonModule, MatDialogModule, MatFormFieldModule, MatIconModule, MatInputModule, MatSelectModule, MatTooltipModule],
@@ -158,18 +161,11 @@ export class CategoryEditorDialogComponent {
     group.focus({ preventScroll: true });
   }
 
+  protected readonly searchResults = computed(() => findIcons(this.iconSearch()));
   protected readonly iconGroups = computed(() => {
-    const query = this.iconSearch().trim().toLowerCase();
-    if (!query) return CATEGORY_ICON_GROUPS;
-
-    return CATEGORY_ICON_GROUPS.map(group => ({
-      ...group,
-      icons: group.name.toLowerCase().includes(query) ? group.icons : group.icons.filter(icon =>
-        this.iconLabel(icon).toLowerCase().includes(query) ||
-        icon.replaceAll('_', ' ').includes(query) ||
-        iconKeywords[icon]?.includes(query)
-      ),
-    })).filter(group => group.icons.length);
+    const results = this.searchResults();
+    if (results === null) return CATEGORY_ICON_GROUPS;
+    return results.length ? [{ name: 'Search results', icons: results }] : [];
   });
   protected label = this.category?.label ?? '';
   protected icon = this.category?.icon ?? 'category';

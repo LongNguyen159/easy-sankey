@@ -40,9 +40,9 @@
           </mat-form-field>
           <mat-form-field appearance="outline" subscriptSizing="dynamic">
             <mat-label>Jump to group</mat-label>
-            <mat-select #groupSelect [disabled]="!iconGroups().length"
+            <mat-select #groupSelect [disabled]="searchResults() !== null"
               (selectionChange)="jumpToGroup($event.value, content, toolbar, groups); groupSelect.value = null">
-              @for (group of iconGroups(); track group.name) {
+              @for (group of searchResults() === null ? iconGroups() : []; track group.name) {
                 <mat-option [value]="$index">{{ group.name }}</mat-option>
               }
             </mat-select>
