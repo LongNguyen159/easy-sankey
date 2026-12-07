@@ -9,6 +9,7 @@ import { ColorService } from './services/color.service';
 import { DataService } from './services/data.service';
 import { RoutePath } from './components/models';
 
+declare const SHOW_WHATS_NEW: boolean;
 
 @Component({
     selector: 'app-root',
@@ -70,10 +71,10 @@ export class AppComponent implements OnInit {
     console.log('Stored version:', storedVersion);
     console.log('Current version pulled from package.json:', this.appVersion);
     if (!storedVersion || storedVersion !== this.appVersion) {
-      // If the stored version is missing or different, show the update page
-      this.router.navigate([RoutePath.WhatsNewPage]);
-      
-      // Store the new version to prevent showing the update page again
+      if (typeof SHOW_WHATS_NEW === 'undefined' || SHOW_WHATS_NEW) {
+        this.router.navigate([RoutePath.WhatsNewPage]);
+      }
+
       await this.preferences.write('appVersion', this.appVersion);
     }
   }
