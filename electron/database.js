@@ -936,8 +936,19 @@ function openDatabase(filename, { onQuery } = {}) {
     await ready;
     /** @type {import('../src/app/data/database').EntrySearchResult[]} */
     const results = await prisma.$queryRaw`
-      SELECT month_id AS month, id, name, amount
-      FROM finance_entries
+      SELECT month_id AS month, id, name, amount, (
+        WITH RECURSIVE ancestors(category_id, parent_entry_id) AS (
+          SELECT entry.category_id, entry.parent_entry_id
+          UNION
+          SELECT parent.category_id, parent.parent_entry_id
+          FROM ancestors
+          JOIN finance_entries AS parent
+            ON parent.month_id = entry.month_id AND parent.id = ancestors.parent_entry_id
+          WHERE ancestors.category_id IS NULL
+        )
+        SELECT category_id FROM ancestors WHERE category_id IS NOT NULL
+      ) AS categoryId
+      FROM finance_entries AS entry
       WHERE instr(normalized_name, ${normalized}) > 0
       ORDER BY (month_id = ${preferredMonth ?? null}) DESC,
         CASE

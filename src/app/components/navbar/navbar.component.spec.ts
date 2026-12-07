@@ -34,8 +34,8 @@ describe('NavbarComponent', () => {
 
   it('groups the viewing month and opens the exact month and entry selected from search', async () => {
     const search = spyOn(database.api.entries, 'search').and.resolveTo([
-      { month: '2026-12', id: 'coffee', name: 'Morning Coffee', amount: 5 },
-      { month: '2027-01', id: 'coffee', name: 'Coffee', amount: 4 },
+      { month: '2026-12', id: 'coffee', name: 'Morning Coffee', amount: 5, categoryId: 'Housing@__system/category__' },
+      { month: '2027-01', id: 'coffee', name: 'Coffee', amount: 4, categoryId: null },
     ]);
     const router = TestBed.inject(Router);
     spyOnProperty(router, 'url').and.returnValue(RoutePath.MainPage);
@@ -61,6 +61,7 @@ describe('NavbarComponent', () => {
     expect(groups.map(group => group.querySelector('.mat-mdc-optgroup-label')?.textContent?.trim()))
       .toEqual(['Viewing month · Dec 2026', 'Other months']);
     expect(groups[0]?.textContent).toContain('Morning Coffee');
+    expect(groups[0]?.textContent).toContain('Housing');
     const futureOption = groups[1]?.querySelector<HTMLElement>('mat-option');
     expect(futureOption?.textContent).toContain('Jan 2027');
     futureOption?.click();

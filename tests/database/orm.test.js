@@ -68,7 +68,10 @@ test("entry name suggestions rank matches and reuse the latest historical spelli
 
 test("global entry search includes future occurrences and optionally ranks the viewing month first", () =>
   fixture(async ({ store }) => {
-    await save(store, "2025-03", [entry("Coffee", 4), entry("Coffee beans", 8)]);
+    await save(store, "2025-03", [
+      { ...entry("Coffee", 4), source: category },
+      { ...entry("Coffee beans", 8), source: "Coffee" },
+    ]);
     await save(store, "2025-04", [entry("Morning Coffee", 5)]);
     await save(store, "2099-12", [entry("Coffee", 6), entry("Coffee filter", 9)]);
     const search = (preferredMonth) => store.crud.entries.search({ query: " CoFfEe ", preferredMonth });
@@ -82,7 +85,9 @@ test("global entry search includes future occurrences and optionally ranks the v
     ];
     assert.deepEqual(order(await search()), global);
     assert.deepEqual(order(await search("2025-04")), [global[4], ...global.slice(0, 4)]);
-    assert.equal((await search())[0].id, "Coffee");
+    const results = await search();
+    assert.equal(results[0].id, "Coffee");
+    assert.deepEqual(results.map(({ categoryId }) => categoryId), [null, category, null, category, null]);
   }));
 
 test("actual ORM tables have columns and foreign keys, with no JSON persistence tables", () =>

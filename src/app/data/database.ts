@@ -36,6 +36,7 @@ export interface EntrySearchResult {
     id: string;
     name: string;
     amount: number;
+    categoryId: string | null;
 }
 export interface TrackingTarget {
     name: string;
