@@ -8,6 +8,8 @@ import {version} from '../../package.json';
 import { ColorService } from './services/color.service';
 import { DataService } from './services/data.service';
 import { RoutePath } from './components/models';
+import { SessionStore } from './services/session.service';
+import { UiService } from './services/ui.service';
 
 declare const SHOW_WHATS_NEW: boolean;
 
@@ -23,6 +25,8 @@ declare const SHOW_WHATS_NEW: boolean;
 export class AppComponent implements OnInit {
   protected readonly usesMacTitleBar = window.electronAPI?.usesMacTitleBar === true;
   private readonly preferences = inject(SettingsService);
+  private readonly sessionStore = inject(SessionStore);
+  private readonly uiService = inject(UiService);
   title = 'Easy Sankey';
   appVersion = ''
   colorService = inject(ColorService)
@@ -36,6 +40,11 @@ export class AppComponent implements OnInit {
   }
 
   async ngOnInit(): Promise<void> {
+    if (this.sessionStore.read('backupRestored')) {
+      this.sessionStore.delete('backupRestored');
+      this.uiService.showSnackBar('Backup restored.');
+    }
+
     const electron = window.electronAPI;
     if (electron) {
       electron.onUpdateAvailable?.(() => {

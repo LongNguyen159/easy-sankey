@@ -11,6 +11,7 @@ import { EntryType } from '../../models';
 import { SankeyChartComponent } from '../../charts/sankey-chart/sankey-chart.component';
 import { DataService } from '../../../services/data.service';
 import { DialogsService } from '../../../services/dialogs.service';
+import { UiService } from '../../../services/ui.service';
 
 import { MainPageDialogComponent, type MainPageDialogData } from './main-page-dialog.component';
 
@@ -47,7 +48,10 @@ describe('MainPageDialogComponent', () => {
 
   it('clears a category-only highlight on the next click anywhere', async () => {
     const categoryId = 'Housing@__system/category__';
-    await createDialog({ monthData, categoryId });
+    await createDialog({
+      monthData: { ...monthData, sankeyData: { nodes: [{ name: categoryId, value: 5 }], links: [] } },
+      categoryId,
+    });
     const chart = fixture.debugElement.query(By.directive(SankeyChartComponent)).componentInstance as SankeyChartComponent;
     expect(chart.highlightedCategoryId).toBe(categoryId);
 
@@ -60,6 +64,15 @@ describe('MainPageDialogComponent', () => {
     highlightButton.click();
     fixture.detectChanges();
     expect(chart.highlightedCategoryId).toBe(categoryId);
+  });
+
+  it('explains why an empty uncategorised highlight has no effect', async () => {
+    await createDialog({ monthData: emptyMonth, focusUncategorized: true });
+    const feedback = spyOn(TestBed.inject(UiService), 'showSnackBar');
+
+    fixture.nativeElement.querySelector('.dialog-header button').click();
+
+    expect(feedback).toHaveBeenCalledOnceWith('No uncategorised entries in April 2025.');
   });
 
   it('opens an entry from the category chart for editing in its original month without closing the chart dialog', async () => {

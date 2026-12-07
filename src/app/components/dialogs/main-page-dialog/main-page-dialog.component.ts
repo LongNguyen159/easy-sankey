@@ -1,7 +1,7 @@
 import { filter, firstValueFrom, skip } from 'rxjs';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Component, ChangeDetectionStrategy, computed, inject, signal } from '@angular/core';
-import { CurrencyPipe } from '@angular/common';
+import { CurrencyPipe, formatDate } from '@angular/common';
 import { MatButtonModule } from '@angular/material/button';
 import { MAT_DIALOG_DATA, MatDialogModule, MatDialogRef, MatDialogState } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
@@ -61,6 +61,20 @@ export class MainPageDialogComponent {
   }
 
   protected restoreCategoryHighlight(): void {
+    const { categoryId, focusUncategorized } = this.dialogData;
+    const { month, sankeyData } = this.monthData();
+    const hasEntries = categoryId
+      ? sankeyData.nodes.some(node => (node.categoryId ?? node.name) === categoryId)
+      : focusUncategorized && this.highlightedExpenseNames().length > 0;
+    if (!hasEntries) {
+      const monthLabel = formatDate(`${month}-01`, 'MMMM yyyy', 'en');
+      const message = categoryId
+        ? `No entries for ${this.categoryService.label(categoryId)} in ${monthLabel}.`
+        : `No uncategorised entries in ${monthLabel}.`;
+      this.uiService.showSnackBar(message);
+      return;
+    }
+
     this.selectedEntryId.set(undefined);
     this.highlightActive.set(true);
   }

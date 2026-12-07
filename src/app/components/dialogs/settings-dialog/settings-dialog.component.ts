@@ -84,7 +84,11 @@ export class SettingsDialogComponent implements OnInit{
   async exportData(): Promise<void> {
     const desktop=window.electronAPI?.database?.state;
     if(desktop?.exportFile) {
-      try { await desktop.exportFile(); }
+      try {
+        if (await desktop.exportFile()) {
+          this.uiService.showSnackBar('Backup saved.');
+        }
+      }
       catch { this.uiService.showSnackBar('Could not export the backup.'); }
       return;
     }
@@ -103,6 +107,7 @@ export class SettingsDialogComponent implements OnInit{
     link.download = `easy-sankey-backup-${timestamp}.json`;
     link.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
+    this.uiService.showSnackBar('Backup download started.');
   }
 
   async importData(input: HTMLInputElement): Promise<void> {
@@ -138,6 +143,7 @@ export class SettingsDialogComponent implements OnInit{
       }
 
       this.sessionStore.delete('copiedLinks');
+      this.sessionStore.write('backupRestored', true);
       if (location.protocol === 'file:') {
         location.replace(new URL('index.html', document.baseURI));
       } else {

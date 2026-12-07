@@ -8,6 +8,7 @@
     "start": "node scripts/start-dev.cjs",
     "update-lockfile": "npm install --package-lock-only",
     "deploy-mac": "node scripts/deploy-mac.js",
+    "clean:releases": "node -e \"require('node:fs').rmSync('releases', { recursive: true, force: true })\"",
     "release:notes": "node --experimental-strip-types scripts/release-notes.cjs",
     "orm:migrate": "prisma migrate dev",
     "test": "node scripts/verify.cjs test",
