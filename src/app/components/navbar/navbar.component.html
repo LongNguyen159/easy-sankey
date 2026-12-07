@@ -4,7 +4,7 @@
     <button mat-icon-button type="button" class="app-navbar-expand" aria-label="Expand toolbar">
         <mat-icon>expand_more</mat-icon>
     </button>
-    <div class="app-navbar-start flex flex-wrap items-center gap-2">
+    <div class="app-navbar-start flex flex-wrap items-center gap-2 [.mac-title-bar_&]:ml-(--navbar-native-controls-width)">
         @if (showBackButton) {
             <button mat-button class="app-navbar-island" (click)="navigateBack()">
                 <mat-icon>arrow_back_ios</mat-icon>

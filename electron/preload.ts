@@ -8,6 +8,7 @@ if (process.platform === 'darwin' && process.isMainFrame) {
     const zoomFactor = webFrame.getZoomFactor();
     if (zoomFactor === lastZoomFactor) return;
     lastZoomFactor = zoomFactor;
+    document.documentElement.style.setProperty('--app-page-zoom', String(zoomFactor));
     ipcRenderer.send('window:page-zoom-changed');
   };
   window.addEventListener('DOMContentLoaded', syncWindowButtons, { once: true });

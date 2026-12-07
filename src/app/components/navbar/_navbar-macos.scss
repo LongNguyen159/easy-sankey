@@ -3,7 +3,8 @@
 }
 
 .mac-title-bar {
-    --navbar-native-controls-width: 88px;
+    // The native buttons retain their size when the web contents zoom out.
+    --navbar-native-controls-width: calc(var(--spacing) * 22 / min(1, var(--app-page-zoom, 1)));
     --navbar-extra-padding: calc(var(--spacing) * 0.75);
 
     &:not(:has(app-navbar))::before {
