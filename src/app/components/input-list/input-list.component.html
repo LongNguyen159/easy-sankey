@@ -386,6 +386,10 @@
         </button>
         <mat-menu #entryMenu="matMenu">
           <div [cdkContextMenuTriggerFor]="entryClipboardMenu" [cdkContextMenuTriggerData]="{ entry: linkGroup }">
+            <button mat-menu-item type="button" [disabled]="!linkGroup.valid"
+              (click)="chartRevealRequested.emit(linkGroup.get('id')?.value)">
+              <mat-icon fontSet="material-symbols-outlined">account_tree</mat-icon>Reveal in chart
+            </button>
             <button mat-menu-item type="button" [disabled]="!isCashOutflow(linkGroup.get('type')?.value)"
               [matMenuTriggerFor]="envelopeMenu" [matMenuTriggerData]="{ row: linkGroup }">
               <mat-icon fontSet="material-symbols-outlined">savings</mat-icon><span data-sensitive-data>{{ envelopeName(linkGroup.get('envelopeId')?.value) || 'Add to budget' }}</span>
@@ -450,6 +454,10 @@
     <mat-divider></mat-divider>
     @if (entry) {
       @let entryName = entry.get('target')?.value?.trim() || 'Unnamed entry';
+      <button mat-menu-item cdkMenuItem type="button" [disabled]="bulkBusy() || !entry.valid"
+        (cdkMenuItemTriggered)="chartRevealRequested.emit(entry.get('id')?.value)">
+        <mat-icon fontSet="material-symbols-outlined">account_tree</mat-icon>Reveal in chart
+      </button>
       <button mat-menu-item cdkMenuItem type="button" [disabled]="bulkBusy()"
         [title]="'Copy &quot;' + entryName + '&quot;'" (cdkMenuItemTriggered)="copyLinks([entry])">
         <mat-icon fontSet="material-symbols-outlined">content_copy</mat-icon>

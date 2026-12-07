@@ -37,6 +37,7 @@ export class DataService {
     private readonly fixedCosts=inject(FixedCostService);
 
     readonly globalEnvelopes = signal<BudgetEnvelope[]>(structuredClone(inject(CONFIGURATION).globalEnvelopes ?? []));
+    readonly chartEntryReveal = signal<{ month: string; id: string } | null>(null);
     readonly loading=signal(true);
     readonly loadError=signal<string|null>(null);
     readonly ready:Promise<void>;

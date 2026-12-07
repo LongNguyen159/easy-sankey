@@ -1,13 +1,13 @@
-import { ChangeDetectionStrategy, Component, computed, inject, Input, OnChanges, OnInit, SimpleChanges, signal, ViewEncapsulation } from '@angular/core';
+import { afterNextRender, ChangeDetectionStrategy, Component, computed, effect, ElementRef, inject, Injector, Input, OnChanges, OnInit, SimpleChanges, signal, viewChild, ViewEncapsulation } from '@angular/core';
 import { MatMenuModule } from '@angular/material/menu';
 import { MatButtonModule } from '@angular/material/button';
-import { CommonModule } from '@angular/common';
+import { CommonModule, DOCUMENT } from '@angular/common';
 import { MatIconModule } from '@angular/material/icon';
 import {MatChipsModule} from '@angular/material/chips';
 import { MatDividerModule } from '@angular/material/divider';
 import { DataService } from '../../services/data.service';
 import { DifferenceItem, MonthlyData, SingleMonthData, TreeNode } from '../../components/models';
-import { takeUntil } from 'rxjs';
+import { fromEvent, takeUntil } from 'rxjs';
 import { BasePageComponent } from '../../base-components/base-page/base-page.component';
 import { NavbarComponent } from "../../components/navbar/navbar.component";
 import { ColorService } from '../../services/color.service';
@@ -53,6 +53,16 @@ export class MainPageComponent extends BasePageComponent implements OnInit, OnCh
 
   protected readonly currencyService = inject(CurrencyService);
   private readonly monthData = signal<SingleMonthData>(undefined!);
+  private readonly document = inject(DOCUMENT);
+  private readonly injector = inject(Injector);
+  private readonly sankeySection = viewChild<ElementRef<HTMLElement>>('sankeySection');
+  protected readonly revealedEntryName = computed(() => {
+    const reveal = this.dataService.chartEntryReveal();
+    const data = this.monthData();
+    return reveal && data?.month === reveal.month
+      ? data.rawInput.find(entry => entry.id === reveal.id)?.target
+      : undefined;
+  });
 
   get entriesOfOneMonth(): SingleMonthData {
     return this.monthData();
@@ -85,8 +95,17 @@ export class MainPageComponent extends BasePageComponent implements OnInit, OnCh
 
   constructor() {
     super();
+    effect(() => {
+      if (!this.revealedEntryName()) return;
+      afterNextRender(() => {
+        if (this.revealedEntryName()) this.sankeySection()?.nativeElement.scrollIntoView();
+      }, { injector: this.injector });
+    });
   }
   ngOnInit(): void {
+    fromEvent(this.document, 'click', { capture: true }).pipe(takeUntil(this.componentDestroyed$)).subscribe(() => {
+      if (this.dataService.chartEntryReveal()) this.dataService.chartEntryReveal.set(null);
+    });
 
     /** Get all months data to show the orange dot under the months that has entries.
      *
@@ -170,6 +189,11 @@ export class MainPageComponent extends BasePageComponent implements OnInit, OnCh
 
   async onMonthChanges(selectedMonth: DateChanges) {
     await onMonthChanges(selectedMonth.currentMonth, this.monthlyData, this.entriesOfOneMonth, this.dataService);
+  }
+
+  override ngOnDestroy(): void {
+    this.dataService.chartEntryReveal.set(null);
+    super.ngOnDestroy();
   }
 
   toggleLayout() {

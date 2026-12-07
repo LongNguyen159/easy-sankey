@@ -2,9 +2,9 @@ import { ChangeDetectionStrategy, Component, computed, inject, OnInit, viewChild
 import { toSignal } from '@angular/core/rxjs-interop';
 import { CdkContextMenuTrigger } from '@angular/cdk/menu';
 import { MatButtonModule } from '@angular/material/button';
-import { MatDialogModule, MatDialogRef } from '@angular/material/dialog';
+import { MatDialogModule, MatDialogRef, MatDialogState } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
-import { takeUntil } from 'rxjs';
+import { firstValueFrom, takeUntil } from 'rxjs';
 import { InputListComponent } from '../../input-list/input-list.component';
 import { DataService } from '../../../services/data.service';
 import { BasePageComponent } from '../../../base-components/base-page/base-page.component';
@@ -27,9 +27,41 @@ export class InputListDialogComponent extends BasePageComponent implements OnIni
   dialogRef = inject(MatDialogRef)
   uiService = inject(UiService)
   private readonly entries = viewChild.required(InputListComponent);
+  private revealingInChart = false;
 
   revealEntry(id: string): void {
     if (!this.entries().revealEntry(id)) this.uiService.showSnackBar('Entry no longer available');
+  }
+
+  protected async revealInChart(id: string): Promise<void> {
+    const month = this.entries().dataMonth;
+    if (!id || !month || this.revealingInChart) return;
+
+    this.revealingInChart = true;
+    try {
+      if (!await this.dataService.flushEdits()) return;
+      await this.dataService.selectMonth(month);
+      if (this.dialogRef.getState() !== MatDialogState.OPEN) return;
+      const monthData = this.monthData();
+      const entry = monthData.rawInput.find(item => item.id === id);
+      if (monthData.month !== month || !entry) {
+        this.uiService.showSnackBar('Entry no longer available');
+        return;
+      }
+
+      const closed = firstValueFrom(this.dialogRef.afterClosed());
+      if (this.router.url.split(/[?#]/)[0] === RoutePath.MainPage) {
+        this.dialogRef.close();
+      } else if (!await this.router.navigate([RoutePath.MainPage])) {
+        return;
+      }
+      await closed;
+      this.dataService.chartEntryReveal.set({ month, id });
+    } catch {
+      this.uiService.showSnackBar('Could not reveal the entry in the chart');
+    } finally {
+      this.revealingInChart = false;
+    }
   }
 
   private readonly monthData = toSignal(this.dataService.getSingleMonthData(), {requireSync: true});

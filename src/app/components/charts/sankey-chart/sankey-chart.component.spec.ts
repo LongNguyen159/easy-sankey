@@ -5,6 +5,7 @@ import { provideRouter } from '@angular/router';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { provideTestDatabase } from '../../../testing/database';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import type { SankeySeriesOption } from 'echarts/charts';
 
 import { SankeyChartComponent } from './sankey-chart.component';
 
@@ -27,6 +28,26 @@ describe('SankeyChartComponent', () => {
 
   it('should create', () => {
     expect(component).toBeTruthy();
+  });
+
+  it('keeps a revealed entry and its links prominent until the reveal is cleared', () => {
+    fixture.componentRef.setInput('sankeyData', {
+      nodes: [{ name: 'Income', value: 12 }, { name: 'Coffee', value: 5 }, { name: 'Books', value: 7 }],
+      links: [{ source: 'Income', target: 'Coffee', value: 5 }, { source: 'Income', target: 'Books', value: 7 }],
+    });
+    const series = () => (component.sankeyMerge.series as SankeySeriesOption[])[0];
+    fixture.componentRef.setInput('highlightedEntryName', 'Coffee');
+    fixture.detectChanges();
+
+    expect(series().silent).toBeTrue();
+    expect(series().data?.[2]?.itemStyle?.opacity).toBe(0.12);
+    expect(series().links?.[1]?.lineStyle?.opacity).toBe(0.06);
+
+    fixture.componentRef.setInput('highlightedEntryName', undefined);
+    fixture.detectChanges();
+    expect(series().silent).toBeFalse();
+    expect(series().data?.[2]?.itemStyle?.opacity).toBeUndefined();
+    expect(series().links?.[1]?.lineStyle?.opacity).toBeUndefined();
   });
 
   it('sizes the horizontal canvas from the busiest column in the displayed view', () => {

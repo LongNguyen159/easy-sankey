@@ -6,7 +6,7 @@ import { Clipboard } from '@angular/cdk/clipboard';
 import { CdkMenuModule } from '@angular/cdk/menu';
 import { CdkDrag, CdkDragDrop, CdkDragHandle, CdkDropList, moveItemInArray } from '@angular/cdk/drag-drop';
 import { CdkScrollable } from '@angular/cdk/scrolling';
-import { afterNextRender, Component, computed, DestroyRef, ElementRef, inject, Injector, signal, OnDestroy, OnInit, QueryList, TemplateRef, ViewChild, ViewChildren, viewChild, ViewEncapsulation, ChangeDetectionStrategy, ChangeDetectorRef } from '@angular/core';
+import { afterNextRender, Component, computed, DestroyRef, ElementRef, inject, Injector, output, signal, OnDestroy, OnInit, QueryList, TemplateRef, ViewChild, ViewChildren, viewChild, ViewEncapsulation, ChangeDetectionStrategy, ChangeDetectorRef } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import {MatButtonModule} from '@angular/material/button';
 import { DataService } from '../../services/data.service';
@@ -148,6 +148,7 @@ const expandEntryPanelTiming = '250ms ease-out';
 
 export class InputListComponent extends BasePageComponent implements OnInit, OnDestroy {
   readonly entryClipboardMenu = viewChild<TemplateRef<unknown>>('entryClipboardMenu');
+  readonly chartRevealRequested = output<string>();
   private readonly searchInput = viewChild<ElementRef<HTMLInputElement>>('inputValue');
   protected readonly preferences = inject(SettingsService);
   protected readonly currencyService = inject(CurrencyService);

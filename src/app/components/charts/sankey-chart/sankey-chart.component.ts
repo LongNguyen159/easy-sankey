@@ -52,6 +52,7 @@ export class SankeyChartComponent extends BaseChartComponent implements OnChange
   @Input() showInsights: boolean = true
   @Input() highlightedCategoryId?: string;
   @Input() highlightedExpenseNames: readonly string[] = [];
+  @Input() highlightedEntryName?: string;
 
 
   dataService = inject(DataService)
@@ -70,7 +71,11 @@ export class SankeyChartComponent extends BaseChartComponent implements OnChange
   private highlightedOptions?: EChartsOption;
   showEnvelopes = true;
   get displayedData(): SankeyData {
-    return (!this.showEnvelopes ? this.sankeyData?.categoryView : undefined) ?? this.sankeyData ?? {nodes: [], links: []};
+    const budgetData = this.sankeyData;
+    const entryMissingFromBudget = this.highlightedEntryName
+      && !budgetData?.nodes.some(node => (node.entryName ?? node.name) === this.highlightedEntryName);
+    return (!this.showEnvelopes || entryMissingFromBudget ? budgetData?.categoryView : undefined)
+      ?? budgetData ?? {nodes: [], links: []};
   }
   toggleEnvelopes() { this.showEnvelopes = !this.showEnvelopes; this.updateSankeyChart(); }
 
@@ -223,12 +228,12 @@ export class SankeyChartComponent extends BaseChartComponent implements OnChange
 
 
   ngOnChanges(changes: SimpleChanges): void {
-    const focusChanged = changes['highlightedCategoryId'] || changes['highlightedExpenseNames'];
-    if (focusChanged && (this.highlightedCategoryId || this.highlightedExpenseNames.length)) {
+    const analysisFocusChanged = changes['highlightedCategoryId'] || changes['highlightedExpenseNames'];
+    if (analysisFocusChanged && (this.highlightedCategoryId || this.highlightedExpenseNames.length)) {
       this.showEnvelopes = false;
     }
 
-    if (changes['sankeyData'] || changes['orientation'] || focusChanged) {
+    if (changes['sankeyData'] || changes['orientation'] || analysisFocusChanged || changes['highlightedEntryName']) {
       this.updateSankeyChart();
     }
   }
@@ -288,13 +293,24 @@ export class SankeyChartComponent extends BaseChartComponent implements OnChange
         expenseBranches.add(target);
       }
     }
-    const focusedNodes = new Set(expenseBranches);
-    for (const { source, target } of links) {
-      if (expenseBranches.has(target)) focusedNodes.add(source);
+    const selectedNodes = new Set(displayedNodes
+      .filter(node => (node.entryName ?? node.name) === this.highlightedEntryName)
+      .map(node => node.name));
+    const focusedNodes = new Set(selectedNodes.size ? selectedNodes : expenseBranches);
+    const hasFocusedEntries = focusedNodes.size > 0;
+    const isFocusedLink = ({ source, target }: SankeyData['links'][number]) => selectedNodes.size
+      ? selectedNodes.has(source) || selectedNodes.has(target)
+      : expenseBranches.has(target);
+    for (const link of links) {
+      if (isFocusedLink(link)) {
+        const { source, target } = link;
+        focusedNodes.add(source);
+        focusedNodes.add(target);
+      }
     }
 
     const nodes = displayedNodes.map(node => {
-      if (expenseBranches.size && !focusedNodes.has(node.name)) {
+      if (hasFocusedEntries && !focusedNodes.has(node.name)) {
         return { ...node, itemStyle: { color: colorsByNode.get(node.name), opacity: 0.12 }, label: { show: false } };
       }
       const color = colorsByNode.get(node.name);
@@ -313,10 +329,10 @@ export class SankeyChartComponent extends BaseChartComponent implements OnChange
           // animationEasing: 'cubicOut',
           animationDuration: 650,
           data: nodes,
-          links: expenseBranches.size
-            ? links.map(link => expenseBranches.has(link.target) ? link : { ...link, lineStyle: { opacity: 0.06 } })
+          links: hasFocusedEntries
+            ? links.map(link => isFocusedLink(link) ? link : { ...link, lineStyle: { opacity: 0.06 } })
             : links,
-          silent: hasSelectedCategory || expenseBranches.size > 0,
+          silent: hasSelectedCategory || hasFocusedEntries,
           emphasis: { focus: 'adjacency' },
           orient: this.orientation,
           label: {
