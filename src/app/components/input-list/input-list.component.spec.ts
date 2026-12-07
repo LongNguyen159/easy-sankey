@@ -1,6 +1,6 @@
 import { exportMonth } from '../../utils/data-transfer';
 import { calculateMonth } from '../../utils/month-calculation';
-import { NgZone, provideZonelessChangeDetection } from '@angular/core';
+import { ChangeDetectorRef, NgZone, provideZonelessChangeDetection } from '@angular/core';
 import { defer, of, Subject } from 'rxjs';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { DatePipe } from '@angular/common';
@@ -58,6 +58,8 @@ describe('InputListComponent manual sorting', () => {
   const ids = () => component.linkArray.controls.map(row => row.get('id')?.value);
 
   beforeEach(() => {
+    // Reset the reference so teardown cannot reuse a previous test's harness.
+    component = undefined!;
     save = jasmine.createSpy('processInputData');
     TestBed.configureTestingModule({ providers: [DatePipe, provideNoopAnimations(), provideRouter([]), { provide: MAT_DIALOG_DATA, useValue: {} }, { provide: MatDialogRef, useValue: { close: () => {} } }, ...provideTestDatabase(),
       { provide: DataService, useValue: { demoLinks: [], nonAllowedNames: [], isDemo: () => false, globalEnvelopes: () => [],
@@ -72,6 +74,7 @@ describe('InputListComponent manual sorting', () => {
         get: (id: string) => id === 'category-id' ? { label: 'Food & Drink' } : undefined,
       } },
       { provide: MatDialog, useValue: {open: jasmine.createSpy('open'),closeAll:jasmine.createSpy('closeAll')} },
+      { provide: ChangeDetectorRef, useValue: { markForCheck: jasmine.createSpy('markForCheck') } },
       { provide: Clipboard, useValue: {} },
       { provide: LiveAnnouncer, useValue: { announce: jasmine.createSpy('announce') } }
     ] });
@@ -79,7 +82,9 @@ describe('InputListComponent manual sorting', () => {
     component.dataMonth = '2026-11';
   });
 
-  afterEach(async () => (await component.ngOnDestroy()));
+  afterEach(async () => {
+    await component?.ngOnDestroy();
+  });
 
   it('adds new entries above existing variable costs in the list view', () => {
     component.useEntryView('costType');

@@ -48,7 +48,7 @@ describe('StorageManagerComponent', () => {
       { from: '2026-10', to: '2026-12', start: '2026-10', end: '2026-11', months: ['2026-11'] },
       { from: '2026-12', to: '2027-01', start: '2026-11', end: '2026-11', months: ['2026-11'] },
       { from: '2026-07', to: '2026-08', start: '2026-09', end: '2026-09', months: ['2026-09'] },
-      { from: '2026-08', to: '2026-12', start: '2026-09', end: '2026-11', months: ['2026-11', '2026-09'] },
+      { from: '2026-08', to: '2026-12', start: '2026-09', end: '2026-11', months: ['2026-09', '2026-11'] },
     ];
     for (const { from, to, start, end, months } of cases) {
       component.startMonth = from;
@@ -73,6 +73,8 @@ describe('StorageManagerComponent', () => {
       ], '2025-01', '-', id => !!categories.get(id)),
     };
     await component.populateChartData(['2025-01']);
+    // Category analysis finishes asynchronously after the main chart data.
+    await new Promise<void>(resolve => setTimeout(resolve, 0));
     fixture.detectChanges();
 
     const loader = TestbedHarnessEnvironment.loader(fixture);
@@ -83,9 +85,12 @@ describe('StorageManagerComponent', () => {
     expect(await categoryOptions[1].getText()).toContain('Housing');
     await (await picker.getOptions({ text: /Housing/ }))[0].click();
     await picker.open();
-    const search = document.querySelector<HTMLInputElement>('ngx-mat-select-search input')!;
+    const panelId = await (await picker.host()).getAttribute('aria-controls');
+    const panel = document.getElementById(panelId!);
+    const search = panel!.querySelector<HTMLInputElement>('input[placeholder="Search categories…"]')!;
     search.value = 'gro';
-    search.dispatchEvent(new Event('input'));
+    search.dispatchEvent(new Event('input', { bubbles: true }));
+    expect(component.categorySearch.value).toBe('gro');
     const matches = await picker.getOptions({ text: /Groceries/ });
     expect(matches.length).toBe(1);
     expect(await picker.getOptions({ text: /Housing/ })).toHaveSize(0);

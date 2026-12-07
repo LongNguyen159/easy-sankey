@@ -658,7 +658,7 @@ export class StorageManagerComponent extends BasePageComponent implements OnInit
     this.endMonthDate = formatYYYYMMtoDate(this.endMonth);
   }
 
-  /** Helper function: Compute surplus chart data (cummulative balance) */
+  /** Helper function: Compute surplus chart data (cumulative balance) */
   private computeSurplusChartData(sortedData: ReturnType<StorageManagerComponent['prepareSortedTrendsData']>): MonthlyTrendChartData[] {
     let previousBalance = 0;
     return sortedData.map(entry => {
