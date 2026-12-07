@@ -129,7 +129,10 @@ function createWindow() {
       contextIsolation: true,
       devTools: development || enableDevTools === true,
     },
-    frame: true,         // Show the window frame (this allows you to drag and resize the window)
+    ...(process.platform === 'darwin' && {
+      titleBarStyle: 'hidden',
+      trafficLightPosition: { x: 16, y: 24 },
+    }),
     resizable: true,     // Allow resizing the window (optional)
   });
 

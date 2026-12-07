@@ -18,6 +18,7 @@ if(smokeSeed) {
 
 // Expose APIs to the renderer process in a controlled way
 contextBridge.exposeInMainWorld('electronAPI', {
+  usesMacTitleBar: process.platform === 'darwin',
   database: createDatabaseClient(),
   calculateForecast: (payload: { data: number[]; monthsToPredict: number }) =>
     ipcRenderer.invoke('forecast:calculate', payload),

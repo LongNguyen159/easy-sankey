@@ -1,12 +1,12 @@
 <ng-template #navbar let-summary let-periodDates="periodDates" let-hasPeriod="hasPeriod" let-timeframeSelector="timeframeSelector">
   <app-navbar class="finance-navbar" [backLink]="RoutePath.MainPage" backLabel="Main" [showLogo]="false">
     <button navbar-end-action mat-button type="button" class="app-navbar-island app-button-primary finance-navbar-predictions"
-      [attr.aria-pressed]="manager.showPredictions()"
+      aria-label="Predictions" [attr.aria-pressed]="manager.showPredictions()"
       [matTooltip]="manager.showPredictions() ? 'Hide predictions' : 'Show predictions'"
       (click)="manager.setShowPredictions(!manager.showPredictions())">
       <mat-icon fontSet="material-symbols-outlined">query_stats</mat-icon>
-      Predictions
-      <span aria-hidden="true" class="inline-block min-w-[2.25ch] font-semibold">{{ manager.showPredictions() ? 'On' : 'Off' }}</span>
+      <span class="finance-navbar-prediction-label">Predictions</span>
+      <span aria-hidden="true" class="finance-navbar-prediction-label inline-block min-w-[2.25ch] font-semibold">{{ manager.showPredictions() ? 'On' : 'Off' }}</span>
     </button>
     <div class="finance-navbar-heading">
       <div class="app-navbar-island finance-navbar-timeframe">

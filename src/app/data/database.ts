@@ -66,6 +66,10 @@ export type DatabaseApi=ClientOf<typeof operations>;
 declare global {
     interface Window {
         electronAPI?: {
+            usesMacTitleBar?: boolean;
+            onUpdateAvailable?: (callback: () => void) => void;
+            onUpdateDownloaded?: (callback: () => void) => void;
+            restartApp?: () => Promise<void>;
             database: DatabaseApi;
             calculateForecast?: (payload: { data: number[]; monthsToPredict: number }) =>
                 Promise<{ forecast: number[][] } | { error: string }>;

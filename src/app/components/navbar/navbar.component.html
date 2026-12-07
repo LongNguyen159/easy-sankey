@@ -1,5 +1,9 @@
 <!-- Navbar -->
 <div #navbarSurface class="app-navbar app-navbar-surface relative" (click)="expandNavbar()" [class.app-navbar-dark]="colorService.isDarkMode()">
+    <div class="app-navbar-drag-surface" aria-hidden="true"></div>
+    <button mat-icon-button type="button" class="app-navbar-expand" aria-label="Expand toolbar">
+        <mat-icon>expand_more</mat-icon>
+    </button>
     <div class="app-navbar-start flex flex-wrap items-center gap-2">
         @if (showBackButton) {
             <button mat-button class="app-navbar-island" (click)="navigateBack()">
@@ -8,7 +12,7 @@
             </button>
         }
         @if (showLogo) {
-            <div class="app-navbar-island px-4 max-[36rem]:hidden!">
+            <div class="app-navbar-logo max-[36rem]:hidden!">
                 <h1 class="m-0! whitespace-nowrap text-lg font-bold"
                     [ngClass]="colorService.isDarkMode() ? 'text-darkmode-blue' : 'text-lightmode-blue'">
                     Easy Sankey
@@ -27,10 +31,10 @@
         <ng-content select="[navbar-end-action]"></ng-content>
 
         @if (showAddInput) {
-            <button mat-button class="app-navbar-island max-[34rem]:min-w-12! max-[34rem]:px-0!"
+            <button mat-button class="app-navbar-island app-navbar-edit max-[34rem]:min-w-12! max-[34rem]:px-0!"
                 aria-label="Edit input" (click)="dialogService.openInputListDialog()">
                 <mat-icon fontSet="material-symbols-outlined" class="max-[34rem]:m-0!">edit_note</mat-icon>
-                <span class="max-[34rem]:hidden">Edit input</span>
+                <span class="app-navbar-edit-label max-[34rem]:hidden">Edit input</span>
             </button>
         }
         

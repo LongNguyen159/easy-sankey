@@ -1,6 +1,7 @@
 /* Global Imports */
 @use '@angular/material' as mat;
 @use 'app/components/input-list/entry-list';
+@use 'app/components/navbar/navbar-macos';
 @import 'material-symbols/outlined.css';
 
 /* Material Theme Definitions */
@@ -179,6 +180,10 @@ html {
 }
 
 /* Navbar Styling */
+.app-navbar .app-navbar-expand {
+  display: none;
+}
+
 .navbar {
   display: block;
   position: sticky;

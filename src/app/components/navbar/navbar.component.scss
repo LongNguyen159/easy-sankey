@@ -52,6 +52,8 @@
 
 .app-navbar-start {
     grid-area: start;
+    justify-self: start;
+    margin-left: var(--navbar-native-controls-width, 0px);
 }
 
 .app-navbar-center {
@@ -111,7 +113,8 @@
 
 .app-navbar-host {
     // Keep the document's scroll position stable while the visible bar changes height.
-    --navbar-expanded-height: 4.5rem;
+    --navbar-row-height: calc(68px - 6px * var(--navbar-progress));
+    --navbar-expanded-height: 68px;
     --navbar-progress: var(--navbar-collapse, 0);
     min-height: var(--navbar-expanded-height);
     pointer-events: none;
@@ -123,8 +126,8 @@
     }
 
     .app-navbar {
-        padding: calc(0.75rem - 0.5rem * var(--navbar-progress)) 0.75rem;
-        min-height: calc(4.5rem - 2.25rem * var(--navbar-progress));
+        padding: calc(10px - 3px * var(--navbar-progress)) 0.75rem;
+        min-height: var(--navbar-row-height);
         pointer-events: auto;
     }
 
@@ -140,6 +143,12 @@
         opacity: clamp(0, 1 - 2 * var(--navbar-progress), 1);
         display: flex;
         align-items: center;
+    }
+
+    &.app-navbar-actions-hidden .app-navbar:has(.app-navbar-center:empty) .app-navbar-expand {
+        display: inline-flex;
+        grid-area: center;
+        justify-self: center;
     }
 
     &.app-navbar-actions-hidden:not(:has(:focus-visible, [aria-expanded='true'])) {
@@ -166,5 +175,26 @@
     .app-navbar-host .app-navbar-start,
     .app-navbar-host .app-navbar-end {
         max-height: calc(3rem * max(0, 1 - 2 * var(--navbar-progress)));
+    }
+}
+
+@media (max-width: 48rem) {
+    .app-navbar .app-navbar-logo {
+        display: none;
+    }
+
+    .app-navbar .app-navbar-edit,
+    .app-navbar .finance-navbar-predictions {
+        min-width: 34px;
+        padding-inline: 0;
+
+        .app-navbar-edit-label,
+        .finance-navbar-prediction-label {
+            display: none;
+        }
+
+        mat-icon {
+            margin: 0;
+        }
     }
 }

@@ -12,7 +12,7 @@
 }
 
 .finance-navbar .app-navbar-start {
-    inset-inline-start: 0.75rem;
+    left: 0.75rem;
 }
 
 .finance-navbar .app-navbar-end {
@@ -83,26 +83,16 @@
 }
 
 @media (max-width: 75rem) {
-    .finance-navbar.app-navbar-host .app-navbar {
-        padding-top: calc(0.75rem - 0.5rem * var(--navbar-progress) +
-            3.5rem * min(1, 2 - 2 * var(--navbar-progress)));
-    }
+    .finance-navbar.app-navbar-host {
+        --navbar-expanded-height: 126px;
 
-    .finance-navbar .app-navbar-start,
-    .finance-navbar .app-navbar-end {
-        top: 0.75rem;
-    }
-}
+        .app-navbar {
+            padding-top: calc(10px + 58px * max(0, 1 - 2 * var(--navbar-progress)));
+        }
 
-@media (max-width: 34rem) {
-    .finance-navbar.app-navbar-host .app-navbar {
-        padding-top: calc(0.75rem - 0.5rem * var(--navbar-progress) +
-            7rem * min(1, 2 - 2 * var(--navbar-progress)));
-    }
-
-    .finance-navbar-predictions {
-        position: absolute;
-        inset-block-start: 3.5rem;
-        inset-inline-end: 0;
+        .app-navbar-start,
+        .app-navbar-end {
+            top: 10px;
+        }
     }
 }

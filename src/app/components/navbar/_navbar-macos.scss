@@ -1,0 +1,43 @@
+.app-navbar-drag-surface {
+    display: none;
+}
+
+.mac-title-bar {
+    --navbar-native-controls-width: 88px;
+
+    &:not(:has(app-navbar))::before {
+        content: '';
+        display: block;
+        height: 68px;
+    }
+
+    .app-navbar-drag-surface {
+        display: block;
+        position: absolute;
+        inset: 0;
+        z-index: 0;
+        // Temporary visual aid for checking the native drag region.
+        // background-color: rgb(255 60 120 / 30%);
+        -webkit-app-region: drag;
+    }
+
+    // Grid items sit above the drag surface. Only their own bounds intercept mouse input.
+    .app-navbar-start,
+    .app-navbar-end,
+    .app-navbar-center,
+    .app-navbar-expand {
+        z-index: 1;
+        -webkit-app-region: no-drag;
+    }
+
+    // Let a click on the background dismiss search while it has focus or results open.
+    .app-navbar:has(app-navbar-search :is(:focus-within, [aria-expanded='true'])) .app-navbar-drag-surface {
+        display: none;
+    }
+}
+
+// Native drag hit testing can reach through web overlays. Remove the region while a modal is active.
+body:has(.cdk-overlay-backdrop.cdk-overlay-backdrop-showing, .cdk-overlay-pane :is([role='dialog'], [role='alertdialog']))
+    .mac-title-bar .app-navbar-drag-surface {
+    display: none;
+}
