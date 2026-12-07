@@ -18,11 +18,19 @@ import { RoutePath } from '../models';
   imports: [CurrencyPipe, MatAutocompleteModule, MatIconModule, NgTemplateOutlet],
   template: `
     <div class="app-navbar-island w-full gap-2 px-3 max-[34rem]:gap-1 max-[34rem]:px-2 focus-within:outline-2 focus-within:outline-(--mat-sys-primary)">
-      <mat-icon fontSet="material-symbols-outlined" class="shrink-0">search</mat-icon>
-      <input #searchInput class="min-w-0 w-full bg-transparent outline-none"
+      <mat-icon fontSet="material-symbols-outlined" class="shrink-0" [class]="query() ? 'max-[34rem]:hidden' : ''">search</mat-icon>
+      <input #searchInput #searchTrigger="matAutocompleteTrigger"
+        class="min-w-0 w-full bg-transparent text-(--mat-sys-on-surface) outline-none placeholder:text-(--mat-sys-on-surface-variant) placeholder:opacity-75"
         aria-label="Search all entries" placeholder="Search" autocomplete="off"
         [matAutocomplete]="resultsPanel" [matAutocompleteConnectedTo]="origin()" [value]="query()"
         (input)="onInput($event, searchInput.value)" (compositionend)="query.set(searchInput.value)">
+      @if (query()) {
+        <button type="button" aria-label="Clear search"
+          class="grid size-6 shrink-0 self-center cursor-pointer place-items-center rounded-full text-(--mat-sys-on-surface-variant) hover:bg-(--mat-sys-surface-container-highest)"
+          (click)="query.set(''); searchInput.value = ''; searchInput.focus(); searchTrigger.closePanel()">
+          <mat-icon fontSet="material-symbols-outlined" class="size-4! text-[16px]! leading-none! text-inherit!">close</mat-icon>
+        </button>
+      }
     </div>
     <mat-autocomplete #resultsPanel="matAutocomplete" [panelWidth]="'min(24rem, calc(100vw - 2rem))'"
       [displayWith]="emptyInput" (optionSelected)="openEntry($event.option.value)">
