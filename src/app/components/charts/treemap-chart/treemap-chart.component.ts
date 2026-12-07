@@ -68,7 +68,9 @@ export class TreemapChartComponent extends BaseChartComponent implements OnInit,
         ...this.getTooltipStyle(),
         formatter: (info: any) => {
           const value = this.currencyPipe.transform(info.value, this.currencyService.getSelectedCurrency());
-          const parent = info.treePathInfo?.at(-2);
+          const path = info.treePathInfo;
+          // ECharts includes a synthetic root before the top-level categories.
+          const parent = path?.length > 2 ? path.at(-2) : undefined;
           return this.formatDistributionTooltip(info.name, value, info.value, this.totalNetIncome, parent);
         },
       },

@@ -295,27 +295,6 @@ export class IncomeSpendingTrendComponent extends BaseChartComponent implements 
           color: this.colorService.isDarkMode() ? this.colorService.redDarkMode : this.colorService.redLightMode, // Red for expense
           opacity: 0.1
         },
-        markArea: predictedNetIncome.length > 0 ? {
-          itemStyle: {
-            color: this.colorService.isDarkMode() ? 'rgba(225, 225, 225, 0.1)' : 'rgba(100, 100, 100, 0.1)', // Adjust color for light mode
-          },
-          label: {
-            show: true,
-            position: 'insideTop',
-            color: this.colorService.isDarkMode() ? this.colorService.darkTextPrimary : this.colorService.lightTextPrimary,
-          },
-          data: [
-            [
-              {
-                name: 'Forecast',
-                xAxis: this.xAxisData[this.xAxisData.length - (MONTHS_TO_PREDICT + 1)]
-              },
-              {
-                xAxis: this.xAxisData[this.xAxisData.length - 1]
-              }
-            ],
-          ]
-        } : { data: [] },
       },
       {
         name: 'Net Income',
@@ -355,6 +334,13 @@ export class IncomeSpendingTrendComponent extends BaseChartComponent implements 
         }
       },
     ];
-    return trendSeries;
+    return [
+      ...trendSeries,
+      this.getForecastAreaSeries(
+        this.chartData.some(month => month.isPrediction)
+          ? this.xAxisData[this.xAxisData.length - (MONTHS_TO_PREDICT + 1)] : undefined,
+        this.xAxisData.at(-1),
+      ),
+    ];
   }
 }

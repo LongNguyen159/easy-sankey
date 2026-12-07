@@ -1,6 +1,20 @@
-const { contextBridge, ipcRenderer } = require('electron');
+const { contextBridge, ipcRenderer, webFrame } = require('electron');
 
 import {operations} from './api';
+
+if (process.platform === 'darwin' && process.isMainFrame) {
+  let lastZoomFactor: number | undefined;
+  const syncWindowButtons = () => {
+    const zoomFactor = webFrame.getZoomFactor();
+    if (zoomFactor === lastZoomFactor) return;
+    lastZoomFactor = zoomFactor;
+    document.documentElement.style.setProperty('--app-page-zoom', String(zoomFactor));
+    ipcRenderer.send('window:page-zoom-changed');
+  };
+  window.addEventListener('DOMContentLoaded', syncWindowButtons, { once: true });
+  window.addEventListener('resize', syncWindowButtons);
+}
+
 function createDatabaseClient(tree: Record<string, any> = operations): any {
   return Object.fromEntries(Object.entries(tree).map(([key,value])=>[
     key, typeof value.run==='function'
@@ -18,7 +32,10 @@ if(smokeSeed) {
 
 // Expose APIs to the renderer process in a controlled way
 contextBridge.exposeInMainWorld('electronAPI', {
+  usesMacTitleBar: process.platform === 'darwin',
   database: createDatabaseClient(),
+  calculateForecast: (payload: { data: number[]; monthsToPredict: number }) =>
+    ipcRenderer.invoke('forecast:calculate', payload),
   restartApp: () => ipcRenderer.invoke('application:restart'),
   readMonthClipboard: () => ipcRenderer.invoke('month-clipboard:read'),
   writeMonthClipboard: text => ipcRenderer.invoke('month-clipboard:write', text),

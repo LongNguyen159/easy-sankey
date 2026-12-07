@@ -1,16 +1,27 @@
-<div class="flex flex-col">
-    <app-navbar [showLogo]="false" [showAddInput]="false" [showBackButton]="false" class="navbar"></app-navbar>
+<app-navbar [showLogo]="false" [showAddInput]="false" [showBackButton]="false"></app-navbar>
 
-    <h1 class="px-6 py-10 text-center text-4xl font-bold">What's New in Easy Sankey</h1>
+<main class="mx-auto flex max-w-3xl flex-col gap-8 px-6 pt-10 pb-16">
+    <header>
+        <h1 class="text-3xl font-bold">What's New in Easy Sankey</h1>
+        <p class="mt-2">Version {{ appVersion }}</p>
+        <p class="mt-4">{{ intro }}</p>
+    </header>
 
-    <main class="page-container">
-        <app-release-features [features]="features"></app-release-features>
+    @for (section of sections; track section.title) {
+        <section>
+            <h2 class="mb-2 text-xl font-semibold">{{ section.title }}</h2>
+            <ul class="list-disc space-y-2 pl-5">
+                @for (bullet of section.bullets; track $index) {
+                    <li>{{ bullet }}</li>
+                }
+            </ul>
+            @if (section.photo; as photo) {
+                <img class="mt-4 h-auto max-w-full rounded-xl" [src]="photo.src" [alt]="photo.alt" loading="lazy">
+            }
+        </section>
+    }
 
-        <mat-card class="flex w-full max-w-310 flex-col items-center gap-6 rounded-[28px]! px-6 py-12 text-center">
-            <h2 class="text-3xl font-bold">Enjoy the new features!</h2>
-            <button mat-flat-button [routerLink]="RoutePath.MainPage" (click)="uiService.scrollToTop()">
-                Get Started
-            </button>
-        </mat-card>
-    </main>
-</div>
+    <a class="self-start" mat-flat-button [routerLink]="RoutePath.MainPage" (click)="uiService.scrollToTop()">
+        Back to overview
+    </a>
+</main>

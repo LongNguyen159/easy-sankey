@@ -32,6 +32,54 @@ describe('InputListDialogComponent', () => {
     expect(component).toBeTruthy();
   });
 
+  it('focuses search with Command+F and consumes Escape only in the search field', async () => {
+    await TestBed.inject(DataService).ready;
+    fixture.detectChanges();
+
+    const dialog: HTMLElement = fixture.nativeElement;
+    const search = dialog.querySelector<HTMLInputElement>('[aria-label="Search entries"]')!;
+    const close = dialog.querySelector<HTMLButtonElement>('[aria-label="Close entries dialog"]')!;
+    const find = new KeyboardEvent('keydown', { key: 'f', metaKey: true, bubbles: true, cancelable: true });
+
+    close.focus();
+    close.dispatchEvent(find);
+    expect(find.defaultPrevented).toBeTrue();
+    expect(document.activeElement).toBe(search);
+
+    search.value = 'Dinner';
+    search.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+
+    const onEscape = jasmine.createSpy('onEscape');
+    dialog.addEventListener('keydown', onEscape);
+    const escape = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
+    search.dispatchEvent(escape);
+    fixture.detectChanges();
+
+    expect(search.value).toBe('');
+    expect(document.activeElement).toBe(search);
+    expect(onEscape).not.toHaveBeenCalled();
+
+    close.focus();
+    close.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    expect(onEscape).toHaveBeenCalledTimes(1);
+  });
+
+  it('opens the clipboard menu from empty dialog space', async () => {
+    await TestBed.inject(DataService).ready;
+    fixture.detectChanges();
+
+    const event = new MouseEvent('contextmenu', { bubbles: true, cancelable: true, button: 2 });
+    fixture.nativeElement.querySelector('mat-dialog-content').dispatchEvent(event);
+    fixture.detectChanges();
+
+    expect(event.defaultPrevented).toBeTrue();
+    const menu = document.querySelector('[role="menu"][aria-label="Entry actions"]');
+    expect(menu?.querySelector('button')?.textContent).toContain('Add new entries');
+    expect(menu?.textContent).toContain('Paste');
+    expect(menu?.querySelector('button[disabled]')?.textContent).toContain('Copy all entries');
+  });
+
   it('renders the title and entry rows after asynchronous data arrives without another click', async () => {
     const data = TestBed.inject(DataService);
     await data.ready;
@@ -58,6 +106,7 @@ describe('InputListDialogComponent', () => {
       await fixture.whenStable();
       const element: HTMLElement = fixture.nativeElement;
       expect(element.querySelector('[mat-dialog-title]')?.textContent).toContain(title);
+      expect(element.querySelector('[mat-dialog-title] [role="status"]')?.textContent).toBe('Saved');
       const names = Array.from(element.querySelectorAll<HTMLInputElement>('input[formControlName="target"]'));
       const amounts = Array.from(element.querySelectorAll<HTMLInputElement>('input[formControlName="value"]'));
       expect(names.map(input => input.value)).toEqual([name]);

@@ -1,5 +1,5 @@
 <div class="flex flex-col">
-  <app-navbar [showBackButton]="false" class="navbar">
+  <app-navbar [showBackButton]="false" [searchPreferredMonth]="entriesOfOneMonth?.month">
     <app-month-picker (monthSelected)="onMonthChanges($event)" [highlightedMonths]="highlightMonths"></app-month-picker>
   </app-navbar>
   <div class="p-4 pt-0">
@@ -7,7 +7,7 @@
       <!-- CHART SECTION -->
       <div class="flex flex-col gap-8">
         <!-- SANKEY CHART -->
-        <section>
+        <section #sankeySection class="scroll-mt-24">
           <div class="flex flex-row w-full items-center justify-end gap-2">
             <div class="flex flex-row items-center gap-1">
               <!-- <div class="text-sm">Vertical View</div>
@@ -42,6 +42,7 @@
             [orientation]="isSankeyVertical ? 'vertical' : 'horizontal'"
             [showInsights]="isShowInsights"
             [monthInsights]="monthInsights"
+            [highlightedEntryName]="revealedEntryName()"
           ></app-sankey-chart>
         </section>
 

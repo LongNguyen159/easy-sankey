@@ -31,6 +31,12 @@ export interface HistoryItem {
     timestamp: string;
     value: string | number;
 }
+export interface EntrySearchResult {
+    month: string;
+    id: string;
+    name: string;
+    amount: number;
+}
 export interface TrackingTarget {
     name: string;
     targetSpending: number;
@@ -60,7 +66,13 @@ export type DatabaseApi=ClientOf<typeof operations>;
 declare global {
     interface Window {
         electronAPI?: {
+            usesMacTitleBar?: boolean;
+            onUpdateAvailable?: (callback: () => void) => void;
+            onUpdateDownloaded?: (callback: () => void) => void;
+            restartApp?: () => Promise<void>;
             database: DatabaseApi;
+            calculateForecast?: (payload: { data: number[]; monthsToPredict: number }) =>
+                Promise<{ forecast: number[][] } | { error: string }>;
             readMonthClipboard?: () => Promise<string>;
             writeMonthClipboard?: (text: string) => Promise<void>;
             [key: string]: any;

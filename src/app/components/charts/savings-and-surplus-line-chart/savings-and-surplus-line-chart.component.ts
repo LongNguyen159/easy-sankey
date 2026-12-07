@@ -325,27 +325,6 @@ export class SavingsAndSurplusLineChartComponent extends BaseChartComponent impl
             type: 'dashed',
             color: colors.cashSurplus,
           },
-          markArea: predictedSurplusValues.length > 0 ? {
-            itemStyle: {
-              color: this.colorService.isDarkMode() ? 'rgba(225, 225, 225, 0.1)' : 'rgba(100, 100, 100, 0.1)',
-            },
-            label: {
-              show: true,
-              position: 'insideTop',
-              color: this.colorService.isDarkMode() ? this.colorService.darkTextPrimary : this.colorService.lightTextPrimary,
-            },
-            data: [
-              [
-                {
-                  name: 'Forecast',
-                  xAxis: months[months.length - (MONTHS_TO_PREDICT + 1)]
-                },
-                {
-                  xAxis: months[months.length - 1]
-                }
-              ],
-            ]
-          } : { data: [] },
         },
         ...([
           { name: 'Invested', key: 'investments', color: colors.investments },
@@ -371,6 +350,11 @@ export class SavingsAndSurplusLineChartComponent extends BaseChartComponent impl
           lineStyle: { color: colors.totalSavings, width: 3, type: 'dashed' },
           z: 3,
         },
+        this.getForecastAreaSeries(
+          this.chartData.some(month => month.isPrediction)
+            ? months[months.length - (MONTHS_TO_PREDICT + 1)] : undefined,
+          months.at(-1),
+        ),
       ],
     };
   }

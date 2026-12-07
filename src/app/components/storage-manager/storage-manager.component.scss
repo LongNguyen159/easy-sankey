@@ -1,44 +1,3 @@
-
-/** expansion panel override styles */
-.no-shadows.mat-expansion-panel {
-    box-shadow: none !important;
-}
-
-.round-borders.mat-expansion-panel {
-    border-radius: 12px !important;
-}
-
-.panel-light {
-    background: rgb(255,255,255); // color of light mode background so panel seems transparent
-}
-
-.panel-dark.mat-expansion-panel {
-    background: rgb(34,34,34); // color of dark mode background so panel seems transparent
-}
-
-/** Highlighted background style */
-.highlight-light {
-    background-color: #f0f0f0 !important; /* Light gray */
-}  
-.highlight-light:hover {
-    // background-color: rgb(232,231,235) !important; /* Light gray */
-    background-color: #f0f0f0 !important; /* Light gray */
-}  
-  /* Dark mode background color for even indexed items */
-.highlight-dark {
-    background-color: #353535 !important; /* Darker gray for dark mode */
-}
-.highlight-dark:hover {
-    // background-color: rgb(62,62,62) !important; /* Darker gray for dark mode */
-    background-color: #353535 !important; /* Darker gray for dark mode */
-}
-
-
-.custom-header.mat-expansion-panel-header {
-    padding-top: 12px !important;
-    padding-bottom: 12px !important;
-    height: auto !important;
-}
 .finance-summary-position {
     container-type: scroll-state;
 }
@@ -59,4 +18,12 @@
         opacity: 1;
         visibility: visible;
     }
+}
+
+// .category-detail-select .mat-mdc-select-value-text {
+//     display: flex !important;
+// }
+
+.mat-mdc-select {
+    display: flex !important;
 }

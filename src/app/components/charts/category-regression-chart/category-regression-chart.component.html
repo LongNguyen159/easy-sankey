@@ -14,50 +14,12 @@
 >
 </div>
 
-@if (!chartData.details.isSingleOccurrence) {
-    <div class="flex flex-row items-center justify-center gap-4 text-xl font-bold w-full mb-4">
-        <mat-chip-set>
-            <mat-chip>
-                <span>
-                    Trend: 
-                </span>
-                <span [ngClass]="{
-                    'positive-dark': colorService.isDarkMode() && chartData.details.trend === 'downward',
-                    'positive-light': !colorService.isDarkMode() && chartData.details.trend === 'downward',
-                    'negative-dark': colorService.isDarkMode() && chartData.details.trend === 'upward',
-                    'negative-light': !colorService.isDarkMode() && chartData.details.trend === 'upward'
-                }">
-                    <span data-sensitive-data>{{ trendDescription }}</span>
-                </span>
-            </mat-chip>
-    
-            <mat-chip>
-                Intensity: <span data-sensitive-data>{{ chartData.details.strength }}</span>
-            </mat-chip>
-    
-            <mat-chip>
-                <span>Growth Rate: </span>
-                <span [ngClass]="{
-                    'positive-dark': colorService.isDarkMode() && chartData.details.trend === 'downward',
-                    'positive-light': !colorService.isDarkMode() && chartData.details.trend === 'downward',
-                    'negative-dark': colorService.isDarkMode() && chartData.details.trend === 'upward',
-                    'negative-light': !colorService.isDarkMode() && chartData.details.trend === 'upward'
-                }">
-                    <span data-sensitive-data>{{ chartData.details.growthRate.toFixed(2) }}</span>%
-                </span>
-            </mat-chip>
-        </mat-chip-set>
-    </div>
-    
-    <div class="flex flex-row w-full justify-center text-base">
-        <p>
+@if (showInsights) {
+    <p class="text-sm leading-relaxed">
+        @if (chartData.details.isSingleOccurrence) {
+            <span data-sensitive-data>Spending was recorded in only one month.</span>
+        } @else {
             <span data-sensitive-data>{{ insights }}</span>
-        </p>
-    </div>
-} @else {
-    <div class="flex flex-row w-full justify-center text-base">
-        <p>
-            No trend & forecasts available. <span data-sensitive-data>{{chartData.categoryName}}</span> has only one occurrence.
-        </p>
-    </div>
+        }
+    </p>
 }

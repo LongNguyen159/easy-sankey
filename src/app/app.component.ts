@@ -8,11 +8,12 @@ import {version} from '../../package.json';
 import { ColorService } from './services/color.service';
 import { DataService } from './services/data.service';
 import { RoutePath } from './components/models';
-declare const window: any;
 
+declare const SHOW_WHATS_NEW: boolean;
 
 @Component({
     selector: 'app-root',
+    host: { '[class.mac-title-bar]': 'usesMacTitleBar' },
     imports: [RouterOutlet, MatMenuModule, MatIconModule, MatButtonModule, RouterModule
     ],
     templateUrl: './app.component.html',
@@ -20,6 +21,7 @@ declare const window: any;
     styleUrl: './app.component.scss'
 })
 export class AppComponent implements OnInit {
+  protected readonly usesMacTitleBar = window.electronAPI?.usesMacTitleBar === true;
   private readonly preferences = inject(SettingsService);
   title = 'Easy Sankey';
   appVersion = ''
@@ -34,15 +36,16 @@ export class AppComponent implements OnInit {
   }
 
   async ngOnInit(): Promise<void> {
-    if (window['electronAPI']) {
-      window['electronAPI'].onUpdateAvailable(() => {
+    const electron = window.electronAPI;
+    if (electron) {
+      electron.onUpdateAvailable?.(() => {
         alert('Update available! Downloading now...');
       });
   
-      window['electronAPI'].onUpdateDownloaded(() => {
+      electron.onUpdateDownloaded?.(() => {
         const restart = confirm('Update downloaded. Restart now?');
         if (restart) {
-          window['electronAPI'].restartApp();
+          electron.restartApp?.();
         }
       });
     } else {
@@ -68,10 +71,10 @@ export class AppComponent implements OnInit {
     console.log('Stored version:', storedVersion);
     console.log('Current version pulled from package.json:', this.appVersion);
     if (!storedVersion || storedVersion !== this.appVersion) {
-      // If the stored version is missing or different, show the update page
-      this.router.navigate([RoutePath.WhatsNewPage]);
-      
-      // Store the new version to prevent showing the update page again
+      if (typeof SHOW_WHATS_NEW === 'undefined' || SHOW_WHATS_NEW) {
+        this.router.navigate([RoutePath.WhatsNewPage]);
+      }
+
       await this.preferences.write('appVersion', this.appVersion);
     }
   }

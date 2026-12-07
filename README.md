@@ -50,6 +50,18 @@ npm run deploy-mac
 This builds the app and creates a local DMG without publishing it. Find it under
 `releases/v<version>/darwin/arm64/`, where `<version>` is in `package.json`.
 To include DevTools, use `npm run deploy-mac -- --devtools`.
+What's New opens automatically after an update by default. To skip it for a
+release, use `npm run deploy-mac -- --no-show-whats-new`, pass
+`--no-show-whats-new` to `node scripts/build.cjs`, or uncheck the option
+when manually running the GitHub Actions build. What's New is always
+available from the app menu.
+
+For each release, update the introduction and sections in
+`src/app/pages/whats-new-page/release-notes.ts`. Run
+`npm run --silent release:notes` to print the same notes as GitHub Markdown.
+The heading uses the version in `package.json`. To add a screenshot, give
+the section a `photo` with an `assets/...` path and alt text. The GitHub
+Markdown links to that image at the matching release tag.
 
 GitHub Actions builds and tests Windows x64 and Apple Silicon Mac installers on
 pushes to `main`. You can also run **Build Electron App** from the Actions tab.

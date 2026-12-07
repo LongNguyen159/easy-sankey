@@ -88,9 +88,20 @@ export class FixCostInputComponent extends InputListComponent {
     })    
   }
 
-  override addLink(): void {
-    super.addLink(this.section() === 'investments' ? EntryType.Investment : undefined);
-    this.newEntries.delete(this.linkArray.at(-1));
+  override addLink(): FormGroup {
+    this.groupCompletedDrafts();
+    return super.addLink(this.section() === 'investments' ? EntryType.Investment : undefined);
+  }
+
+  protected toggleCategoryView(): Promise<void> {
+    this.groupCompletedDrafts();
+    return this.setEntryView(this.groupedEntries ? 'costType' : 'category');
+  }
+
+  private groupCompletedDrafts(): void {
+    for (const row of this.newEntries) {
+      if (row.valid) this.newEntries.delete(row);
+    }
   }
 
   protected override async saveEntryOrder(): Promise<void> {
@@ -162,6 +173,7 @@ export class FixCostInputComponent extends InputListComponent {
 
   override async removeLink(index: number): Promise<void> {
     if (index < 0) return;
+    this.newEntries.delete(this.linkArray.at(index));
     this.linkArray.removeAt(index, { emitEvent: false });
     await this.saveTemplates();
   }

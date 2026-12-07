@@ -1,4 +1,4 @@
-import { Component, Inject, ChangeDetectionStrategy, inject } from '@angular/core';
+import { Component, ChangeDetectionStrategy, inject } from '@angular/core';
 import { CurrencyPipe } from '@angular/common';
 import { MatButtonModule } from '@angular/material/button';
 import { MAT_DIALOG_DATA, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
@@ -11,6 +11,7 @@ import { CurrencyService } from '../../../services/currency.service';
 export interface MainPageDialogData {
   monthData: SingleMonthData;
   categoryId?: string;
+  focusUncategorized?: boolean;
 }
 
 @Component({
@@ -24,10 +25,14 @@ export class MainPageDialogComponent {
   protected readonly categoryService = inject(CategoryService);
   protected readonly currencyService = inject(CurrencyService);
 
-  constructor(
-    public dialogRef: MatDialogRef<MainPageDialogComponent>,
-    @Inject(MAT_DIALOG_DATA) public dialogData: MainPageDialogData
-  ) {}
+  public readonly dialogRef = inject(MatDialogRef<MainPageDialogComponent>);
+  public readonly dialogData = inject<MainPageDialogData>(MAT_DIALOG_DATA);
+
+  protected readonly uncategorizedRoots = this.dialogData.focusUncategorized
+    ? this.dialogData.monthData.treeMapData.slice(0, -1).filter(node => !this.categoryService.get(node.name))
+    : [];
+  protected readonly highlightedExpenseNames = this.uncategorizedRoots.map(node => node.name);
+  protected readonly uncategorizedSpending = this.uncategorizedRoots.reduce((total, node) => total + node.value, 0);
 
   protected get categorySpending(): number {
     return this.dialogData.monthData.pieData.find(item => item.name === this.dialogData.categoryId)?.value ?? 0;

@@ -2,8 +2,7 @@ import { Abnormality, AbnormalityAnalysis, AbnormalityType, DifferenceItem, Fore
 import { evaluate } from 'mathjs/number';
 import { PolynomialRegression } from 'ml-regression-polynomial';
 import { PredictService } from "../services/predict.service";
-import { firstValueFrom, takeLast } from "rxjs";
-import { UiService } from "../services/ui.service";
+import { firstValueFrom } from "rxjs";
 
 
 
@@ -260,7 +259,7 @@ export async function detectAbnormalities(
   allMonths: string[],
   currencySymbol: string = '',
   predictService: PredictService | null,
-  uiService: UiService,
+  onPredictionError: (error: unknown) => void,
   categoryLabel: (id: string) => string = removeSystemPrefix
 ): Promise<AbnormalityAnalysis[]> {
   const categoryMap = _aggregateCategoryData(data, allMonths);
@@ -285,7 +284,7 @@ export async function detectAbnormalities(
     _detectFluctuations(values, months, abnormalities, fluctuation, median, stdDev, currencySymbol, spikeIndices);
 
     
-    const result = await detectTrend(values, 1, 5, 2, isSingleOccurrence, predictService, uiService);
+    const result = await detectTrend(values, 1, 5, 2, isSingleOccurrence, predictService, onPredictionError);
 
     if (result.trend == 'upward' && fluctuation < 0.5) {
       abnormalities.push({
@@ -570,16 +569,11 @@ function _calculateEMA(data: number[], period: number): number[] {
 export const MONTHS_TO_PREDICT = 3;
 
 
-async function _predictFutureValues(dataToPredict: number[], predictService: PredictService, uiService: UiService): Promise<ForecastData | null> {
+async function _predictFutureValues(dataToPredict: number[], predictService: PredictService, onPredictionError: (error: unknown) => void): Promise<ForecastData | null> {
   try {
-    const predictionObservable = predictService.getPrediction(dataToPredict, MONTHS_TO_PREDICT).pipe(takeLast(1));
-    const predictedValues= await firstValueFrom(predictionObservable);
-    return predictedValues;
+    return await firstValueFrom(predictService.getPrediction(dataToPredict, MONTHS_TO_PREDICT));
   } catch (error) {
-    console.error('Error performing regression prediction:', error);
-
-    /** Todo: Add show error card for UI service. */
-    uiService.showSnackBar('Error predicting data. Please try again later.', 'OK', 8000);
+    onPredictionError(error);
     return null;
   }
 }
@@ -600,7 +594,7 @@ async function _predictFutureValues(dataToPredict: number[], predictService: Pre
  * @param sensitivity The sensitivity factor for detecting trend strength (default: 1.5)
  * @param isSingleOccurrence A flag to indicate if the data is a single occurrence
  * @param predictService The prediction service to forecast future values
- * @param uiService The UI service to show error messages
+ * @param onPredictionError Handles forecast request failures
  * 
  * @returns A TrendAnalysis object with the analysis results
  */
@@ -611,7 +605,7 @@ async function detectTrend(
   sensitivity: number = 1.5,
   isSingleOccurrence: boolean = false,
   predictService: PredictService | null,
-  uiService: UiService
+  onPredictionError: (error: unknown) => void
 ): Promise<TrendAnalysis> {
   // Step 0: Handle insufficient data
   if (rawData.length <= 1) {
@@ -658,7 +652,7 @@ async function detectTrend(
 
   let predictedValues: ForecastData | null = null;
   if (predictService) {
-    predictedValues = await _predictFutureValues(smoothedData, predictService, uiService);
+    predictedValues = await _predictFutureValues(smoothedData, predictService, onPredictionError);
   }
 
   

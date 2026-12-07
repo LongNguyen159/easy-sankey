@@ -6,6 +6,8 @@ import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { provideTestDatabase } from '../../testing/database';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
+import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
+import { MatMenuHarness } from '@angular/material/menu/testing';
 
 import { FixCostInputComponent } from './fix-cost-input.component';
 import { AmountSortComponent } from '../amount-sort/amount-sort.component';
@@ -67,11 +69,11 @@ describe('FixCostInputComponent', () => {
     expect(names()).toEqual(['ETF']);
     expect(fixture.nativeElement.textContent).toContain('Planned monthly contributions');
 
-    component.addLink();
+    const row = component.addLink();
     fixture.detectChanges();
-    expect(names()).toEqual(['ETF', '']);
-    expect(component.linkArray.at(-1).get('type')?.value).toBe(EntryType.Investment);
-    expect(component.linkArray.at(-1).get('source')?.value).toBe('');
+    expect(names()).toEqual(['', 'ETF']);
+    expect(row.get('type')?.value).toBe(EntryType.Investment);
+    expect(row.get('source')?.value).toBe('');
     expect(fixture.debugElement.query(By.css('mat-select[formControlName="type"]'))).toBeNull();
   });
 
@@ -90,5 +92,23 @@ describe('FixCostInputComponent', () => {
     fixture.detectChanges();
     expect(labels()).toEqual(['Reorder Rent', 'Reorder Internet']);
     expect(handles().every(handle => !handle.disabled)).toBeTrue();
+  });
+
+  it('groups completed recurring entries and keeps unfinished drafts editable', async () => {
+    const menu = await TestbedHarnessEnvironment.loader(fixture).getHarness(
+      MatMenuHarness.with({ selector: '[aria-label="Monthly Recurring options"]' }),
+    );
+    const completed = component.addLink();
+    const unfinished = component.addLink();
+    completed.patchValue({ target: 'New recurring cost', type: EntryType.Expense, value: 20 }, { emitEvent: false });
+
+    await menu.clickItem({ text: 'Group by category' });
+
+    const groupedNames = fixture.debugElement.queryAll(By.css('.entry-category-section input[formControlName="target"]'))
+      .map(input => input.nativeElement.value);
+    expect(groupedNames).toContain('Rent');
+    expect(groupedNames).toContain('New recurring cost');
+    expect(groupedNames).not.toContain('');
+    expect(fixture.debugElement.query(By.css(`[data-entry-id="${unfinished.get('id')?.value}"]`))).toBeTruthy();
   });
 });

@@ -1,48 +1,23 @@
 import { Component, inject, ChangeDetectionStrategy } from '@angular/core';
 import { NavbarComponent } from '../../components/navbar/navbar.component';
 import { MatButtonModule } from '@angular/material/button';
-import { RouterModule } from '@angular/router';
+import { RouterLink } from '@angular/router';
+import { version } from '../../../../package.json';
 import { UiService } from '../../services/ui.service';
-import { MatCardModule } from '@angular/material/card';
 import { RoutePath } from '../../components/models';
-import { ReleaseFeaturesComponent } from '../../components/release-features/release-features.component';
-import type { FeaturePreview } from '../../components/release-features/release-features.component';
 
-/**
- * TODO: UPDATE THIS PAGE EVERY TIME A NEW RELEASE IS MADE.
- */
+import { releaseNoteIntro, releaseNoteSections } from './release-notes';
+
 @Component({
     selector: 'app-whats-new-page',
-    imports: [NavbarComponent, MatButtonModule,
-        RouterModule, MatCardModule, ReleaseFeaturesComponent
-    ],
+    imports: [NavbarComponent, MatButtonModule, RouterLink],
     templateUrl: './whats-new-page.component.html',
-    changeDetection: ChangeDetectionStrategy.Eager,
-    styleUrl: './whats-new-page.component.scss'
+    changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class WhatsNewPageComponent {
-  uiService = inject(UiService)
-
-  RoutePath = RoutePath
-
-  protected readonly features: readonly FeaturePreview[] = [
-    {
-      title: 'Calculate Total Savings',
-      description: 'Total savings adds the money you have left after expenses and investments (your cash surplus) to the amount you invested. Choose Investment as the entry type to count a contribution toward savings.',
-    },
-    {
-      title: 'Resize the Sankey Chart',
-      description: 'Drag the handle below the chart up or down to adjust its height. You can also focus the handle and use the Up and Down arrow keys.',
-      image: 'whats-new/sankey-resize',
-      withBorder: true,
-      alt: 'Sankey chart with a centred resize handle on the horizontal line below it',
-    },
-    {
-      title: 'Copy & Paste entries',
-      description: 'Copy and Paste your income/expenses through out the app. Just right click on the entry or on the dialog to show the menu.',
-      image: 'whats-new/entry-copy',
-      withBorder: true,
-      alt: 'Copy and Paste menu',
-    },
-  ];
+  protected readonly uiService = inject(UiService);
+  protected readonly RoutePath = RoutePath;
+  protected readonly appVersion = version;
+  protected readonly intro = releaseNoteIntro;
+  protected readonly sections = releaseNoteSections;
 }

@@ -1,11 +1,11 @@
-import { ChangeDetectionStrategy, Component, computed, DestroyRef, inject, input, output } from '@angular/core';
+import { afterRenderEffect, ChangeDetectionStrategy, Component, computed, DestroyRef, inject, input, output, viewChild } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { ErrorStateMatcher } from '@angular/material/core';
 import { MatDialog } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
-import { MatSelectChange, MatSelectModule } from '@angular/material/select';
+import { MatSelect, MatSelectChange, MatSelectModule } from '@angular/material/select';
 import { NgxMatSelectSearchModule } from 'ngx-mat-select-search';
 import { CategoryService } from '../../services/category.service';
 import { ColorService } from '../../services/color.service';
@@ -35,11 +35,32 @@ export class CategorySelectComponent {
   protected readonly manageAction = Symbol('manage categories');
   protected readonly theme = inject(ColorService);
   protected readonly search = new FormControl('', { nonNullable: true });
-  private readonly query = toSignal(this.search.valueChanges, { initialValue: '' });
-  protected readonly options = computed(() => {
-    const query = this.query().trim().toLowerCase();
-    return this.categories.categories().filter(category => category.label.toLowerCase().includes(query));
+  private readonly searchValue = toSignal(this.search.valueChanges, { initialValue: '' });
+  protected readonly query = computed(() => this.searchValue().trim().toLowerCase());
+  protected readonly showUncategorized = computed(() => 'uncategorized'.includes(this.query()));
+  protected readonly options = computed(() =>
+    this.categories.categories().filter(category => category.label.toLowerCase().includes(this.query())),
+  );
+  private readonly actions = [this.addAction, this.manageAction];
+  protected readonly rows = computed(() => {
+    const categories = this.showUncategorized() ? [null, ...this.options()] : this.options();
+    return this.query() ? [...categories, ...this.actions] : [...this.actions, ...categories];
   });
+  private readonly select = viewChild.required(MatSelect);
+
+  constructor() {
+    afterRenderEffect(() => {
+      if (!this.query()) return;
+
+      const select = this.select();
+      if (!select.panelOpen) return;
+
+      // Keep typing focus in the search field while highlighting the first result for Enter.
+      const firstMatchValue = this.showUncategorized() ? '' : this.options()[0]?.value;
+      const firstOption = select.options.find(option => !option.disabled && option.value === firstMatchValue);
+      if (firstOption) select._keyManager.setActiveItem(firstOption);
+    });
+  }
 
   protected selectedCategory(): ExpenseCategoryDetails | undefined {
     return this.categories.get(this.control().value);

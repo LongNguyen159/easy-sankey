@@ -5,8 +5,6 @@ import { SettingsDialogComponent } from '../components/dialogs/settings-dialog/s
 import { InputListDialogComponent } from '../components/dialogs/input-list-dialog/input-list-dialog.component';
 import { InsertExpenseDialogComponent } from '../components/dialogs/insert-expense-dialog/insert-expense-dialog.component';
 import { InsightsDialogComponent } from '../components/dialogs/insights-dialog/insights-dialog.component';
-import { PatternAnalysisDialogComponent } from '../components/dialogs/pattern-analysis-dialog/pattern-analysis-dialog.component';
-import { AbnormalityChartData } from '../components/models';
 import { TrackerDialogComponent } from '../components/dialogs/tracker-dialog/tracker-dialog.component';
 import { TrackerSelectorDialogComponent } from '../components/dialogs/tracker-selector-dialog/tracker-selector-dialog.component';
 
@@ -55,18 +53,6 @@ export class DialogsService {
     return dialogRef.afterClosed();
   }
 
-
-  
-  openPatternAnalysisDialog(chartData: AbnormalityChartData) {
-    return this.dialog.open(PatternAnalysisDialogComponent, {
-      width: '75rem',
-      height: '83vh',
-      maxHeight: '90vh',
-      maxWidth: '98vw',
-      data: chartData
-    })
-  }
-
   /** Open Tracker dialog, content are the current progress vs target year spending, defined by 
    * the smart budgeter.
    */
@@ -91,7 +77,7 @@ export class DialogsService {
   
 
 
-  openInputListDialog() {
+  openInputListDialog(entryId?: string) {
       const dialogRef = this.dialog.open(InputListDialogComponent, {
           width: '75rem',
           height: '83vh',
@@ -99,5 +85,8 @@ export class DialogsService {
           maxWidth: '90vw',
           disableClose: false
       });
+      if (entryId) {
+        dialogRef.afterOpened().subscribe(() => dialogRef.componentInstance.revealEntry(entryId));
+      }
   }
 }

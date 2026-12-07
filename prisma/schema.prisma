@@ -54,6 +54,7 @@ model Entry {
   history       EntryHistory[]
   @@id([monthId, id])
   @@unique([monthId, normalizedName])
+  @@index([normalizedName, monthId, name])
   @@index([monthId, position])
   @@index([monthId, parentEntryId])
   @@index([categoryId])
@@ -139,10 +140,22 @@ model Envelope {
   monthId  String? @map("month_id")
   name     String
   budget   Float
+  startsIn String? @map("starts_in")
+  limits   EnvelopeLimit[]
   position Int
   month    Month? @relation(fields: [monthId], references: [id], onDelete: Cascade)
   entries  Entry[]
   templates FixedCostTemplate[]
   @@index([monthId, position])
   @@map("envelopes")
+}
+
+model EnvelopeLimit {
+  envelopeId String @map("envelope_id")
+  month      String
+  isOverride Boolean @map("is_override")
+  budget     Float
+  envelope   Envelope @relation(fields: [envelopeId], references: [id], onDelete: Cascade)
+  @@id([envelopeId, month, isOverride])
+  @@map("envelope_limits")
 }

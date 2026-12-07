@@ -1,23 +1,25 @@
 <div class="flex flex-row justify-center items-center">
-    <button mat-button (click)="toggleCalendar()" [matMenuTriggerFor]="calendarMenu">
+    <button mat-button type="button" [matMenuTriggerFor]="calendarMenu"
+      [attr.aria-label]="label + ', ' + (selectedDate() | date: 'MMM yyyy')">
       <span class="px-4">
         <span data-sensitive-data>{{ selectedDate() | date: 'MMM yyyy' }}</span>
       </span>
     </button>
 </div>
 <div class="flex flex-row w-full justify-center">
-  <mat-menu #calendarMenu="matMenu" class="w-fit! max-w-none! p-4" (closed)="calendarVisible.set(false)">
-    @if (calendarVisible()) {
+  <mat-menu #calendarMenu="matMenu" class="w-fit! max-w-none! p-4">
+    <ng-template matMenuContent>
         <mat-calendar class="w-80" startView="year"
             [selected]="selectedDate()"
             (monthSelected)="onMonthSelected($event);"
             [startAt]="selectedDate()"
             [headerComponent]="customHeaderComponent"
+            [minDate]="minDate"
             [dateFilter]="rangeValidator"
             [dateClass]="dateClass"
             (click)="$event.stopPropagation();"
             >
         </mat-calendar>
-    }
+    </ng-template>
   </mat-menu>
 </div>

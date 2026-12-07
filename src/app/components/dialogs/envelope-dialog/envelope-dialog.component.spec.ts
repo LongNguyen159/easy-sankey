@@ -20,7 +20,7 @@ describe('monthly envelope editor', () => {
     });
     await TestBed.configureTestingModule({imports:[EnvelopeDialogComponent], providers:[
       provideNoopAnimations(), ...provideTestDatabase(),
-      {provide:DataService,useValue:{saveEnvelopes:save}},
+      {provide:DataService,useValue:{saveEnvelopes:save,globalEnvelopes:()=>[]}},
       {provide:MAT_DIALOG_DATA,useValue:{...emptyMonth,month:'2026-11',envelopes:[]}},
       {provide:MatDialogRef,useValue:{close,disableClose:false}},
     ]})
@@ -54,7 +54,7 @@ describe('monthly envelope editor', () => {
     const close=jasmine.createSpy('close');
     await TestBed.configureTestingModule({imports:[EnvelopeDialogComponent],providers:[
       provideNoopAnimations(),...provideTestDatabase(),
-      {provide:DataService,useValue:{saveEnvelopes:save}},
+      {provide:DataService,useValue:{saveEnvelopes:save,globalEnvelopes:()=>[]}},
       {provide:MAT_DIALOG_DATA,useValue:{...emptyMonth,month:'2026-11',envelopes:[],createEnvelope:true}},
       {provide:MatDialogRef,useValue:{close,disableClose:false}},
     ]}).compileComponents();
@@ -71,10 +71,11 @@ describe('monthly envelope editor', () => {
 
   it('shows local and global sections and saves both scopes together', async () => {
     const save=jasmine.createSpy('saveEnvelopes').and.resolveTo();
+    const globals = [{id:'global',name:'Revolut',budget:500,isGlobal:true}];
     await TestBed.configureTestingModule({imports:[EnvelopeDialogComponent],providers:[
       provideNoopAnimations(),...provideTestDatabase(),
-      {provide:DataService,useValue:{saveEnvelopes:save}},
-      {provide:MAT_DIALOG_DATA,useValue:{...emptyMonth,month:'2026-11',envelopes:[
+      {provide:DataService,useValue:{saveEnvelopes:save,globalEnvelopes:()=>globals}},
+      {provide:MAT_DIALOG_DATA,useValue:{...emptyMonth,month:'2025-11',envelopes:[
         {id:'global',name:'Revolut',budget:500,isGlobal:true},
         {id:'local',name:'Holiday',budget:100},
       ]}},
@@ -85,14 +86,17 @@ describe('monthly envelope editor', () => {
     fixture.detectChanges();
     expect(editor.rows.length).toBe(2);
     const local=fixture.nativeElement.querySelector('[aria-label="This month only"]');
-    const global=fixture.nativeElement.querySelector('[aria-label="For every month"]');
+    const global=fixture.nativeElement.querySelector('[aria-label="Recurring budgets"]');
     expect(local.querySelector('input[formControlName="name"]').value).toBe('Holiday');
     expect(global.querySelector('input[formControlName="name"]').value).toBe('Revolut');
     editor.rows.at(0).patchValue({budget:600});
     editor.rows.at(1).patchValue({budget:120});
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).toContain('Applies to November 2025 only.');
+    expect(fixture.nativeElement.querySelector('mat-select')).toBeNull();
     await editor.save();
     expect(save.calls.mostRecent().args[1]).toEqual([{id:'local',name:'Holiday',budget:120}]);
-    expect(save.calls.mostRecent().args[2]).toEqual([{id:'global',name:'Revolut',budget:600,isGlobal:true}]);
+    expect(save.calls.mostRecent().args[2]).toEqual([{id:'global',name:'Revolut',budget:500,isGlobal:true,monthlyOverrides:{'2025-11':600}}]);
     expect(save.calls.mostRecent().args[3]).toEqual([{id:'global',name:'Revolut',budget:500,isGlobal:true}]);
   });
 
@@ -101,7 +105,7 @@ describe('monthly envelope editor', () => {
     const deleteLocalEnvelope = jasmine.createSpy('deleteLocalEnvelope').and.resolveTo();
     await TestBed.configureTestingModule({imports: [EnvelopeDialogComponent], providers: [
       provideNoopAnimations(), provideZonelessChangeDetection(),
-      {provide: DataService, useValue: {deleteLocalEnvelope}},
+      {provide: DataService, useValue: {deleteLocalEnvelope,globalEnvelopes:()=>[]}},
       {provide: UiService, useValue: {openConfirmDialog: () => confirmation}},
       {provide: MAT_DIALOG_DATA, useValue: {...emptyMonth, month: '2026-11', envelopes: [
         {id: 'local', name: 'Holiday', budget: 100},
@@ -130,7 +134,7 @@ describe('monthly envelope editor', () => {
     const locals=[{id:'local',name:'Holiday',budget:100}];
     await TestBed.configureTestingModule({imports:[EnvelopeDialogComponent],providers:[
       provideNoopAnimations(),...provideTestDatabase(),
-      {provide:DataService,useValue:{saveEnvelopes:save}},
+      {provide:DataService,useValue:{saveEnvelopes:save,globalEnvelopes:()=>globals}},
       {provide:MAT_DIALOG_DATA,useValue:{...emptyMonth,month:'2026-11',envelopes:[...globals,...locals],createEnvelope:true}},
       {provide:MatDialogRef,useValue:{close,disableClose:false}},
     ]}).compileComponents();
@@ -141,14 +145,14 @@ describe('monthly envelope editor', () => {
     const scope=await TestbedHarnessEnvironment.loader(fixture).getHarness(MatSelectHarness);
     expect(await scope.getValueText()).toBe('This month only');
     await scope.open();
-    const choices=await scope.getOptions({text:'For every month'});
+    const choices=await scope.getOptions({text:'Recurring from November 2026'});
     await choices[0].click();
     const draft=editor.rows.at(2);
     expect(draft.controls.isGlobal.value).toBeTrue();
     draft.patchValue({name:'Travel',budget:200});
     await editor.save();
     expect(save.calls.mostRecent().args[1]).toEqual(locals);
-    expect(save.calls.mostRecent().args[2]).toEqual([...globals,{id:draft.controls.id.value,name:'Travel',budget:200,isGlobal:true}]);
+    expect(save.calls.mostRecent().args[2]).toEqual([...globals,{id:draft.controls.id.value,name:'Travel',budget:200,isGlobal:true,startsIn:'2026-11'}]);
     expect(save.calls.mostRecent().args[3]).toEqual(globals);
     expect(close).toHaveBeenCalledWith({envelopeId:draft.controls.id.value});
   });

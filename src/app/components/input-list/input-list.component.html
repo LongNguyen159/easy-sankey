@@ -6,10 +6,10 @@
     </div>
   </div>
 }
-<div [formGroup]="linkForm" class="link-form-container" [cdkContextMenuTriggerFor]="entryClipboardMenu">
+<div [formGroup]="linkForm" class="link-form-container">
 
   <!-- INPUT LIST ACTIONS BAR CONTAINER -->
-  <div class="entry-toolbar-container sticky z-50 top-0 material-background-dialog-custom">
+  <div class="entry-toolbar-container material-background-dialog-custom">
   <div class="entry-toolbar w-full py-2">
 
     <div class="flex items-center gap-2">
@@ -28,7 +28,8 @@
 
     <div class="entry-toolbar-actions">
       <mat-form-field class="min-w-0" appearance="outline" floatLabel="always" subscriptSizing="dynamic">
-        <input #inputValue matInput aria-label="Search entries" (input)="filterLinks(inputValue.value)" [value]="filterQuery" placeholder="Search">
+        <input #inputValue matInput aria-label="Search entries" (input)="filterLinks(inputValue.value)"
+          (keydown.escape)="clearSearch($event, inputValue)" [value]="filterQuery" placeholder="Search">
         <mat-icon matPrefix fontSet="material-symbols-outlined">search</mat-icon>
       </mat-form-field>
 
@@ -52,7 +53,7 @@
     </div>
   </div>
 
-  <div class="flex items-start justify-between gap-2">
+  <div class="flex items-start justify-between gap-2 py-2">
     <div class="entry-bulk-toolbar min-w-0" role="group" aria-label="Entry editing actions">
       <button matButton type="button" [disabled]="bulkBusy()" (click)="toggleEditMode()" [attr.aria-pressed]="editMode()">
         <mat-icon fontSet="material-symbols-outlined">{{ editMode() ? 'check' : 'edit' }}</mat-icon>{{ editMode() ? 'Done' : 'Edit' }}
@@ -67,24 +68,10 @@
           <button mat-button type="button" [disabled]="bulkBusy()" (click)="copyLinks()">
             <mat-icon fontSet="material-symbols-outlined">content_copy</mat-icon>Copy
           </button>
-          <button mat-button type="button" [disabled]="bulkBusy() || !selectedExpenseCount" [matMenuTriggerFor]="envelopeMenu">
+          <button mat-button type="button" [disabled]="bulkBusy() || !selectedExpenseCount" [matMenuTriggerFor]="envelopeMenu"
+            [matMenuTriggerData]="{ row: undefined }">
             <mat-icon fontSet="material-symbols-outlined">savings</mat-icon>Add to budget
           </button>
-          <mat-menu #envelopeMenu="matMenu">
-            @for (envelope of budgetMenuOptions().budgets; track envelope.id) {
-              @if ($index === budgetMenuOptions().dividerIndex) { <mat-divider></mat-divider> }
-              <button mat-menu-item type="button" [disabled]="!selectedExpenseCount" (click)="assignSelectedEnvelope(envelope.id)">
-                <span data-sensitive-data>{{ envelope.name }}</span> · <span data-sensitive-data>{{ envelope.budget | currency: currencyService.getSelectedCurrency() }}</span> · {{ envelope.isGlobal ? 'Monthly' : 'This month' }}
-              </button>
-            }
-            @if (monthData?.envelopes?.length) { <mat-divider></mat-divider> }
-            <button mat-menu-item type="button" [disabled]="!selectedExpenseCount" (click)="createEnvelopeForSelection()">
-              <mat-icon fontSet="material-symbols-outlined">add</mat-icon>Create budget…
-            </button>
-            <button mat-menu-item type="button" (click)="manageMonthlyEnvelopes()">
-              <mat-icon fontSet="material-symbols-outlined">calendar_month</mat-icon>Manage budgets
-            </button>
-          </mat-menu>
           <button mat-button type="button" [disabled]="bulkBusy()" [matMenuTriggerFor]="selectionActions">
             <mat-icon fontSet="material-symbols-outlined">more_horiz</mat-icon>More
           </button>
@@ -105,8 +92,8 @@
         }
       }
     </div>
-    @if (!editMode()) {
-      <div class="ml-auto shrink-0">
+    <div class="ml-auto flex shrink-0 items-center gap-2">
+      @if (!editMode()) {
         <button mat-button type="button" [matMenuTriggerFor]="entryViewMenu">
           <mat-icon fontSet="material-symbols-outlined">view_list</mat-icon>
           View
@@ -128,14 +115,18 @@
             Budget
           </button>
         </mat-menu>
-      </div>
-    }
+      }
+      <button mat-flat-button type="button" class="app-button-primary" [disabled]="bulkBusy()" (click)="addLink()">
+        <mat-icon fontSet="material-symbols-outlined">add</mat-icon>
+        Add entry
+      </button>
+    </div>
   </div>
 
   </div>
 
   <!-- LINKS CONTAINER -->
-  <div>
+  <div cdkScrollable class="entry-sections-scroll">
     <mat-divider class="mb-4!" [ngClass]="colorService.isDarkMode() ? 'border-gray-700!' : 'border-gray-300!'"></mat-divider>
     <div class="entry-cost-header" [class.entry-cost-header-compact]="groupedEntries">
       @if (!groupedEntries) {
@@ -148,19 +139,21 @@
         </p>
       }
 
-      <div class="entry-fix-cost-actions" role="group" aria-label="Monthly Recurring actions">
-        <button mat-button type="button" (click)="navigateToFixCosts()">
-          <mat-icon fontSet="material-symbols-outlined">open_in_new</mat-icon>
-          Edit Monthly Recurring
-        </button>
-        @if (!groupedEntries || fixedLinks.length > 0) {
-          <button [matButton]="groupedEntries ? 'text' : 'outlined'" type="button"
-            (click)="pasteFixCosts()" [disabled]="fixedLinks.length === 0">
-            <mat-icon fontSet="material-symbols-outlined">{{ fixCosts.length ? 'update' : 'content_paste' }}</mat-icon>
-            <span data-sensitive-data>{{ fixCosts.length ? 'Update Monthly Recurring' : fixedLinks.length ? 'Apply Monthly Recurring' : 'No recurring amounts set up' }}</span>
+      @if (groupedEntries || isFixCostsExpanded || isSearching) {
+        <div class="entry-fix-cost-actions" role="group" aria-label="Monthly Recurring actions">
+          <button mat-button type="button" (click)="navigateToFixCosts()">
+            <mat-icon fontSet="material-symbols-outlined">open_in_new</mat-icon>
+            Edit Monthly Recurring
           </button>
-        }
-      </div>
+          @if (!groupedEntries || fixedLinks.length > 0) {
+            <button [matButton]="groupedEntries ? 'text' : 'outlined'" class="app-button-primary" type="button"
+              (click)="pasteFixCosts()" [disabled]="fixedLinks.length === 0">
+              <mat-icon fontSet="material-symbols-outlined">{{ fixCosts.length ? 'update' : 'content_paste' }}</mat-icon>
+              <span data-sensitive-data>{{ fixCosts.length ? 'Update Monthly Recurring' : fixedLinks.length ? 'Apply Monthly Recurring' : 'No recurring amounts set up' }}</span>
+            </button>
+          }
+        </div>
+      }
     </div>
 
     @if (filteredLinkIds.size === 0 && isSearching) {
@@ -171,34 +164,42 @@
     }
 
     @if (groupedEntries) {
-      @for (group of entryGroups; track group.id) {
-        <section class="entry-category-section">
-          <h3 class="category-section-title">
-            <button type="button" class="category-section-heading" (click)="toggleGroup(group.id)"
-              [attr.aria-expanded]="!collapsedGroups.has(group.id)">
-              @if (group.category; as category) {
-                <mat-icon fontSet="material-symbols-outlined" [style.color]="colorService.isDarkMode() ? category.colorDark : category.colorLight">{{ category.icon }}</mat-icon>
-              } @else if (entryView === 'budget' && group.id) {
-                <mat-icon fontSet="material-symbols-outlined">account_balance_wallet</mat-icon>
-              } @else {
-                <mat-icon fontSet="material-symbols-outlined">label_off</mat-icon>
-              }
-              <span class="category-section-label"><span data-sensitive-data>{{ group.label }}</span></span>
-              <!-- <span class="category-section-count">{{ group.rows.length }} {{ group.rows.length === 1 ? 'entry' : 'entries' }}</span> -->
-              <mat-icon class="category-section-chevron" fontSet="material-symbols-outlined">{{ collapsedGroups.has(group.id) ? 'keyboard_arrow_down' : 'keyboard_arrow_up' }}</mat-icon>
-            </button>
-          </h3>
-          @if (!collapsedGroups.has(group.id)) {
-            <ng-container *ngTemplateOutlet="entryList; context: { $implicit: group.rows }"></ng-container>
-          }
-        </section>
-        <mat-divider></mat-divider>
-      }
       @let drafts = draftEntries;
       @if (drafts.length) {
         <div class="entry-category-drafts">
           <ng-container *ngTemplateOutlet="entryList; context: { $implicit: drafts }"></ng-container>
         </div>
+      }
+      @for (group of entryGroups; track group.id) {
+        <section class="entry-category-section">
+          <div class="entry-sticky-header material-background-dialog-custom">
+            <h3 class="category-section-title">
+              <button type="button" class="category-section-heading" (click)="toggleGroup(group.id)"
+                [attr.aria-expanded]="!collapsedGroups.has(group.id)">
+                <span class="entry-group-label">
+                  @if (group.category; as category) {
+                    <mat-icon fontSet="material-symbols-outlined" [style.color]="colorService.isDarkMode() ? category.colorDark : category.colorLight">{{ category.icon }}</mat-icon>
+                  } @else if (entryView === 'budget' && group.id) {
+                    <mat-icon fontSet="material-symbols-outlined">account_balance_wallet</mat-icon>
+                  } @else {
+                    <mat-icon fontSet="material-symbols-outlined">label_off</mat-icon>
+                  }
+                  <span class="category-section-label"><span data-sensitive-data>{{ group.label }}</span></span>
+                </span>
+                <mat-icon class="category-section-chevron" fontSet="material-symbols-outlined">{{ collapsedGroups.has(group.id) ? 'keyboard_arrow_down' : 'keyboard_arrow_up' }}</mat-icon>
+              </button>
+            </h3>
+            @if (!collapsedGroups.has(group.id)) {
+              <ng-container *ngTemplateOutlet="addEntryRow; context: { $implicit: group }"></ng-container>
+            }
+          </div>
+          @if (!collapsedGroups.has(group.id)) {
+            <div class="flow-root" @expandEntryGroup>
+              <ng-container *ngTemplateOutlet="entryList; context: { $implicit: group.rows }"></ng-container>
+            </div>
+          }
+        </section>
+        <mat-divider></mat-divider>
       }
     } @else {
       <mat-card class="mb-4 material-background-dialog-custom" [@expandCollapse]="isFixCostsExpanded || isSearching ? 'expanded' : 'collapsed'">
@@ -213,38 +214,46 @@
       </mat-card>
 
       <mat-divider class="mb-4!" [ngClass]="colorService.isDarkMode() ? 'border-gray-700!' : 'border-gray-300!'"></mat-divider>
-      <div class="flex flex-row items-center w-full mb-2">
-        <button mat-icon-button type="button" class="mr-2" aria-label="Variable Costs"
-          [attr.aria-expanded]="isVariableCostsExpanded || isSearching" (click)="isVariableCostsExpanded = !isVariableCostsExpanded">
-          <mat-icon fontSet="material-symbols-outlined">{{ isVariableCostsExpanded || isSearching ? 'expand_less' : 'expand_more' }}</mat-icon>
-        </button>
-        <p class="font-bold text-2xl m-0! cursor-pointer" (click)="isVariableCostsExpanded = !isVariableCostsExpanded">Variable Costs</p>
-      </div>
-      <mat-card class="mb-4 material-background-dialog-custom" [@expandCollapse]="isVariableCostsExpanded || isSearching ? 'expanded' : 'collapsed'">
-        @if (isVariableCostsExpanded || isSearching) {
-          <mat-card-content>
-            <ng-container *ngTemplateOutlet="entryList; context: { $implicit: visibleEntries(false) }"></ng-container>
-          </mat-card-content>
-        }
-      </mat-card>
+      <section>
+        <div class="entry-sticky-header material-background-dialog-custom">
+          <div class="flex min-w-0 items-center">
+            <button mat-icon-button type="button" class="mr-2" aria-label="Variable Costs"
+              [attr.aria-expanded]="isVariableCostsExpanded || isSearching" (click)="isVariableCostsExpanded = !isVariableCostsExpanded">
+              <mat-icon fontSet="material-symbols-outlined">{{ isVariableCostsExpanded || isSearching ? 'expand_less' : 'expand_more' }}</mat-icon>
+            </button>
+            <p class="font-bold text-2xl m-0! cursor-pointer" (click)="isVariableCostsExpanded = !isVariableCostsExpanded">Variable Costs</p>
+          </div>
+          @if (isVariableCostsExpanded || isSearching) {
+            <ng-container *ngTemplateOutlet="addEntryRow"></ng-container>
+          }
+        </div>
+        <mat-card class="mb-4 material-background-dialog-custom" [@expandCollapse]="isVariableCostsExpanded || isSearching ? 'expanded' : 'collapsed'">
+          @if (isVariableCostsExpanded || isSearching) {
+            <mat-card-content>
+              <ng-container *ngTemplateOutlet="entryList; context: { $implicit: visibleEntries(false) }"></ng-container>
+            </mat-card-content>
+          }
+        </mat-card>
+      </section>
     }
   </div>
 
-  <div class="sticky bottom-2 z-40 flex flex-row gap-4 mt-4 w-fit text-center justify-center self-center">
-    <div>
-      <button matButton="outlined" class="backdrop-blur-[200px]" (click)="addLink()">
-        <mat-icon fontSet="material-symbols-outlined">add</mat-icon>
-        <span>Add Entries</span>
-      </button>
-    </div>
-  </div>
 </div>
 
+<ng-template #addEntryRow let-group>
+  <div class="entry-header-add" @fadeHeaderAction>
+    <button matButton="tonal" type="button" [disabled]="bulkBusy()"
+      [attr.aria-label]="group ? 'Add entry in ' + group.label : 'Add variable cost entry'"
+      (click)="addLink(undefined, group)">
+      <mat-icon fontSet="material-symbols-outlined">add</mat-icon>Add entry
+    </button>
+  </div>
+</ng-template>
 
 <ng-template #entryList let-rows>
   <div cdkDropList [cdkDropListData]="rows" (cdkDropListDropped)="dropEntries($event)">
     @for (linkGroup of rows; track linkGroup.get('id').value; let index = $index) {
-      <div [formGroup]="linkGroup" class="link-row entry-editor-row"
+      <div [formGroup]="linkGroup" class="link-row entry-editor-row rounded-[16px]"
         [cdkContextMenuTriggerFor]="entryClipboardMenu" [cdkContextMenuTriggerData]="{ entry: linkGroup }"
         cdkDrag cdkDragLockAxis="y" [cdkDragDisabled]="editMode() || bulkBusy() || rows.length < 2">
         @if (editMode()) {
@@ -267,7 +276,28 @@
           @if (groupedEntries && linkGroup.get('isFixCost')?.value) {
             <mat-icon matPrefix fontSet="material-symbols-outlined" matTooltip="Repeats monthly" aria-label="Repeats monthly">event_repeat</mat-icon>
           }
-          <input #entryName matInput [attr.data-entry-id]="linkGroup.get('id')?.value" formControlName="target" placeholder="Entry name" />
+          <div class="relative">
+            <input #entryName #nameTrigger="matAutocompleteTrigger" matInput class="peer" [attr.data-entry-id]="linkGroup.get('id')?.value"
+              formControlName="target" placeholder="Entry name" [matAutocomplete]="nameOptions"
+              (input)="suggestEntryNames(entryName, $event)" (focus)="clearEntryNameSuggestions()"
+              (keydown.tab)="acceptFirstEntryNameSuggestion($event, entryName, linkGroup, nameTrigger)"
+              (keydown.escape)="dismissEntryNameSuggestions($event, nameTrigger)" />
+            @if (entryNameCompletion(entryName, linkGroup); as completion) {
+              <span aria-hidden="true" class="invisible pointer-events-none absolute inset-0 overflow-hidden whitespace-pre text-(--app-on-surface-variant) opacity-70 peer-focus:visible"><span class="invisible">{{ entryName.value }}</span>{{ completion }}</span>
+            }
+          </div>
+          <mat-autocomplete #nameOptions="matAutocomplete" (optionSelected)="applyEntryNameSuggestion(linkGroup, $event.option.value)">
+            @if (entryNameMatches(); as matches) {
+              @if (matches.input === entryName && matches.month === dataMonth) {
+                @for (suggestion of matches.suggestions; track suggestion.name) {
+                  <mat-option [value]="suggestion.name"
+                    [disabled]="isEntryNameSuggestionDisabled(linkGroup, suggestion.type)">
+                    <span data-sensitive-data>{{ suggestion.name }}</span>
+                  </mat-option>
+                }
+              }
+            }
+          </mat-autocomplete>
           @if (linkGroup.get('target')?.hasError('restrictedNodeName')) {
             <mat-error>
               This name is not allowed.
@@ -300,7 +330,7 @@
         <!-- Value -->
         <mat-form-field appearance="outline">
           <mat-label>Amount</mat-label>
-          <input matInput class="w-max!" data-sensitive-data formControlName="value" type="text" placeholder="Value" (keypress)="validateKeyPress($event)" (paste)="validatePaste($event)" (keydown.enter)="updateInput(linkGroup)" (blur)="updateInput(linkGroup)" />
+          <input matInput data-sensitive-data formControlName="value" type="text" placeholder="Value" (keypress)="validateKeyPress($event)" (paste)="validatePaste($event)" (keydown.enter)="updateInput(linkGroup)" (blur)="updateInput(linkGroup)" />
           @if (!linkGroup.get('isFixCost')?.value) {
             <!-- button to toggle logs. Only show logs of one input row (determined by ID) -->
             <button
@@ -356,8 +386,12 @@
         </button>
         <mat-menu #entryMenu="matMenu">
           <div [cdkContextMenuTriggerFor]="entryClipboardMenu" [cdkContextMenuTriggerData]="{ entry: linkGroup }">
+            <button mat-menu-item type="button" [disabled]="!linkGroup.valid"
+              (click)="chartRevealRequested.emit(linkGroup.get('id')?.value)">
+              <mat-icon fontSet="material-symbols-outlined">account_tree</mat-icon>Reveal in chart
+            </button>
             <button mat-menu-item type="button" [disabled]="!isCashOutflow(linkGroup.get('type')?.value)"
-              [matMenuTriggerFor]="entryEnvelopeMenu">
+              [matMenuTriggerFor]="envelopeMenu" [matMenuTriggerData]="{ row: linkGroup }">
               <mat-icon fontSet="material-symbols-outlined">savings</mat-icon><span data-sensitive-data>{{ envelopeName(linkGroup.get('envelopeId')?.value) || 'Add to budget' }}</span>
             </button>
             @if (isCashOutflow(linkGroup.get('type')?.value) && linkGroup.get('envelopeId')?.value) {
@@ -370,33 +404,60 @@
             </button>
           </div>
         </mat-menu>
-        <mat-menu #entryEnvelopeMenu="matMenu">
-          @for (envelope of budgetMenuOptions().budgets; track envelope.id) {
-            @if ($index === budgetMenuOptions().dividerIndex) { <mat-divider></mat-divider> }
-            <button mat-menu-item type="button" (click)="assignSelectedEnvelope(envelope.id, linkGroup)"
-              [class.entry-budget-selected]="linkGroup.get('envelopeId')?.value === envelope.id"
-              [attr.aria-current]="linkGroup.get('envelopeId')?.value === envelope.id ? 'true' : null">
-              <mat-icon fontSet="material-symbols-outlined">{{ linkGroup.get('envelopeId')?.value === envelope.id ? 'check' : 'savings' }}</mat-icon>
-              <span data-sensitive-data>{{ envelope.name }}</span> · <span data-sensitive-data>{{ envelope.budget | currency: currencyService.getSelectedCurrency() }}</span> · {{ envelope.isGlobal ? 'Monthly' : 'This month' }}
-            </button>
-          }
-          @if (monthData?.envelopes?.length) { <mat-divider></mat-divider> }
-          <button mat-menu-item type="button" (click)="createEnvelopeForSelection(linkGroup)">
-            <mat-icon fontSet="material-symbols-outlined">add</mat-icon>Create budget…
-          </button>
-          <button mat-menu-item type="button" (click)="manageMonthlyEnvelopes()">
-            <mat-icon fontSet="material-symbols-outlined">settings</mat-icon>Manage budgets
-          </button>
-        </mat-menu>
       </div>
     }
   </div>
 </ng-template>
 
+<mat-menu #envelopeMenu="matMenu">
+  <ng-template matMenuContent let-row="row">
+    @let assignedId = row?.get('envelopeId')?.value;
+    @let menu = budgetMenuOptions();
+    @for (section of menu.sections; track section.label) {
+      @if (!$first) { <mat-divider></mat-divider> }
+      <div class="px-4 pt-2 pb-1 text-xs font-medium text-(--mat-sys-on-surface-variant)">
+        {{ section.label }}
+        <!-- @if ($first && !row) {
+          <span data-sensitive-data> · Limits for {{ menu.month | date:'MMM yyyy' }}</span>
+        } -->
+      </div>
+      @for (envelope of section.budgets; track envelope.id) {
+        <button mat-menu-item type="button" [disabled]="!row && !selectedExpenseCount" (click)="assignSelectedEnvelope(envelope.id, row)"
+          [class.entry-budget-selected]="assignedId === envelope.id"
+          [attr.aria-current]="assignedId === envelope.id ? 'true' : null">
+          @if (row) {
+            <mat-icon fontSet="material-symbols-outlined">{{ assignedId === envelope.id ? 'check' : 'savings' }}</mat-icon>
+          }
+          <span data-sensitive-data>{{ envelope.name }}</span> · <span data-sensitive-data>{{ envelope.budget | currency: currencyService.getSelectedCurrency() }}</span>
+          @if (envelope.isGlobal && menu.adjusted.has(envelope.id)) {
+            <span class="block text-xs text-(--mat-sys-on-surface-variant)">Adjusted for <span data-sensitive-data>{{ menu.month | date:'MMM' }}</span></span>
+          }
+        </button>
+      }
+    }
+    @if (menu.sections.length) { <mat-divider></mat-divider> }
+    <button mat-menu-item type="button" [disabled]="!row && !selectedExpenseCount" (click)="createEnvelopeForSelection(row)">
+      <mat-icon fontSet="material-symbols-outlined">add</mat-icon>Create budget…
+    </button>
+    <button mat-menu-item type="button" (click)="manageMonthlyEnvelopes()">
+      <mat-icon fontSet="material-symbols-outlined">settings</mat-icon>Manage budgets
+    </button>
+  </ng-template>
+</mat-menu>
+
 <ng-template #entryClipboardMenu let-entry="entry">
-  <div cdkMenu class="entry-clipboard-menu" aria-label="Entry clipboard">
+  <div cdkMenu class="entry-clipboard-menu" aria-label="Entry actions">
+    <button mat-menu-item cdkMenuItem type="button" [disabled]="bulkBusy()"
+      (cdkMenuItemTriggered)="addLink()">
+      <mat-icon fontSet="material-symbols-outlined">add</mat-icon>Add new entries
+    </button>
+    <mat-divider></mat-divider>
     @if (entry) {
       @let entryName = entry.get('target')?.value?.trim() || 'Unnamed entry';
+      <button mat-menu-item cdkMenuItem type="button" [disabled]="bulkBusy() || !entry.valid"
+        (cdkMenuItemTriggered)="chartRevealRequested.emit(entry.get('id')?.value)">
+        <mat-icon fontSet="material-symbols-outlined">account_tree</mat-icon>Reveal in chart
+      </button>
       <button mat-menu-item cdkMenuItem type="button" [disabled]="bulkBusy()"
         [title]="'Copy &quot;' + entryName + '&quot;'" (cdkMenuItemTriggered)="copyLinks([entry])">
         <mat-icon fontSet="material-symbols-outlined">content_copy</mat-icon>

@@ -1,52 +1,58 @@
-import { TestBed } from '@angular/core/testing';
 import { DatePipe } from '@angular/common';
-import { MatDialog } from '@angular/material/dialog';
-import { of } from 'rxjs';
+import { TestBed } from '@angular/core/testing';
+import { MatDialog, MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { testDatabase } from '../../testing/database';
 import { DataService } from '../../services/data.service';
 import { UiService } from '../../services/ui.service';
+import { formatDateToYYYYMM, getNextMonths } from '../../utils/utils';
 import { GlobalEnvelopeManagerComponent } from './global-envelope-manager.component';
-import { EnvelopeDialogComponent } from '../dialogs/envelope-dialog/envelope-dialog.component';
+import { RecurringBudgetDialogComponent } from '../dialogs/recurring-budget-dialog/recurring-budget-dialog.component';
 
-describe('central global envelope editor', () => {
-  it('saves shared allowances without creating a month and retains a failed draft', async () => {
-    const fake=testDatabase();
-    fake.configuration.globalEnvelopes=[{id:'shared',name:'Revolut',budget:500,isGlobal:true}];
-    const open = jasmine.createSpy('open').and.returnValue({
-      afterClosed: () => of({id: 'travel', name: 'Travel', budget: 200, isGlobal: true}),
-    });
-    TestBed.configureTestingModule({providers:[...fake.providers,DatePipe,
-      {provide:MatDialog,useValue:{open}},
-      {provide:UiService,useValue:{showSnackBar:()=>{}}}]});
-    const editor=TestBed.runInInjectionContext(()=>new GlobalEnvelopeManagerComponent());
-    await editor.ngOnInit();
-    editor.rows.at(0).patchValue({name:'Revolut spending',budget:600});
-    await editor.saveRow(editor.rows.at(0));
-    expect(fake.configuration.globalEnvelopes[0].budget).toBe(600);
-    expect(fake.months.size).toBe(0);
-    expect(editor.saved()).toBeTrue();
-    await editor.add();
-    expect(open).toHaveBeenCalledWith(EnvelopeDialogComponent, jasmine.objectContaining({
-      data: {createEnvelope: 'global-draft', envelopes: [
-        {id: 'shared', name: 'Revolut spending', budget: 600, isGlobal: true},
-      ]},
-    }));
-    expect(fake.configuration.globalEnvelopes[1]).toEqual({
-      id: 'travel', name: 'Travel', budget: 200, isGlobal: true,
-    });
-    expect(fake.months.size).toBe(0);
-    editor.rows.at(0).patchValue({budget:700});
-    const globals = TestBed.inject(DataService).globalEnvelopes();
-    await TestBed.inject(DataService).saveGlobalEnvelopes(globals.slice(0, 1), globals);
-    TestBed.tick();
-    expect(editor.rows.length).toBe(1);
-    expect(editor.rows.at(0).controls.budget.value).toBe(700);
+describe('recurring budgets', () => {
+  const budget = {id:'shared', name:'Revolut', budget:500, isGlobal:true};
 
-    spyOn(TestBed.inject(DataService),'saveGlobalEnvelopes').and.rejectWith(new Error('Save failed'));
-    await editor.saveRow(editor.rows.at(0));
-    expect(editor.error()).toContain('Could not save');
-    expect(editor.rows.at(0).controls.budget.value).toBe(700);
-    expect(editor.saving()).toBeFalse();
-    expect(editor.rows.enabled).toBeTrue();
+  it('shows the saved limit and opens the editor for that budget', async () => {
+    const fake = testDatabase();
+    fake.configuration.globalEnvelopes = [budget];
+    const open = jasmine.createSpy('open');
+    TestBed.configureTestingModule({imports:[GlobalEnvelopeManagerComponent], providers:[
+      ...fake.providers, DatePipe, {provide:UiService,useValue:{}},
+    ]}).overrideProvider(MatDialog, {useValue:{open}});
+    const fixture = TestBed.createComponent(GlobalEnvelopeManagerComponent);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.monthly-limit strong').textContent.trim()).toBe('€500.00');
+    fixture.nativeElement.querySelector('button[aria-label="Edit Revolut"]').click();
+    expect(open).toHaveBeenCalledWith(RecurringBudgetDialogComponent, jasmine.objectContaining({data:budget}));
+  });
+
+  it('saves a dated limit and keeps the editor open with the draft on failure', async () => {
+    const fake = testDatabase();
+    fake.configuration.globalEnvelopes = [budget];
+    const close = jasmine.createSpy('close');
+    TestBed.configureTestingModule({imports:[RecurringBudgetDialogComponent], providers:[
+      ...fake.providers, DatePipe, {provide:MAT_DIALOG_DATA,useValue:budget},
+      {provide:MatDialogRef,useValue:{close,disableClose:false}}, {provide:UiService,useValue:{}},
+    ]});
+    await TestBed.inject(DataService).ready;
+    const fixture = TestBed.createComponent(RecurringBudgetDialogComponent);
+    const editor = fixture.componentInstance;
+    const [month] = getNextMonths(formatDateToYYYYMM(new Date()), 1);
+    editor['selectMonth'](month);
+    editor['form'].controls.amount.setValue(650);
+
+    const service = TestBed.inject(DataService);
+    const save = spyOn(service, 'saveGlobalEnvelopes').and.rejectWith(new Error('Save failed'));
+    await editor['save']();
+    expect(editor['error']()).toContain('Could not save');
+    expect(editor['form'].controls.amount.value).toBe(650);
+    expect(close).not.toHaveBeenCalled();
+
+    save.and.callThrough();
+    await editor['save']();
+    expect(fake.configuration.globalEnvelopes).toEqual([{...budget,limitChanges:{[month]:650}}]);
+    expect(fake.months.size).toBe(0);
+    expect(close).toHaveBeenCalledOnceWith(true);
   });
 });

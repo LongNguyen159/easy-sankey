@@ -1,3 +1,4 @@
+import { monthlyLimit } from '../utils/budget-limits';
 import { calculateMonth } from '../utils/month-calculation';
 import {CONFIGURATION, DATABASE_CLIENT} from '../data/database';
 import {SettingsService} from './settings.service';
@@ -9,7 +10,7 @@ import { inject, Injectable, signal, EventEmitter } from '@angular/core';
 import { BudgetEnvelope, EntryType, isCashOutflow, ExpenseCategory, SankeyData, TreeNode, UserDefinedLink } from '../components/models';
 import { BehaviorSubject } from 'rxjs';
 import { UiService } from './ui.service';
-import { formatDateToYYYYMM } from '../utils/utils';
+import { formatDateToYYYYMM, formatYYYYMMtoDate } from '../utils/utils';
 import { ConfirmDialogData } from '../components/dialogs/confirm-dialog/confirm-dialog.component';
 import { LogsService } from './logs.service';
 import { CategoryService } from './category.service';
@@ -36,6 +37,7 @@ export class DataService {
     private readonly fixedCosts=inject(FixedCostService);
 
     readonly globalEnvelopes = signal<BudgetEnvelope[]>(structuredClone(inject(CONFIGURATION).globalEnvelopes ?? []));
+    readonly chartEntryReveal = signal<{ month: string; id: string } | null>(null);
     readonly loading=signal(true);
     readonly loadError=signal<string|null>(null);
     readonly ready:Promise<void>;
@@ -343,7 +345,14 @@ export class DataService {
     private calculateMonth(entries: UserDefinedLink[], month: string, lastUpdated: Date | string,
         hasCategory = (id: string) => !!this.categories.get(id), envelopes: BudgetEnvelope[] = []): SingleMonthData {
         const locals = envelopes.filter(envelope => !envelope.isGlobal);
-        return calculateMonth(entries, month, lastUpdated, hasCategory, [...this.globalEnvelopes(), ...locals]);
+        const globals = this.globalBudgetsForMonth(month).map(envelope => ({
+          id: envelope.id, name: envelope.name, isGlobal: true, budget: monthlyLimit(envelope, month),
+        }));
+        return calculateMonth(entries, month, lastUpdated, hasCategory, [...globals, ...locals]);
+    }
+
+    private globalBudgetsForMonth(month: string): BudgetEnvelope[] {
+      return this.globalEnvelopes().filter(envelope => !envelope.startsIn || envelope.startsIn <= month);
     }
 
     async saveEnvelopes(month: string, envelopes: BudgetEnvelope[], globals?: BudgetEnvelope[], expectedGlobals?: BudgetEnvelope[]): Promise<void> {
@@ -467,6 +476,7 @@ export class DataService {
       const demo=preview?.rawInput.some(entry=>entry.demo)?preview:null;
       const data=draft?this.calculateMonth(draft,month,loaded?.lastUpdated??'-',undefined,loaded?.envelopes ?? []):loaded??demo??this.calculateMonth([],month,'-');
       if(selection===this.selection){
+        this.selectedActiveDate = formatYYYYMMtoDate(month);
         this.isDemo.set(data.rawInput.some(entry=>!!entry.demo));
         this.processedSingleMonthEntries$.next(data);
       }
@@ -543,7 +553,7 @@ export class DataService {
         const originalNames = new Set(entries.map(entry => normalize(entry.target)));
         const pastedNames = new Map(entries.map(({target}) => [normalize(target), uniqueName(target, occupied, originalNames)]));
 
-        const sharedIds = new Set(this.globalEnvelopes().map(envelope => envelope.id));
+        const sharedIds = new Set(this.globalBudgetsForMonth(month).map(envelope => envelope.id));
         const localEnvelopes = destination?.envelopes ?? [];
         const transferableBudgetIds = new Set(envelopes
             .filter(envelope => envelope.isGlobal
@@ -640,8 +650,9 @@ export class DataService {
     }
 
 
-    retrieveFixCostsLinks(): UserDefinedLink[] {
-        const budgetIds = new Set(this.globalEnvelopes().map(budget => budget.id));
+    retrieveFixCostsLinks(month?: string): UserDefinedLink[] {
+        const budgets = month ? this.globalBudgetsForMonth(month) : this.globalEnvelopes();
+        const budgetIds = new Set(budgets.map(budget => budget.id));
         const fixedLinks = this.fixedCosts.list().map(link =>
             link.envelopeId && !budgetIds.has(link.envelopeId) ? { ...link, envelopeId: null } : link);
         return this.categories.clearMissingSources(fixedLinks);

@@ -1,12 +1,16 @@
-<div>
-  <h2 mat-dialog-title class="font-bold! text-xl">
-    <span data-sensitive-data>{{ monthString() }}</span>
-  </h2>
-</div>
+<div class="flex h-full flex-col" [cdkContextMenuTriggerFor]="entries.entryClipboardMenu()"
+  (keydown.meta.f)="$event.preventDefault(); entries.focusSearch()">
+  <div class="flex items-center justify-between gap-3 pr-4 shrink-0">
+    <h2 mat-dialog-title class="font-bold! text-xl">
+      <span data-sensitive-data>{{ monthString() }}</span>
+      <span role="status" class="ml-3 align-middle text-xs font-normal text-(--mat-sys-on-surface-variant)">{{ entries.entrySaveStatus() }}</span>
+    </h2>
+    <button mat-icon-button class="app-button-warn flex flex-row" type="button" aria-label="Close entries dialog" [mat-dialog-close]="true" cdkFocusInitial>
+      <mat-icon fontSet="material-symbols-outlined">close</mat-icon>
+    </button>
+  </div>
 
-<mat-dialog-content class="mat-typography pt-0!">
-  <app-input-list></app-input-list>
-</mat-dialog-content>
-<mat-dialog-actions align="end">
-  <button mat-flat-button [mat-dialog-close]="true" cdkFocusInitial>Save & Close</button>
-</mat-dialog-actions>
+  <mat-dialog-content class="mat-typography min-h-0 flex-1 max-h-none! overflow-clip! pt-0!">
+    <app-input-list #entries (chartRevealRequested)="revealInChart($event)"></app-input-list>
+  </mat-dialog-content>
+</div>

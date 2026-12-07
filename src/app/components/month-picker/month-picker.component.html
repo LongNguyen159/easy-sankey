@@ -1,9 +1,9 @@
-<div class="flex flex-row justify-center items-center">
+<div class="flex flex-row justify-center items-center py-1">
   <button mat-icon-button class="flex!" (click)="previousMonth()">
     <mat-icon>chevron_left</mat-icon>
   </button>
 
-  <button mat-button (click)="toggleCalendar()" [matMenuTriggerFor]="calendarMenu">
+  <button mat-button [matMenuTriggerFor]="calendarMenu">
     <span class="px-4">
       <span data-sensitive-data>{{ selectedDate() | date: 'MMM yyyy' }}</span>
     </span>
@@ -14,8 +14,8 @@
   </button>
 </div>
 <div class="flex flex-row w-full justify-center">
-  <mat-menu #calendarMenu="matMenu" [class]="'centered-menu'" (closed)="calendarVisible.set(false)">
-    @if (calendarVisible()) {
+  <mat-menu #calendarMenu="matMenu" [class]="'centered-menu'">
+    <ng-template matMenuContent>
       <mat-calendar class="w-80" startView="year"
         [selected]="selectedDate()"
         (monthSelected)="onMonthSelected($event);"
@@ -26,6 +26,6 @@
         (click)="$event.stopPropagation();"
         >
       </mat-calendar>
-    }
+    </ng-template>
   </mat-menu>
 </div>

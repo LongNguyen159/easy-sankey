@@ -13,16 +13,21 @@ import { BudgetEnvelope, SingleMonthData } from '../../models';
 import { DataService } from '../../../services/data.service';
 import { UiService } from '../../../services/ui.service';
 import { MatDividerModule } from '@angular/material/divider';
+import { changeRecurringLimit } from '../../../utils/budget-limits';
+import { formatDateToYYYYMM } from '../../../utils/utils';
 
-export type EnvelopeDialogData =
-  | (Pick<SingleMonthData, 'month' | 'envelopes'> & {createEnvelope?: true | 'draft'})
-  | {createEnvelope: 'global-draft'; envelopes: BudgetEnvelope[]};
+enum LimitScope {
+  Month,
+  Recurring,
+}
+
+export type EnvelopeDialogData = Pick<SingleMonthData, 'month' | 'envelopes'> & {createEnvelope?: true | 'draft'};
 
 @Component({
   selector: 'app-envelope-dialog',
   imports: [NgTemplateOutlet, MatSelectModule, ReactiveFormsModule, MatDialogModule, MatButtonModule, MatIconModule, MatFormFieldModule, MatInputModule, MatDividerModule],
   template: `
-    <h2 mat-dialog-title>{{ globalDraft ? 'New monthly budget' : data.createEnvelope ? 'New budget' : 'Budgets' }} @if (!globalDraft && !data.createEnvelope) { <span data-sensitive-data>for {{ monthLabel }}</span> }</h2>
+    <h2 mat-dialog-title>{{ data.createEnvelope ? 'New budget' : 'Budgets' }} @if (!data.createEnvelope) { <span data-sensitive-data>for {{ monthLabel }}</span> }</h2>
     <mat-dialog-content>
       @if (data.createEnvelope) {
         @for (row of rows.controls; track row) {
@@ -48,7 +53,7 @@ export type EnvelopeDialogData =
           <div class="envelope-fields">
             <mat-form-field appearance="outline" subscriptSizing="dynamic">
               <mat-label>Name</mat-label>
-              <input matInput formControlName="name" [maxLength]="100">
+              <input matInput formControlName="name" [maxLength]="100" [readonly]="row.controls.isGlobal.value && !isNew(row.controls.id.value)">
             </mat-form-field>
             <mat-form-field appearance="outline" subscriptSizing="dynamic">
               <mat-label>Amount</mat-label>
@@ -61,12 +66,28 @@ export type EnvelopeDialogData =
               </button>
             }
           </div>
-          @if (data.createEnvelope && !globalDraft) {
+          @if (hasLimitChange(row)) {
+            @if (canChangeRecurringLimit()) {
+              <mat-form-field appearance="outline" subscriptSizing="dynamic">
+                <mat-label>Applies to</mat-label>
+                <mat-select formControlName="scope">
+                  <mat-option [value]="limitScope.Month">{{ monthLabel }} only</mat-option>
+                  <mat-option [value]="limitScope.Recurring">From {{ monthLabel }} onward</mat-option>
+                </mat-select>
+                @if (row.controls.scope.value === limitScope.Recurring && nextChangeLabel(row.controls.id.value); as next) {
+                  <mat-hint>Next scheduled limit starts in {{ next }}.</mat-hint>
+                }
+              </mat-form-field>
+            } @else {
+              <p class="envelope-empty">Applies to {{ monthLabel }} only.</p>
+            }
+          }
+          @if (data.createEnvelope) {
             <mat-form-field appearance="outline" subscriptSizing="dynamic">
               <mat-label>Applies to</mat-label>
               <mat-select formControlName="isGlobal">
                 <mat-option [value]="false">This month only</mat-option>
-                <mat-option [value]="true">For every month</mat-option>
+                <mat-option [value]="true">Recurring from {{ monthLabel }}</mat-option>
               </mat-select>
             </mat-form-field>
           }
@@ -99,11 +120,12 @@ export type EnvelopeDialogData =
 })
 export class EnvelopeDialogComponent {
   readonly data = inject<EnvelopeDialogData>(MAT_DIALOG_DATA);
-  protected readonly globalDraft = this.data.createEnvelope === 'global-draft';
-  protected readonly isDraft = this.globalDraft || this.data.createEnvelope === 'draft';
-  readonly monthLabel = 'month' in this.data ? formatDate(`${this.data.month}-01`, 'MMMM yyyy', 'en-US') : '';
+  protected readonly isDraft = this.data.createEnvelope === 'draft';
+  readonly monthLabel = 'month' in this.data ? formatDate(`${this.data.month}-01T12:00:00`, 'MMMM yyyy', 'en-US') : '';
   private readonly fb = inject(FormBuilder).nonNullable;
   private readonly service = inject(DataService);
+  private globalBase = this.service.globalEnvelopes();
+  protected readonly limitScope = LimitScope;
   private readonly uiService = inject(UiService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly changeDetector = inject(ChangeDetectorRef);
@@ -111,20 +133,34 @@ export class EnvelopeDialogComponent {
   private readonly ref = inject(MatDialogRef<EnvelopeDialogComponent>);
   private group(envelope: BudgetEnvelope) {
     return this.fb.group({id: envelope.id, isGlobal: envelope.isGlobal ?? false, name: [envelope.name, [Validators.required, Validators.pattern(/\S/)]],
-      budget: [envelope.budget, [Validators.required, Validators.min(0.01)]]});
+      budget: [envelope.budget, [Validators.required, Validators.min(0.01)]], scope: LimitScope.Month});
   }
   protected readonly newEnvelopeId = this.data.createEnvelope ? uuid() : undefined;
   private base = this.data.envelopes ?? [];
   readonly rows = new FormArray([
     ...(this.isDraft ? [] : this.base),
-    ...(this.newEnvelopeId ? [{id: this.newEnvelopeId, name: '', budget: 500, isGlobal: this.globalDraft}] : []),
+    ...(this.newEnvelopeId ? [{id: this.newEnvelopeId, name: '', budget: 500, isGlobal: false}] : []),
   ].map(envelope => this.group(envelope)));
   readonly scopes = [
     {global:false, label:'This month only'},
-    {global:true, label:'For every month'},
+    {global:true, label:'Recurring budgets'},
   ];
   rowsForScope(isGlobal: boolean) { return this.rows.controls.filter(row => row.controls.isGlobal.value === isGlobal); }
   isNew(id: string) { return !this.base.some(row => row.id === id); }
+  protected hasLimitChange(row: ReturnType<EnvelopeDialogComponent['group']>): boolean {
+    const {id, isGlobal, budget} = row.getRawValue();
+    return isGlobal && !this.isNew(id) && this.base.find(item => item.id === id)?.budget !== budget;
+  }
+  protected canChangeRecurringLimit(): boolean {
+    return 'month' in this.data && this.data.month >= formatDateToYYYYMM(new Date());
+  }
+  protected nextChangeLabel(id: string): string {
+    if (!('month' in this.data)) return '';
+    const {month} = this.data;
+    const schedule = this.globalBase.find(item => item.id === id)?.limitChanges ?? {};
+    const next = Object.keys(schedule).filter(start => start > month).sort()[0];
+    return next ? formatDate(`${next}-01T12:00:00`, 'MMMM yyyy', 'en-US') : '';
+  }
   saving = false;
   error = '';
   add(): void {
@@ -173,8 +209,8 @@ export class EnvelopeDialogComponent {
       this.changeDetector.markForCheck();
       try {
         if (row.controls.isGlobal.value) {
-          const globals = this.base.filter(item => item.isGlobal);
-          await this.service.saveGlobalEnvelopes(globals.filter(item => item.id !== id), globals);
+          await this.service.saveGlobalEnvelopes(this.globalBase.filter(item => item.id !== id), this.globalBase);
+          this.globalBase = this.service.globalEnvelopes();
         } else {
           await this.service.deleteLocalEnvelope(month, id);
         }
@@ -192,8 +228,9 @@ export class EnvelopeDialogComponent {
   }
   async save() {
     if (this.rows.invalid || this.saving) return;
-    const envelopes = this.rows.getRawValue().map(row => ({...row, name: row.name.trim()}));
-    if (this.data.createEnvelope === 'draft' || this.data.createEnvelope === 'global-draft') {
+    const rows = this.rows.getRawValue();
+    const envelopes = rows.map(({scope, ...row}) => ({...row, name: row.name.trim()}));
+    if (this.data.createEnvelope === 'draft') {
       const [budget] = envelopes;
       if (this.base.some(row => !!row.isGlobal === budget.isGlobal
           && row.name.trim().toLowerCase() === budget.name.toLowerCase())) {
@@ -206,12 +243,33 @@ export class EnvelopeDialogComponent {
     if (new Set(envelopes.map(row => `${row.isGlobal}:${row.name.toLowerCase()}`)).size !== envelopes.length) {
       this.error = 'Choose a different name for each budget.'; return;
     }
+    const {month} = this.data;
     const created = envelopes.find(row => row.id === this.newEnvelopeId);
+    const globals = [...this.globalBase];
+    let globalsChanged = false;
+    for (const [index, envelope] of envelopes.entries()) {
+      if (!envelope.isGlobal) continue;
+      const position = globals.findIndex(item => item.id === envelope.id);
+      if (position === -1) {
+        globals.push({...envelope, startsIn: month});
+      } else {
+        if (this.base.find(item => item.id === envelope.id)?.budget === envelope.budget) continue;
+        const previous = globals[position];
+        if (rows[index].scope === LimitScope.Recurring && this.canChangeRecurringLimit()) {
+          const monthlyOverrides = {...previous.monthlyOverrides};
+          delete monthlyOverrides[month];
+          globals[position] = changeRecurringLimit({...previous, monthlyOverrides}, month, envelope.budget);
+        } else {
+          globals[position] = {...previous, monthlyOverrides: {...previous.monthlyOverrides, [month]: envelope.budget}};
+        }
+      }
+      globalsChanged = true;
+    }
     this.saving = true; this.error = ''; this.rows.disable(); this.ref.disableClose = true;
-    try { await this.service.saveEnvelopes(this.data.month,
+    try { await this.service.saveEnvelopes(month,
       envelopes.filter(row => !row.isGlobal).map(({isGlobal, ...row}) => row),
-      envelopes.filter(row => row.isGlobal),
-      this.base.filter(row => row.isGlobal));
+      globalsChanged ? globals : undefined,
+      globalsChanged ? this.globalBase : undefined);
       this.ref.close(created ? {envelopeId: created.id} : true); }
     catch { this.error = 'Could not save budgets. Your changes are still here; try again.'; }
     finally {

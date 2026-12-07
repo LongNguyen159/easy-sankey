@@ -1,5 +1,8 @@
 /* Global Imports */
 @use '@angular/material' as mat;
+@use 'app/components/input-list/entry-list';
+@use 'app/components/navbar/navbar.component';
+@use 'app/components/navbar/navbar-macos';
 @import 'material-symbols/outlined.css';
 
 /* Material Theme Definitions */
@@ -86,27 +89,40 @@ html, body, h1, h2, h3, h4, h5, h6, p, span, button, input, textarea, select, a,
 @mixin apply-theme($theme, $bg-color, $text-color, $secondary-text-color) {
   @include mat.elevation-classes();
   @include mat.app-background();
+  @include mat.system-level-colors($theme);
   @include mat.all-component-colors($theme);
   @include mat.all-component-typographies($theme);
   @include mat.all-component-densities($theme);
 
-  --app-form-field-background: #{mat.get-theme-color($theme, surface-container-highest)};
+  // Background for grouped content, such as cards and panels, with a tonal step from the page.
+  --app-surface-container: #{mat.get-theme-color($theme, surface-container)};
+  // The strongest container background tone, suitable for filled inputs and inset controls.
+  --app-surface-container-highest: #{mat.get-theme-color($theme, surface-container-highest)};
+  // Muted foreground for secondary text and icons on a surface.
+  --app-on-surface-variant: #{mat.get-theme-color($theme, on-surface-variant)};
+
   --app-summary-card-background: #{if(sass(mat.get-theme-type($theme) == dark): #353535; else: mat.get-theme-color($theme, surface-container))};
-  --app-category-heading-hover-background: #{mat.get-theme-color($theme, surface-container)};
   --app-budget-progress-fill: #{if(sass(mat.get-theme-type($theme) == light): #749bc7; else: mat.get-theme-color($theme, primary))};
   --app-budget-progress-under: #{if(sass(mat.get-theme-type($theme) == dark): #b0ebc5; else: #67ad5b)};
   --app-budget-progress-green-pill-strength: #{if(sass(mat.get-theme-type($theme) == dark): 38%; else: 22%)};
   --app-budget-progress-over-fill: #{if(sass(mat.get-theme-type($theme) == light): rgb(198, 115, 120); else: mat.get-theme-color($theme, error))};
-  --app-budget-progress-track: #{mat.get-theme-color($theme, surface-container-highest)};
-  --app-budget-progress-muted: #{mat.get-theme-color($theme, on-surface-variant)};
 
   ngx-mat-select-search {
-    --mat-sys-surface-container: #{mat.get-theme-color($theme, surface-container)};
+    --mat-sys-surface-container: var(--app-surface-container);
   }
+
+  @include mat.menu-overrides((container-color: var(--app-overlay-background)));
+  @include mat.select-overrides((panel-background-color: var(--app-overlay-background)));
+  @include mat.autocomplete-overrides((background-color: var(--app-overlay-background)));
+  @include mat.timepicker-overrides((container-background-color: var(--app-overlay-background)));
+  @include mat.bottom-sheet-overrides((container-background-color: var(--app-overlay-background)));
+  @include mat.snack-bar-overrides((
+    container-color: color-mix(in srgb, #{mat.get-theme-color($theme, inverse-surface)} var(--app-overlay-opacity), transparent),
+  ));
 
   @include mat.tooltip-overrides((
     container-shape: 16px,
-    container-color: mat.get-theme-color($theme, surface-container-high),
+    container-color: var(--app-overlay-background),
     supporting-text-color: mat.get-theme-color($theme, on-surface),
   ));
 
@@ -117,8 +133,10 @@ html, body, h1, h2, h3, h4, h5, h6, p, span, button, input, textarea, select, a,
     }
   }
 
+  --app-page-background: #{$bg-color};
+
   body {
-    background-color: $bg-color;
+    background-color: var(--app-page-background);
     color: $text-color;
   }
 
@@ -165,7 +183,45 @@ html {
 }
 
 
+.cdk-drag-preview {
+  background-color: var(--app-surface-container);
+  border-radius: 0.5rem;
+  box-shadow: var(--mat-sys-level2);
+}
+
+/* Overlay surfaces */
+:root {
+  --app-overlay-opacity: 85%;
+  --app-overlay-background: color-mix(in srgb, var(--app-surface-container) var(--app-overlay-opacity), transparent);
+}
+
+.mat-datepicker-content:not(.mat-datepicker-content-touch) {
+  @include mat.datepicker-overrides((calendar-container-background-color: var(--app-overlay-background)));
+}
+
+.app-overlay-surface {
+  background-color: var(--app-overlay-background);
+}
+
+:is(
+  .app-overlay-surface,
+  .mat-mdc-menu-panel,
+  .mat-mdc-select-panel,
+  .mat-mdc-autocomplete-panel,
+  .mat-datepicker-content:not(.mat-datepicker-content-touch),
+  .mat-timepicker-panel,
+  .mat-bottom-sheet-container,
+  .mat-mdc-snackbar-surface,
+  .mat-mdc-tooltip-surface
+) {
+  backdrop-filter: blur(12px);
+}
+
 /* Navbar Styling */
+.app-navbar .app-navbar-expand {
+  display: none;
+}
+
 .navbar {
   display: block;
   position: sticky;
@@ -228,7 +284,7 @@ html {
 }
 
 .mat-mdc-form-field .mat-mdc-text-field-wrapper {
-  background-color: var(--app-form-field-background);
+  background-color: var(--app-surface-container-highest);
   border-radius: 12px;
 }
 

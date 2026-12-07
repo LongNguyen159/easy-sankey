@@ -55,7 +55,6 @@ export class MonthPickerComponent extends BasePageComponent implements OnInit {
 
 
   selectedDate = signal(new Date());
-  calendarVisible = signal(false);
   customHeaderComponent = MonthPickerHeaderComponent
 
   ngOnInit(): void {
@@ -95,23 +94,12 @@ export class MonthPickerComponent extends BasePageComponent implements OnInit {
     this.notifyMonthChanges(newDate);
   }
 
-  /** Toggle calendar visibility.
-   * The open/close state of calendar should be synced with open/close state of menu.
-   * Because it makes no sense when calendar is closed by menu is still open.
-   */
-  toggleCalendar() {
-    this.calendarVisible.set(!this.calendarVisible());
-    this.calendarVisible() ? this.calendarMenuTrigger.openMenu() : this.calendarMenuTrigger.closeMenu();
-  }
-
   // Handle month selection on calendar view
   onMonthSelected(selectedMonth: Date) {
     // Create a new Date instance to ensure immutability
     const newDate = new Date(selectedMonth.getFullYear(), selectedMonth.getMonth(), 1);
     this.notifyMonthChanges(newDate);
 
-    // Hide calendar & close menu after selection
-    this.calendarVisible.set(false);
     this.calendarMenuTrigger.closeMenu();
   }
 

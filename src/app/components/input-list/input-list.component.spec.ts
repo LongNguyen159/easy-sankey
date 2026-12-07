@@ -45,6 +45,8 @@ class EntryListHarness extends InputListComponent {
     return this.pasteAndClose({ month: this.dataMonth, replacedIds: this.selectedEntryIds }, dialog, text);
   }
   rows(isFixCost?: boolean) { return this.visibleEntries(isFixCost); }
+  useEntryView(view: typeof this.entryView) { this.entryView = view; }
+  drafts() { return this.draftEntries; }
 }
 
 describe('InputListComponent manual sorting', () => {
@@ -58,7 +60,7 @@ describe('InputListComponent manual sorting', () => {
   beforeEach(() => {
     save = jasmine.createSpy('processInputData');
     TestBed.configureTestingModule({ providers: [DatePipe, provideNoopAnimations(), provideRouter([]), { provide: MAT_DIALOG_DATA, useValue: {} }, { provide: MatDialogRef, useValue: { close: () => {} } }, ...provideTestDatabase(),
-      { provide: DataService, useValue: { demoLinks: [], nonAllowedNames: [], isDemo: () => false,
+      { provide: DataService, useValue: { demoLinks: [], nonAllowedNames: [], isDemo: () => false, globalEnvelopes: () => [],
         hasDataCycle: { set: () => {} }, saveMonthDraft: save,
         selectMonth: jasmine.createSpy('selectMonth').and.resolveTo() } },
       { provide: UiService, useValue: { showSnackBar: jasmine.createSpy('showSnackBar'),
@@ -78,6 +80,28 @@ describe('InputListComponent manual sorting', () => {
   });
 
   afterEach(async () => (await component.ngOnDestroy()));
+
+  it('adds new entries above existing variable costs in the list view', () => {
+    component.useEntryView('costType');
+    component.populateInputFields({ rawInput: [entry('dinner')] } as SingleMonthData);
+
+    const row = component.addLink();
+
+    expect(component.rows(false)[0]).toBe(row);
+    expect(ids()).toEqual([row.get('id')?.value, 'dinner']);
+  });
+
+  it('keeps new drafts separate from the saved ordering in grouped views', () => {
+    for (const view of ['category', 'budget'] as const) {
+      component.useEntryView(view);
+      component.populateInputFields({ rawInput: [entry('dinner')] } as SingleMonthData);
+
+      const row = component.addLink();
+
+      expect(ids()).toEqual(['dinner', row.get('id')?.value]);
+      expect(component.drafts()).toEqual([row]);
+    }
+  });
 
   it('ignores an identical paste even when replacing selected entries', async () => {
     const entries = [{ ...entry('dinner', 100), id: 'copied-dinner' }];
@@ -354,6 +378,49 @@ describe('InputListComponent manual sorting', () => {
     expect(component.selectedIds()).toEqual(['dinner']);
   });
 
+});
+
+describe('entry name suggestions', () => {
+  it('debounces typing and accepts the first suggestion on Tab before resuming focus navigation', async () => {
+    const fake = testDatabase();
+    const suggestNames = spyOn(fake.api.entries, 'suggestNames').and.resolveTo([
+      { name: 'Coffee Shop', type: EntryType.Investment },
+      { name: 'Coffee Supplies', type: EntryType.Expense },
+    ]);
+    const entries = [{ id: 'groceries', type: EntryType.Expense, target: 'Groceries', value: 20 }];
+    fake.months.set('2026-11', { month: '2026-11', lastUpdated: '-', revision: 0, entries });
+    await TestBed.configureTestingModule({ imports: [InputListComponent], providers: [
+      ...fake.providers, DatePipe, provideRouter([]), provideNoopAnimations(), provideZonelessChangeDetection(),
+    ] }).compileComponents();
+    const service = TestBed.inject(DataService);
+    await service.ready;
+    service.selectedActiveDate = new Date(2026, 10, 1);
+    await service.selectMonth('2026-11');
+
+    const fixture = TestBed.createComponent(InputListComponent);
+    fixture.autoDetectChanges();
+    await fixture.whenStable();
+    const input = (fixture.nativeElement as HTMLElement).querySelector<HTMLInputElement>('[data-entry-id="groceries"]')!;
+    input.focus();
+    for (const prefix of ['c', 'co', 'cof']) {
+      input.value = prefix;
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+    }
+    expect(suggestNames).not.toHaveBeenCalled();
+    await new Promise(resolve => setTimeout(resolve, 220));
+    await fixture.whenStable();
+    expect(suggestNames).toHaveBeenCalledOnceWith({ month: '2026-11', prefix: 'cof' });
+
+    const pressTab = () => input.dispatchEvent(new KeyboardEvent('keydown', {
+      key: 'Tab', keyCode: 9, bubbles: true, cancelable: true,
+    }));
+    expect(pressTab()).toBeFalse();
+    await fixture.whenStable();
+    expect(input.value).toBe('Coffee Shop');
+    expect(fixture.componentInstance.linkArray.at(0).get('target')?.value).toBe('Coffee Shop');
+    expect(fixture.componentInstance.linkArray.at(0).get('type')?.value).toBe(EntryType.Investment);
+    expect(pressTab()).toBeTrue();
+  });
 });
 
 

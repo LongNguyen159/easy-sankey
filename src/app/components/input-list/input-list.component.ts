@@ -5,7 +5,9 @@ import { LiveAnnouncer } from '@angular/cdk/a11y';
 import { Clipboard } from '@angular/cdk/clipboard';
 import { CdkMenuModule } from '@angular/cdk/menu';
 import { CdkDrag, CdkDragDrop, CdkDragHandle, CdkDropList, moveItemInArray } from '@angular/cdk/drag-drop';
-import { afterNextRender, Component, computed, DestroyRef, ElementRef, inject, Injector, signal, OnDestroy, OnInit, QueryList, TemplateRef, ViewChild, ViewChildren, ViewEncapsulation, ChangeDetectionStrategy } from '@angular/core';
+import { CdkScrollable } from '@angular/cdk/scrolling';
+import { afterNextRender, Component, computed, DestroyRef, ElementRef, inject, Injector, output, signal, OnDestroy, OnInit, QueryList, TemplateRef, ViewChild, ViewChildren, viewChild, ViewEncapsulation, ChangeDetectionStrategy, ChangeDetectorRef } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
 import {MatButtonModule} from '@angular/material/button';
 import { DataService } from '../../services/data.service';
 import { MonthlyData, SingleMonthData } from '../models';
@@ -17,7 +19,7 @@ import {MatInputModule} from '@angular/material/input';
 import {MatFormFieldModule} from '@angular/material/form-field';
 import {MatSelectModule} from '@angular/material/select';
 import {MatIconModule} from '@angular/material/icon';
-import { debounceTime, firstValueFrom, takeUntil } from 'rxjs';
+import { catchError, debounceTime, firstValueFrom, map, of, startWith, Subject, switchMap, takeUntil, timer } from 'rxjs';
 import { CategoryService } from '../../services/category.service';
 import { MatAutocompleteModule, MatAutocompleteTrigger} from '@angular/material/autocomplete';
 import { CategorySelectComponent } from '../category-select/category-select.component';
@@ -25,7 +27,7 @@ import { BasePageComponent } from '../../base-components/base-page/base-page.com
 import {MatSlideToggleModule} from '@angular/material/slide-toggle';
 import { UiService } from '../../services/ui.service';
 import { MonthPickerComponent } from "../month-picker/month-picker.component";
-import { addImplicitPlusSigns, formatDateToYYYYMM, processStringAmountToNumber } from '../../utils/utils';
+import { addImplicitPlusSigns, formatDateToYYYYMM, formatYYYYMMtoDate, processStringAmountToNumber } from '../../utils/utils';
 import { MatCardModule } from '@angular/material/card';
 import { ErrorCardComponent } from "../error-card/error-card.component";
 import { ColorService } from '../../services/color.service';
@@ -39,6 +41,7 @@ import { MatMenuModule } from '@angular/material/menu';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { RoutePath } from '../models';
 import { exportMonth, MonthTransfer, readMonth } from '../../utils/data-transfer';
+import { DATABASE_CLIENT } from '../../data/database';
 
 /** Prevent user to define a certain node name that coincides with our system generated node name. */
 function restrictedNodeNamesValidator(restrictedNames: string[]): ValidatorFn {
@@ -73,9 +76,13 @@ enum ErrorType {
   InvalidValue = 'invalidValue',
   RowInvalid = 'rowInvalid'
 }
+const expandedEntryPanel = { height: '*', opacity: 1 };
+const collapsedEntryPanel = { height: '0px', opacity: 0 };
+const expandEntryPanelTiming = '250ms ease-out';
+
 @Component({
     selector: 'app-input-list',
-    imports: [MatCheckboxModule, MatButtonModule, CdkDrag, CdkDragHandle, CdkDropList,
+    imports: [MatCheckboxModule, MatButtonModule, CdkDrag, CdkDragHandle, CdkDropList, CdkScrollable,
         ReactiveFormsModule,
         CommonModule,
         MatInputModule,
@@ -95,15 +102,31 @@ enum ErrorType {
     encapsulation: ViewEncapsulation.None,
     changeDetection: ChangeDetectionStrategy.Eager,
     animations: [
+        trigger('fadeHeaderAction', [
+            transition(':enter', [style({ opacity: 0 }), animate('180ms ease-out', style({ opacity: 1 }))]),
+            transition(':leave', [animate('150ms ease-out', style({ opacity: 0 }))]),
+        ]),
+        trigger('expandEntryGroup', [
+            transition(':enter', [
+                style({ ...collapsedEntryPanel, overflow: 'clip', transformOrigin: 'top center', transform: 'scale(0.97)' }),
+                animate('300ms ease-out', style({
+                    ...expandedEntryPanel,
+                    transform: 'scale(1)',
+                })),
+            ]),
+            transition(':leave', [
+                style({ ...expandedEntryPanel, overflow: 'clip', transformOrigin: 'top center', transform: 'scale(1)' }),
+                animate('180ms cubic-bezier(0.2, 0.35, 0.5, 1)', style({
+                    ...collapsedEntryPanel,
+                    transform: 'scale(0.97)',
+                })),
+            ]),
+        ]),
         trigger('expandCollapse', [
-            state('expanded', style({
-                height: '*', opacity: 1, transform: 'scale(1)'
-            })),
-            state('collapsed', style({
-                height: '0px', opacity: 0, transform: 'scale(0.95)'
-            })),
+            state('expanded', style({ ...expandedEntryPanel, transform: 'scale(1)' })),
+            state('collapsed', style({ ...collapsedEntryPanel, transform: 'scale(0.95)' })),
             transition('expanded <=> collapsed', [
-                animate('300ms ease')
+                animate(expandEntryPanelTiming)
             ]),
         ]),
     ]
@@ -124,6 +147,9 @@ enum ErrorType {
  */
 
 export class InputListComponent extends BasePageComponent implements OnInit, OnDestroy {
+  readonly entryClipboardMenu = viewChild<TemplateRef<unknown>>('entryClipboardMenu');
+  readonly chartRevealRequested = output<string>();
+  private readonly searchInput = viewChild<ElementRef<HTMLInputElement>>('inputValue');
   protected readonly preferences = inject(SettingsService);
   protected readonly currencyService = inject(CurrencyService);
 
@@ -135,15 +161,33 @@ export class InputListComponent extends BasePageComponent implements OnInit, OnD
 
   router = inject(Router)
 
-  @ViewChildren(MatAutocompleteTrigger) autocompleteTriggers!: QueryList<MatAutocompleteTrigger>;
   @ViewChildren('entryName') private entryNames!: QueryList<ElementRef<HTMLInputElement>>;
 
+  private readonly database = inject(DATABASE_CLIENT);
+  private readonly entryNameQuery = new Subject<{ input: HTMLInputElement; month: string; prefix: string } | null>();
+  protected readonly entryNameMatches = toSignal(this.entryNameQuery.pipe(
+    switchMap(query => {
+      if (!query) return of(null);
+      const { input, month, prefix } = query;
+      return timer(180).pipe(
+        switchMap(() => input === input.ownerDocument.activeElement && month === this.dataMonth
+          ? this.database.api.entries.suggestNames({ month, prefix })
+          : of([])),
+        map(suggestions => input === input.ownerDocument.activeElement ? { input, month, suggestions } : null),
+        catchError(() => of(null)),
+        startWith(null),
+      );
+    }),
+  ));
+
   private readonly injector = inject(Injector);
+  private readonly changeDetector = inject(ChangeDetectorRef);
   private readonly destroyRef = inject(DestroyRef);
   private readonly dialog = inject(MatDialog);
   private readonly clipboard = inject(Clipboard);
   private readonly announcer = inject(LiveAnnouncer);
   protected readonly newEntries = new Set<FormGroup>();
+  private readonly removingEntries = new WeakSet<FormGroup>();
   protected readonly editMode = signal(false);
   protected readonly bulkBusy = signal(false);
   protected readonly selectedEntryIds = new Set<string>();
@@ -185,13 +229,22 @@ export class InputListComponent extends BasePageComponent implements OnInit, OnD
   dataMonth: string = '' // Month to process, in YYYY-MM format
   readonly singleMonthData = signal<SingleMonthData | null>(null);
   protected readonly budgetMenuOptions = computed(() => {
-    const budgets = this.singleMonthData()?.envelopes ?? [];
-    const globalBudgets = budgets.filter(budget => budget.isGlobal);
-    const localBudgets = budgets.filter(budget => !budget.isGlobal);
-
+    const month = this.singleMonthData();
+    const budgets = month?.envelopes ?? [];
+    const recurring = budgets.filter(budget => budget.isGlobal);
+    const local = budgets.filter(budget => !budget.isGlobal);
+    const adjusted = new Set(recurring.length && month
+      ? this.dataService.globalEnvelopes()
+        .filter(budget => budget.monthlyOverrides?.[month.month] !== undefined)
+        .map(budget => budget.id)
+      : []);
     return {
-      budgets: [...globalBudgets, ...localBudgets],
-      dividerIndex: globalBudgets.length && localBudgets.length ? globalBudgets.length : -1,
+      month: month?.month ? formatYYYYMMtoDate(month.month) : null,
+      adjusted,
+      sections: [
+        {label: 'Recurring', budgets: recurring},
+        {label: 'This month only', budgets: local},
+      ].filter(section => section.budgets.length),
     };
   });
   allMonthsData: MonthlyData // Data for all months
@@ -206,6 +259,7 @@ export class InputListComponent extends BasePageComponent implements OnInit, OnD
    * or process the form values before doing something.
    */
   hasChanges: boolean = false;
+  readonly entrySaveStatus = signal<'' | 'Saved'>('');
   
   /** Flag to check for duplicate names. True if detected duplicates */
   hasDuplicates: boolean = false;
@@ -281,6 +335,7 @@ export class InputListComponent extends BasePageComponent implements OnInit, OnD
       this.savedFormValues = this.linkArray.getRawValue() as UserDefinedLink[];
       this.hasChanges = false;
       this.linkForm.markAsPristine();
+      this.entrySaveStatus.set(data.lastUpdated && data.lastUpdated !== '-' ? 'Saved' : '');
       // IPC completion can happen outside Angular's event handlers. Publish only
       // after rebuilding the form so its rows and month metadata render together.
       this.singleMonthData.set(data);
@@ -305,6 +360,7 @@ export class InputListComponent extends BasePageComponent implements OnInit, OnD
   protected updateSavedFormValuesOnFormChanges() {
     this.savedFormValues = this.linkArray.getRawValue() as UserDefinedLink[];
     this.hasChanges = true;
+    this.entrySaveStatus.set('');
   }
 
 
@@ -940,7 +996,8 @@ export class InputListComponent extends BasePageComponent implements OnInit, OnD
   }
 
   async pasteFixCosts() {
-    if (this.fixedLinks.length == 0) {
+    const fixedLinks = this.dataService.retrieveFixCostsLinks(this.dataMonth);
+    if (fixedLinks.length == 0) {
       this.uiService.showSnackBar('No recurring amounts set up', 'Dismiss');
       return;
     }
@@ -948,7 +1005,7 @@ export class InputListComponent extends BasePageComponent implements OnInit, OnD
     const existingFixCosts: UserDefinedLink[] = this.linkArray.value.filter((link: UserDefinedLink) => link.isFixCost);
   
     /** If there are no changes in the fix costs section and user paste it, do nothing. */
-    if (JSON.stringify(this.fixedLinks) == JSON.stringify(existingFixCosts)) {
+    if (JSON.stringify(fixedLinks) == JSON.stringify(existingFixCosts)) {
       this.uiService.showSnackBar('No changes', 'Dismiss');
       return;
     }
@@ -958,12 +1015,12 @@ export class InputListComponent extends BasePageComponent implements OnInit, OnD
     /** If different, clear out the current fixed costs link and paste the link in local storage in.
      * This will avoid duplicate fixed costs in the form.
      */
-    if (JSON.stringify(this.fixedLinks) !== JSON.stringify(existingFixCosts)) {
+    if (JSON.stringify(fixedLinks) !== JSON.stringify(existingFixCosts)) {
       // Filter out the current fixed costs from `linkArray`
       const updatedLinks = this.linkArray.value.filter((link: UserDefinedLink) => !link.isFixCost);
   
       // Add fixedLinks from localStorage to the filtered linkArray with new UUIDs
-      const newFixedLinks = this.fixedLinks.map(link => ({
+      const newFixedLinks = fixedLinks.map(link => ({
         ...link,
         id: uuidv4()
       }));
@@ -1184,7 +1241,9 @@ export class InputListComponent extends BasePageComponent implements OnInit, OnD
     this.updateSavedFormValuesOnFormChanges();
     if (!this.linkForm.valid) return;
     // Persist without rebuilding the editor, preserving focus and draft row state.
-    await this.dataService.saveMonthDraft(this.savedFormValues, this.dataMonth, { emitObservable: false });
+    const entries = this.savedFormValues;
+    const saved = await this.dataService.saveMonthDraft(entries, this.dataMonth, { emitObservable: false });
+    if (saved && entries === this.savedFormValues) this.entrySaveStatus.set('Saved');
   }
 
   protected visibleEntries(isFixCost?: boolean): FormGroup[] {
@@ -1222,20 +1281,51 @@ export class InputListComponent extends BasePageComponent implements OnInit, OnD
     return [...groups.values(), unassigned].filter(group => group.rows.length > 0);
   }
 
-  addLink(initialType: EntryType | '' = ''): void {
+  addLink(initialType: EntryType | '' = '', group?: EntryGroup): FormGroup {
     this.linkForm.markAsUntouched();
-    const row = this._createLinkGroup(undefined, initialType);
-    this.newEntries.add(row);
-    this.linkArray.push(row, { emitEvent: false });
+    const row = this._createLinkGroup(undefined, group?.id ? EntryType.Expense : initialType);
+    if (group) {
+      row.patchValue({
+        source: group.category?.value ?? '',
+        envelopeId: this.entryView === 'budget' ? group.id || null : null,
+      }, { emitEvent: false });
+    } else {
+      this.newEntries.add(row);
+    }
+    const index = this.groupedEntries && !group ? this.linkArray.length : 0;
+    this.linkArray.insert(index, row, { emitEvent: false });
     this.filterLinks('');
-    if (this.groupedEntries) this.collapsedGroups.delete('');
     this.isVariableCostsExpanded = true;
     this.updateSavedFormValuesOnFormChanges();
 
     const id = row.get('id')?.value;
     afterNextRender(() => {
-      this.entryNames.find(field => field.nativeElement.dataset['entryId'] === id)?.nativeElement.focus();
+      const name = this.entryNames.find(field => field.nativeElement.dataset['entryId'] === id)?.nativeElement;
+      if (!name) return;
+
+      const header = name.closest('section')?.querySelector<HTMLElement>(':scope > .entry-sticky-header');
+      const headerClearance = header ? header.offsetHeight + parseFloat(getComputedStyle(header).marginBottom) : 0;
+      name.style.scrollMarginTop = `${headerClearance}px`;
+      name.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+      name.focus({ preventScroll: true });
+
+      this.animateEntryRow(name, 'enter');
     }, { injector: this.injector });
+    return row;
+  }
+
+  private animateEntryRow(name: HTMLInputElement | undefined, direction: 'enter' | 'leave'): Animation | undefined {
+    const entry = name?.closest<HTMLElement>('.entry-editor-row');
+    if (!entry || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+
+    const { height, paddingTop, marginBottom } = getComputedStyle(entry);
+    const collapsed = { height: '0px', paddingTop: '0px', marginBottom: '0px', opacity: 0, overflow: 'clip' };
+    const expanded = { height, paddingTop, marginBottom, opacity: 1, overflow: 'clip' };
+    return entry.animate(direction === 'enter' ? [collapsed, expanded] : [expanded, collapsed], {
+      duration: direction === 'enter' ? 150 : 120,
+      easing: 'ease-out',
+      fill: direction === 'enter' ? 'none' : 'forwards',
+    });
   }
 
   protected async dropEntries(event: CdkDragDrop<FormGroup[]>): Promise<void> {
@@ -1286,6 +1376,25 @@ export class InputListComponent extends BasePageComponent implements OnInit, OnD
   async removeLink(index: number): Promise<void> {
     if (index < 0) return;
     const row = this.linkArray.at(index);
+    if (!row || this.removingEntries.has(row)) return;
+    const name = this.entryNames.find(field => field.nativeElement.dataset['entryId'] === row.get('id')?.value)?.nativeElement;
+    const animation = this.animateEntryRow(name, 'leave');
+    if (animation) {
+      this.removingEntries.add(row);
+      try {
+        await animation.finished;
+      } catch {
+        return;
+      } finally {
+        this.removingEntries.delete(row);
+      }
+      index = this.linkArray.controls.indexOf(row);
+      if (index < 0 || this.destroyRef.destroyed) {
+        animation.cancel();
+        return;
+      }
+      afterNextRender(() => animation.cancel(), { injector: this.injector });
+    }
     const link: UserDefinedLink = row.value;
     this.newEntries.delete(row);
     this.filteredLinkIds.delete(link.id);
@@ -1308,6 +1417,51 @@ export class InputListComponent extends BasePageComponent implements OnInit, OnD
     return this.linkArray.value.filter((link: UserDefinedLink) => link.isFixCost);
   }
   
+  revealEntry(id: string): boolean {
+    const row = this.linkArray.controls.find(control => control.get('id')?.value === id);
+    if (!row) return false;
+
+    this.filterLinks('');
+    if (this.groupedEntries) {
+      const group = this.entryGroups.find(item => item.rows.includes(row));
+      if (group) this.collapsedGroups.delete(group.id);
+    } else if (row.get('isFixCost')?.value) {
+      this.isFixCostsExpanded = true;
+    } else {
+      this.isVariableCostsExpanded = true;
+    }
+
+    this.changeDetector.markForCheck();
+    afterNextRender(() => {
+      const input = this.entryNames.find(ref => ref.nativeElement.dataset['entryId'] === id)?.nativeElement;
+      if (!input) return;
+
+      input.scrollIntoView({ block: 'center', inline: 'nearest' });
+      input.focus({ preventScroll: true });
+      const reducedMotion = input.ownerDocument.defaultView?.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      const highlightStrength = this.colorService.isDarkMode() ? '56%' : '24%';
+      const highlight = `color-mix(in srgb, var(--mat-sys-primary) ${highlightStrength}, transparent)`;
+      input.closest('.entry-editor-row')?.animate([
+        { backgroundColor: highlight, offset: 0 },
+        { backgroundColor: highlight, offset: 0.8 },
+        { backgroundColor: 'transparent', offset: 1 },
+      ], { duration: 2500, easing: reducedMotion ? 'step-end' : 'linear' });
+    }, { injector: this.injector });
+    return true;
+  }
+
+  focusSearch(): void {
+    this.clearEntryNameSuggestions();
+    this.searchInput()?.nativeElement.focus();
+  }
+
+  protected clearSearch(event: Event, input: HTMLInputElement): void {
+    event.preventDefault();
+    event.stopPropagation();
+    input.value = '';
+    this.filterLinks('');
+  }
+
   /** For the search function */
   filterLinks(query: string): void {
     this.isSearching = Boolean(query?.trim());
@@ -1334,11 +1488,61 @@ export class InputListComponent extends BasePageComponent implements OnInit, OnD
     await this.dataService.saveMonthDraft(formData, this.dataMonth);
   }
 
-  closeAutoComplete(index: number): void {
-    const trigger = this.autocompleteTriggers.toArray()[index];
-    setTimeout(() => {
+  protected suggestEntryNames(input: HTMLInputElement, event: Event): void {
+    if (event instanceof InputEvent && event.isComposing) return;
+    const prefix = input.value.trim();
+    this.entryNameQuery.next(this.dataMonth && !this.dataService.isDemo() && Array.from(prefix).length >= 2
+      ? { input, month: this.dataMonth, prefix }
+      : null);
+  }
+
+  protected clearEntryNameSuggestions(): void {
+    this.entryNameQuery.next(null);
+  }
+
+  protected isEntryNameSuggestionDisabled(row: FormGroup, type: EntryType): boolean {
+    return type === EntryType.Tax && this.taxNodeExists && row.get('type')?.value !== EntryType.Tax;
+  }
+
+  private firstEntryNameSuggestion(input: HTMLInputElement, row: FormGroup) {
+    const matches = this.entryNameMatches();
+    if (matches?.input !== input || matches.month !== this.dataMonth) return;
+    return matches.suggestions.find(suggestion => !this.isEntryNameSuggestionDisabled(row, suggestion.type));
+  }
+
+  protected entryNameCompletion(input: HTMLInputElement, row: FormGroup): string {
+    const name = this.firstEntryNameSuggestion(input, row)?.name;
+    const typed = input.value;
+    return typed && name?.toLowerCase().startsWith(typed.toLowerCase()) ? name.slice(typed.length) : '';
+  }
+
+  protected acceptFirstEntryNameSuggestion(event: Event, input: HTMLInputElement, row: FormGroup, trigger: MatAutocompleteTrigger): void {
+    // Material can close the panel on Tab before this handler runs.
+    const first = this.firstEntryNameSuggestion(input, row);
+    if (!first) return;
+
+    event.preventDefault();
+    row.get('target')?.setValue(first.name);
+    this.applyEntryNameSuggestion(row, first.name);
+    trigger.closePanel();
+  }
+
+  protected applyEntryNameSuggestion(row: FormGroup, name: string): void {
+    const suggestion = this.entryNameMatches()?.suggestions.find(item => item.name === name);
+    const type = row.get('type');
+    if (suggestion && type && type.value !== suggestion.type) {
+      type.setValue(suggestion.type);
+      this.checkTaxNodeExists();
+    }
+    this.clearEntryNameSuggestions();
+  }
+
+  protected dismissEntryNameSuggestions(event: Event, trigger: MatAutocompleteTrigger): void {
+    this.clearEntryNameSuggestions();
+    if (trigger.panelOpen) {
+      event.stopPropagation();
       trigger.closePanel();
-    }, 0);
+    }
   }
 
 

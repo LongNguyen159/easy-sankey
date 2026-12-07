@@ -13,9 +13,9 @@
 
 <div [formGroup]="linkForm" class="link-form-container" #bottomContent id="bottom-content">
   <!-- LINKS CONTAINER -->
-  <div class="mb-14">
+  <div>
 
-    <div class="flex flex-wrap items-center gap-2 w-full mb-4">
+    <div class="app-toolbar sticky top-[var(--recurring-toolbar-top,0px)] z-40 flex flex-wrap items-center gap-2 w-full mb-4 py-2">
       <h1 class="m-0! text-2xl font-bold">Monthly Recurring</h1>
       <button mat-icon-button class="flex! flex-row items-center" [matTooltip]="fixCostsInfoTooltip">
         <mat-icon fontSet="material-symbols-outlined">info</mat-icon>
@@ -26,11 +26,15 @@
         <mat-icon fontSet="material-symbols-outlined">more_vert</mat-icon>
       </button>
       <mat-menu #menu="matMenu" xPosition="before">
-        <button mat-menu-item (click)="setEntryView(entryView === 'category' ? 'costType' : 'category')">
+        <button mat-menu-item type="button" (click)="toggleCategoryView()">
           <mat-icon fontSet="material-symbols-outlined">{{ entryView === 'category' ? 'view_list' : 'category' }}</mat-icon>
           <span>{{ entryView === 'category' ? 'Show as list' : 'Group by category' }}</span>
         </button>
       </mat-menu>
+      <button mat-flat-button type="button" class="app-button-primary" (click)="addLink()">
+        <mat-icon fontSet="material-symbols-outlined">add</mat-icon>
+        {{ section() === 'investments' ? 'Add investment' : 'Add income or cost' }}
+      </button>
     </div>
     <nav mat-tab-nav-bar [tabPanel]="recurringPanel" aria-label="Monthly Recurring" class="mb-4">
       <button mat-tab-link type="button" [active]="section() === 'fixed'" (click)="section.set('fixed')">Income &amp; Costs</button>
@@ -51,6 +55,10 @@
         </p>
       }
       @if (entryView === 'category') {
+        @let drafts = draftEntries;
+        @if (drafts.length) {
+          <ng-container *ngTemplateOutlet="entryList; context: { $implicit: drafts }"></ng-container>
+        }
         @for (group of entryGroups; track group.id) {
           <section class="entry-category-section">
             <h3 class="category-section-title">
@@ -77,15 +85,6 @@
     </mat-tab-nav-panel>
   </div>
 
-  <!-- ADD BUTTON -->
-  <div class="flex flex-row gap-4 mt-4 w-fit text-center justify-center self-center fixed bottom-5 z-50">
-    <div>
-      <button mat-stroked-button class="app-button-primary backdrop-blur-[200px]" (click)="addLink()">
-        <mat-icon fontSet="material-symbols-outlined">add</mat-icon>
-        <span>{{ section() === 'investments' ? 'Add Investment' : 'Add Income or Cost' }}</span>
-      </button>
-    </div>
-  </div>
 </div>
 
 <ng-template #entryList let-rows>

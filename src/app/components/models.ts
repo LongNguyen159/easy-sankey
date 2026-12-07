@@ -109,6 +109,9 @@ export const expenseCategoryDetails = Object.fromEntries(
 
 export interface BudgetEnvelope {
   isGlobal?: boolean;
+  startsIn?: string;
+  limitChanges?: Record<string, number>;
+  monthlyOverrides?: Record<string, number>;
   id: string;
   name: string;
   budget: number;
@@ -284,6 +287,8 @@ export interface AbnormalityChartData {
   rawValues: number[];
   xAxisData: string[];
   categoryName: string
+  categoryColors?: Pick<ExpenseCategoryDetails, 'colorLight' | 'colorDark'>;
+  spikeMonths?: string[];
   details: TrendAnalysis
 }
 

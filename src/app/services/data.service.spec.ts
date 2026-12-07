@@ -119,7 +119,7 @@ describe('envelope editing and month copying', () => {
       {id:'salary',type:'income',target:'Salary',value:1000},
       {id:'dinner',type:'expense',target:'Dinner',value:40,source:'Restaurants@__system/category__',envelopeId:'personal'},
     ] as import('../components/models').UserDefinedLink[], '2026-11');
-    expect(data.monthlyData['2026-11'].remainingBalance).toBe('960');
+    expect(data.monthlyData['2026-11'].remainingBalance).toBe('460');
     expect(fake.months.get('2026-11')?.envelopes?.[0].budget).toBe(500);
     const original = data.monthlyData['2026-11'];
     await data.importMonth('2026-12', {entries:original.rawInput,categories:[],envelopes:original.envelopes});
@@ -131,7 +131,7 @@ describe('envelope editing and month copying', () => {
     expect(data.monthlyData['2026-11'].envelopes).toEqual([]);
     expect(fake.months.get('2026-11')?.entries[1].envelopeId).toBeNull();
     expect(fake.months.get('2026-11')?.entries[1].source).toBe('Restaurants@__system/category__');
-    expect(data.monthlyData['2026-11'].remainingBalance).toBe('960');
+    expect(data.monthlyData['2026-11'].remainingBalance).toBe('460');
   });
 
   it('keeps an unused envelope when its month has no expense entries', async () => {
@@ -174,13 +174,24 @@ describe('global envelope spending', () => {
     expect(active.sankeyData.nodes.find(node=>node.envelopeId)?.spent).toBe(90);
     expect(active.remainingBalance).toBe('910');
     expect(data.monthlyData['2026-11'].sankeyData.nodes.find(node=>node.envelopeId)?.spent).toBe(40);
-    await data.saveEnvelopes('2026-12',[],[{...global,budget:600}],[global]);
-    expect(data.monthlyData['2026-11'].envelopes?.[0].budget).toBe(600);
-    expect(data.monthlyData['2026-11'].remainingBalance).toBe('960');
+    await data.saveMonthDraft(entries(540),'2026-11');
+    const revised = {...global,limitChanges:{'2026-12':650,'2027-02':700}};
+    await data.saveGlobalEnvelopes([revised],[global]);
+    expect(data.monthlyData['2026-11'].envelopes?.[0].budget).toBe(500);
+    expect(data.monthlyData['2026-11'].totalBudgetOverspending).toBe(40);
+    expect(data.monthlyData['2026-12'].envelopes?.[0].budget).toBe(650);
+    await data.saveEnvelopes('2026-11',[],[{...revised,monthlyOverrides:{'2026-11':550}}],[revised]);
+    expect(data.monthlyData['2026-11'].envelopes?.[0].budget).toBe(550);
+    expect(data.monthlyData['2026-11'].totalBudgetOverspending).toBeUndefined();
+    expect(data.monthlyData['2026-12'].envelopes?.[0].budget).toBe(650);
+    expect(data.monthlyData['2026-11'].remainingBalance).toBe('460');
     const december=data.monthlyData['2026-12'];
     await data.importMonth('2027-01',{entries:december.rawInput,categories:[],envelopes:december.envelopes});
     expect(fake.months.get('2027-01')?.entries[1].envelopeId).toBe('revolut');
     expect(fake.months.get('2027-01')?.envelopes).toEqual([]);
+    expect(data.monthlyData['2027-01'].envelopes?.[0].budget).toBe(650);
+    await data.selectMonth('2027-02');
+    expect(active.envelopes?.[0].budget).toBe(700);
     subscription.unsubscribe();
   });
 });

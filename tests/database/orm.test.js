@@ -35,6 +35,56 @@ async function fixture(run) {
 const save = (store, month = "2025-04", entries = [entry()]) =>
   store.crud.months.save({ month, lastUpdated: "-", entries });
 
+test("entry name suggestions rank matches and reuse the latest historical spelling and type", () =>
+  fixture(async ({ store }) => {
+    await save(store, "2025-03", [
+      entry("ÉPICERIE"), entry("A% groceries"), entry("Apple"),
+      entry("Coffee"), entry("Coffee beans"), entry("A Morning Coffee"), entry("Morning Coffee"),
+    ]);
+    await save(store, "2025-04", [{ ...entry("Épicerie"), type: "investment" }, entry("Épicerie du coin")]);
+    await save(store, "2025-05", [entry("épicerie"), entry("Épicerie today")]);
+    await save(store, "2025-06", [entry("Épicerie future")]);
+    const suggest = (prefix) => store.crud.entries.suggestNames({ month: "2025-05", prefix });
+    assert.deepEqual(await suggest("  éP "), [
+      { name: "Épicerie", type: "investment" },
+      { name: "Épicerie du coin", type: "expense" },
+    ]);
+    assert.deepEqual(await suggest("a%"), [{ name: "A% groceries", type: "expense" }]);
+    assert.deepEqual(await suggest("é"), []);
+    assert.deepEqual(await suggest("missing"), []);
+    assert.deepEqual((await suggest("coffee")).map(({ name }) => name), [
+      "Coffee", "Coffee beans", "A Morning Coffee", "Morning Coffee",
+    ]);
+    assert.deepEqual((await suggest("cof")).map(({ name }) => name), [
+      "Coffee", "Coffee beans", "A Morning Coffee", "Morning Coffee",
+    ]);
+
+    await save(store, "2025-04", Array.from({ length: 10 }, (_, index) => entry(`Coffee ${index}`)));
+    assert.deepEqual((await suggest("co")).map(({ name }) => name), [
+      "Coffee", ...Array.from({ length: 7 }, (_, index) => `Coffee ${index}`),
+    ]);
+    assert.deepEqual(await suggest("ép"), [{ name: "ÉPICERIE", type: "expense" }]);
+  }));
+
+test("global entry search includes future occurrences and optionally ranks the viewing month first", () =>
+  fixture(async ({ store }) => {
+    await save(store, "2025-03", [entry("Coffee", 4), entry("Coffee beans", 8)]);
+    await save(store, "2025-04", [entry("Morning Coffee", 5)]);
+    await save(store, "2099-12", [entry("Coffee", 6), entry("Coffee filter", 9)]);
+    const search = (preferredMonth) => store.crud.entries.search({ query: " CoFfEe ", preferredMonth });
+    const order = (results) => results.map(({ month, name, amount }) => [month, name, amount]);
+    const global = [
+      ["2099-12", "Coffee", 6],
+      ["2025-03", "Coffee", 4],
+      ["2099-12", "Coffee filter", 9],
+      ["2025-03", "Coffee beans", 8],
+      ["2025-04", "Morning Coffee", 5],
+    ];
+    assert.deepEqual(order(await search()), global);
+    assert.deepEqual(order(await search("2025-04")), [global[4], ...global.slice(0, 4)]);
+    assert.equal((await search())[0].id, "Coffee");
+  }));
+
 test("actual ORM tables have columns and foreign keys, with no JSON persistence tables", () =>
   fixture(async ({ store, file }) => {
     await save(store);
@@ -464,21 +514,29 @@ test('global envelopes are shared definitions with independent monthly membershi
     assert.equal((await store.crud.months.get('2026-11')).entries[0].value,40);
     assert.equal((await store.crud.months.get('2026-12')).entries[0].value,90);
     const december=await store.crud.months.get('2026-12');
+    const future = new Date();
+    future.setDate(1);
+    future.setMonth(future.getMonth() + 1);
+    const futureMonth = `${future.getFullYear()}-${String(future.getMonth() + 1).padStart(2, '0')}`;
+    const scheduled = {...global, limitChanges:{[futureMonth]:650}};
+    await store.crud.envelopes.replaceGlobal({items:[scheduled],base:[global]});
+    const revised = {...scheduled, monthlyOverrides:{'2026-11':550}};
     await store.crud.months.save({month:'2026-11',lastUpdated:'-',entries:(await store.crud.months.get('2026-11')).entries,
-      globalEnvelopes:[{...global,budget:600}],expectedGlobalEnvelopes:[global]});
-    assert.equal((await store.crud.envelopes.listGlobal())[0].budget,600);
+      globalEnvelopes:[revised],expectedGlobalEnvelopes:[scheduled]});
+    assert.deepEqual(await store.crud.envelopes.listGlobal(),[revised]);
     await assert.rejects(store.crud.months.save({month:'2026-12',lastUpdated:'-',entries:december.entries,expectedRevision:december.revision}),/CONFLICT/);
     await assert.rejects(store.crud.months.save({month:'2026-11',lastUpdated:'-',entries:[],globalEnvelopes:[],expectedGlobalEnvelopes:[global]}),/CONFLICT/);
     const backup=await store.exportBackup();
-    assert.equal(JSON.parse(backup).data.globalEnvelopes[0].budget,600);
+    assert.deepEqual(JSON.parse(backup).data.globalEnvelopes,[revised]);
     await store.reset((await store.crud.status()).revision);
     await store.restore(backup,(await store.crud.status()).revision);
     const opened=await reopen();
+    assert.deepEqual(await opened.crud.envelopes.listGlobal(),[revised]);
     assert.equal((await opened.crud.months.get('2026-12')).entries[0].envelopeId,'revolut');
     await opened.crud.months.delete({month:'2026-11'});
     assert.equal((await opened.crud.envelopes.listGlobal()).length,1);
     await opened.crud.months.save({month:'2027-01',lastUpdated:'-',entries:[],globalEnvelopes:[],
-      expectedGlobalEnvelopes:[{...global,budget:600}]});
+      expectedGlobalEnvelopes:[revised]});
     const retained=await opened.crud.months.get('2026-12');
     assert.equal(retained.entries[0].envelopeId,undefined);
     assert.equal(retained.entries[0].source,category);
@@ -513,7 +571,14 @@ test('central global-envelope editing needs no month and preserves actual entrie
     await store.crud.envelopes.replaceGlobal({items:[global],base:[]});
     assert.deepEqual(await store.crud.months.list(),[]);
     await store.crud.months.save({month:'2026-11',lastUpdated:'-',entries:[{...entry('dinner',40),source:category,envelopeId:'shared'}]});
-    const changed={...global,name:'Revolut spending',budget:600};
+    await assert.rejects(store.crud.envelopes.replaceGlobal({items:[{...global,budget:600}],base:[global]}),/effective month/);
+    await assert.rejects(store.crud.envelopes.replaceGlobal({
+      items:[{...global,limitChanges:{'2000-01':600}}],base:[global],
+    }),/current or a future month/);
+    await assert.rejects(store.crud.envelopes.replaceGlobal({
+      items:[{...global,monthlyOverrides:{'2026-11':600}}],base:[global],
+    }),/Open the month/);
+    const changed={...global,name:'Revolut spending'};
     await store.crud.envelopes.replaceGlobal({items:[changed],base:[global]});
     assert.deepEqual(await store.crud.envelopes.listGlobal(),[changed]);
     assert.deepEqual((await store.crud.months.get('2026-11')).entries,[{...entry('dinner',40),source:category,envelopeId:'shared'}]);

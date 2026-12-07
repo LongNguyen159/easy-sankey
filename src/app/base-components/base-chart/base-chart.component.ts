@@ -1,7 +1,7 @@
 import { CategoryService } from '../../services/category.service';
 
 import { Component, inject, NgZone, OnDestroy, ChangeDetectionStrategy } from '@angular/core';
-import { EChartsType, format, type TooltipComponentOption } from 'echarts';
+import { EChartsType, format, type LineSeriesOption, type TooltipComponentOption } from 'echarts';
 import { NgxEchartsDirective } from 'ngx-echarts';
 import { appChartInitOptions, provideAppEcharts } from './echarts.provider';
 import { ColorService } from '../../services/color.service';
@@ -22,6 +22,32 @@ export class BaseChartComponent implements OnDestroy {
   protected readonly categoryService = inject(CategoryService);
   private readonly zone = inject(NgZone);
   protected _chartInstance?: EChartsType
+
+  protected getForecastAreaSeries(startMonth?: string, endMonth?: string): LineSeriesOption {
+    const darkMode = this.colorService.isDarkMode();
+    return {
+      id: 'forecast-area',
+      type: 'line',
+      data: [],
+      silent: true,
+      tooltip: { show: false },
+      markArea: {
+        silent: true,
+        itemStyle: {
+          color: darkMode ? 'rgba(225, 225, 225, 0.1)' : 'rgba(100, 100, 100, 0.1)',
+        },
+        label: {
+          show: true,
+          position: 'top',
+          color: darkMode ? this.colorService.darkTextPrimary : this.colorService.lightTextPrimary,
+        },
+        data: startMonth && endMonth ? [[
+          { name: 'Forecast', xAxis: startMonth },
+          { xAxis: endMonth },
+        ]] : [],
+      },
+    };
+  }
 
   /** On chart init, assign chart instance. */
   onChartInit(chart: EChartsType) {

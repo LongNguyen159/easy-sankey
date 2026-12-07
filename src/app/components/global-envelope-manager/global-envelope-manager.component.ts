@@ -1,64 +1,88 @@
+import { CurrencyPipe, DatePipe } from '@angular/common';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { Component, computed, DestroyRef, effect, inject, OnInit, signal } from '@angular/core';
-import { FormArray, FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { Component, DestroyRef, inject, OnInit, signal } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
-import { MatFormFieldModule } from '@angular/material/form-field';
-import { MatInputModule } from '@angular/material/input';
 import { MatIconModule } from '@angular/material/icon';
 import { MatDialog } from '@angular/material/dialog';
-import { firstValueFrom } from 'rxjs';
-import { EnvelopeDialogComponent, type EnvelopeDialogData } from '../dialogs/envelope-dialog/envelope-dialog.component';
-import { BudgetEnvelope } from '../models';
+import { recurringLimit } from '../../utils/budget-limits';
+import { formatDateToYYYYMM, formatYYYYMMtoDate } from '../../utils/utils';
+import { RecurringBudgetDialogComponent } from '../dialogs/recurring-budget-dialog/recurring-budget-dialog.component';
+import type { BudgetEnvelope } from '../models';
 import { DataService } from '../../services/data.service';
+import { CurrencyService } from '../../services/currency.service';
 import { UiService } from '../../services/ui.service';
 
 @Component({
   selector: 'app-global-envelope-manager',
-  imports: [ReactiveFormsModule, MatButtonModule, MatFormFieldModule, MatInputModule, MatIconModule],
+  imports: [CurrencyPipe, DatePipe, MatButtonModule, MatIconModule],
   template: `
-    <section class="global-envelope-manager">
-      <div class="flex flex-wrap items-center gap-2">
-        <h1 class="m-0! text-2xl font-bold">Monthly budgets</h1>
-        <span class="save-status ml-4" role="status">{{ saving() ? 'Saving…' : saved() ? 'Saved' : '' }}</span>
-      </div>
-      <p class="scope-note">Available every month. Spending is tracked separately for each month.</p>
-      @if (loading()) { <p>Loading budgets…</p> }
-      @if (!loading() && !visibleRows().length) { <p>No monthly budgets yet.</p> }
-      @for (row of visibleRows(); track row) {
-        <div class="envelope-fields" [formGroup]="row">
-          <mat-form-field appearance="outline" subscriptSizing="dynamic">
-            <mat-label>Name</mat-label>
-            <input #nameInput matInput formControlName="name" [maxLength]="100"
-              (blur)="saveRow(row)" (keydown.enter)="nameInput.blur()">
-          </mat-form-field>
-          <mat-form-field appearance="outline" subscriptSizing="dynamic">
-            <mat-label>Monthly amount</mat-label>
-            <input #amountInput matInput data-sensitive-data formControlName="budget" type="number" min="0.01" step="0.01"
-              (blur)="saveRow(row)" (keydown.enter)="amountInput.blur()">
-          </mat-form-field>
-          <button mat-icon-button type="button" class="app-button-warn" (click)="remove(row)"
-            [attr.aria-label]="'Delete ' + row.controls.name.value">
-            <mat-icon fontSet="material-symbols-outlined">delete_outline</mat-icon>
-          </button>
-        </div>
-      }
-      <div class="envelope-actions">
-        <button mat-button [disabled]="loading()" (click)="add()">
-          <mat-icon fontSet="material-symbols-outlined">add</mat-icon>Add budget
+    <section aria-labelledby="recurring-budgets-heading">
+      <header class="app-toolbar sticky top-[var(--recurring-toolbar-top,0px)] z-40 mb-2 flex flex-wrap items-center justify-between gap-3 py-2">
+        <h1 id="recurring-budgets-heading" class="m-0! text-2xl font-bold">Recurring budgets</h1>
+        <button mat-flat-button type="button" class="ml-auto" [disabled]="loading() || deleting()" (click)="openEditor()">
+          <mat-icon fontSet="material-symbols-outlined">add</mat-icon>
+          Add budget
         </button>
-      </div>
-      @if (error()) { <p role="alert" data-sensitive-data>{{ error() }}</p> }
+      </header>
+      @if (error()) { <p class="error" role="alert">{{ error() }}</p> }
+      @if (loading()) { <p>Loading budgets…</p> }
+      @else {
+        <ul class="budget-list">
+          @for (budget of budgets(); track budget.id) {
+            @let limit = displayLimit(budget);
+            <li class="budget-card rounded-2xl bg-(--app-summary-card-background)">
+              <div class="card-header">
+                <h2 data-sensitive-data>{{ budget.name }}</h2>
+                <button mat-icon-button type="button" class="app-button-warn" [disabled]="deleting()"
+                  [attr.aria-label]="'Delete ' + budget.name" (click)="remove(budget)">
+                  <mat-icon fontSet="material-symbols-outlined">delete_outline</mat-icon>
+                </button>
+              </div>
+              <p class="monthly-limit">
+                <strong data-sensitive-data>{{ limit.amount | currency: currency.getSelectedCurrency() }}</strong>
+                <span> / month</span>
+              </p>
+              @if (limit.starts; as starts) {
+                <div class="schedule">Starts in <span data-sensitive-data>{{ starts | date:'MMM yyyy' }}</span></div>
+              } @else if (limit.next; as next) {
+                <div class="schedule">
+                  <span data-sensitive-data>{{ next.amount | currency: currency.getSelectedCurrency() }}</span>
+                  from <span data-sensitive-data>{{ next.date | date:'MMM yyyy' }}</span>
+                </div>
+              }
+              <button mat-button type="button" class="edit-action" [disabled]="deleting()"
+                [attr.aria-label]="'Edit ' + budget.name" (click)="openEditor(budget)">
+                <mat-icon fontSet="material-symbols-outlined">edit</mat-icon>
+                Edit budget
+              </button>
+            </li>
+          } @empty {
+            <li class="py-4">No recurring budgets yet.</li>
+          }
+        </ul>
+      }
     </section>
   `,
   styles: `
-    .global-envelope-manager { display:flex; flex-direction:column; gap:1rem; }
-    p { margin:0; }
-    .scope-note { color:var(--mat-sys-on-surface-variant); }
-    .envelope-fields { display:flex; align-items:center; gap:.75rem; }
-    mat-form-field { min-width:0; flex:1 1 0; }
-    .envelope-actions { display:flex; justify-content:space-between; align-items:center; gap:1rem; }
-    .save-status { font-size:.75rem; color:var(--mat-sys-on-surface-variant); }
-    @media(max-width:480px) { .envelope-fields { flex-wrap:wrap; } mat-form-field { flex-basis:calc(50% - 2rem); } }
+    .budget-list {
+      display:grid; grid-template-columns:repeat(auto-fill, minmax(min(100%, 16rem), 1fr));
+      gap:1rem; margin:0; padding:0; list-style:none;
+    }
+    .budget-card {
+      display:flex; flex-direction:column; gap:.75rem; padding:1rem 1.125rem;
+      min-width:0;
+    }
+    .card-header { display:flex; align-items:center; justify-content:space-between; gap:.5rem; }
+    .card-header button { flex:none; margin-inline-end:-.5rem; }
+    h2 { margin:0; font-size:1rem; font-weight:600; overflow-wrap:anywhere; }
+    .monthly-limit { margin:0; display:flex; flex-wrap:wrap; align-items:baseline; gap:.25rem; }
+    .monthly-limit strong {
+      font-size:clamp(1.75rem, 4vw, 2.25rem); font-weight:700; line-height:1.1;
+      font-variant-numeric:tabular-nums; overflow-wrap:anywhere;
+    }
+    .monthly-limit span, .schedule { font-size:.875rem; color:var(--mat-sys-on-surface-variant); }
+    .edit-action { align-self:flex-start; margin-top:auto; }
+    .error { color:var(--mat-sys-error); }
   `,
 })
 export class GlobalEnvelopeManagerComponent implements OnInit {
@@ -66,135 +90,58 @@ export class GlobalEnvelopeManagerComponent implements OnInit {
   private readonly uiService = inject(UiService);
   private readonly dialog = inject(MatDialog);
   private readonly destroyRef = inject(DestroyRef);
-  private readonly fb = inject(FormBuilder).nonNullable;
-  private base: BudgetEnvelope[] = [];
-  readonly loading = signal(true);
-  readonly saving = signal(false);
-  readonly error = signal('');
-  private readonly hasSaved = signal(false);
-  private saveQueue = Promise.resolve();
-  private pendingSaves = 0;
-  private group(item: BudgetEnvelope) {
-    return this.fb.group({id:item.id, name:[item.name,[Validators.required,Validators.pattern(/\S/)]],
-      budget:[item.budget,[Validators.required,Validators.min(0.01)]]});
-  }
-  readonly rows = new FormArray<ReturnType<GlobalEnvelopeManagerComponent['group']>>([]);
-  protected readonly visibleRows = signal([...this.rows.controls]);
-  readonly saved = computed(() => !this.saving() && this.hasSaved() && !this.error() &&
-    this.visibleRows().every(row => {
-      const {id, name, budget} = row.getRawValue();
-      return this.base.some(item => item.id === id && item.name === name.trim() && item.budget === budget);
-    }));
-  constructor() {
-    effect(() => {
-      const globals = this.service.globalEnvelopes();
-      if (this.loading()) return;
+  protected readonly currency = inject(CurrencyService);
+  protected readonly budgets = this.service.globalEnvelopes;
+  protected readonly loading = signal(true);
+  protected readonly deleting = signal(false);
+  protected readonly error = signal('');
 
-      // Drop externally deleted rows without discarding drafts for other budgets.
-      const currentIds = new Set(globals.map(item => item.id));
-      const deletedIds = new Set(this.base.filter(item => !currentIds.has(item.id)).map(item => item.id));
-      if (!deletedIds.size) return;
-
-      this.base = this.base.filter(item => !deletedIds.has(item.id));
-      for (let index = this.rows.length - 1; index >= 0; index--) {
-        if (deletedIds.has(this.rows.at(index).controls.id.value)) this.rows.removeAt(index);
-      }
-    });
-    this.rows.valueChanges.pipe(takeUntilDestroyed()).subscribe(()=>{
-      this.visibleRows.set([...this.rows.controls]);
-    });
-  }
-  async ngOnInit() {
+  async ngOnInit(): Promise<void> {
     try {
       await this.service.ready;
-      this.base=structuredClone(this.service.globalEnvelopes());
-      this.base.forEach(item=>this.rows.push(this.group(item)));
-    } catch { this.error.set('Could not load monthly budgets.'); }
-    finally { this.loading.set(false); }
+    } catch {
+      this.error.set('Could not load recurring budgets.');
+    } finally {
+      this.loading.set(false);
+    }
   }
-  async add(): Promise<void> {
-    if (this.loading()) return;
-    const ref = this.dialog.open<EnvelopeDialogComponent, EnvelopeDialogData, BudgetEnvelope>(EnvelopeDialogComponent, {
-      data: {
-        createEnvelope: 'global-draft',
-        envelopes: this.rows.getRawValue().map(row => ({...row, isGlobal: true})),
-      },
-      width: '32rem',
-      maxWidth: '95vw',
-    });
-    const budget = await firstValueFrom(ref.afterClosed().pipe(takeUntilDestroyed(this.destroyRef)), {defaultValue: undefined});
-    if (!budget || this.destroyRef.destroyed) return;
-    const row = this.group(budget);
-    this.rows.push(row);
-    await this.saveRow(row);
-  }
-  protected remove(row: ReturnType<GlobalEnvelopeManagerComponent['group']>): void {
-    const id = row.controls.id.value;
-    const removeRow = () => {
-      const index = this.rows.controls.indexOf(row);
-      if (index >= 0) this.rows.removeAt(index);
+
+  protected displayLimit(budget: BudgetEnvelope) {
+    const month = formatDateToYYYYMM(new Date());
+    if (budget.startsIn && budget.startsIn > month) {
+      return {amount:recurringLimit(budget, budget.startsIn), starts:formatYYYYMMtoDate(budget.startsIn)};
+    }
+    const next = Object.keys(budget.limitChanges ?? {}).filter(start => start > month).sort()[0];
+    return {
+      amount:recurringLimit(budget, month),
+      next:next ? {amount:recurringLimit(budget, next), date:formatYYYYMMtoDate(next)} : undefined,
     };
+  }
+
+  protected openEditor(budget: BudgetEnvelope | null = null): void {
+    this.dialog.open(RecurringBudgetDialogComponent, {data:budget, width:'32rem', maxWidth:'95vw'});
+  }
+
+  protected remove(budget: BudgetEnvelope): void {
+    const base = this.budgets();
     this.uiService.openConfirmDialog({
-      title: `Delete “${row.controls.name.value.trim() || 'Untitled budget'}”?`,
+      title: `Delete “${budget.name}”?`,
       message: 'This budget will be deleted from every month.',
       cancelLabel: 'Cancel',
       confirmLabel: 'Delete',
       confirmColor: 'warn',
     }, '440px', 'auto').pipe(takeUntilDestroyed(this.destroyRef)).subscribe(async confirmed => {
-      if (confirmed !== true || !this.rows.controls.includes(row)) return;
-      await this.persist(
-        () => this.base.filter(item => item.id !== id),
-        'Could not delete the budget. Try again.',
-        removeRow,
-      );
-    });
-  }
-
-  saveRow(row: ReturnType<GlobalEnvelopeManagerComponent['group']>): Promise<void> {
-    if (row.invalid || this.loading()) return Promise.resolve();
-    const {id, name, budget} = row.getRawValue();
-    const item = {id, name: name.trim(), budget, isGlobal: true};
-    if (!this.saving() && this.base.some(saved => saved.id === id && saved.name === item.name && saved.budget === budget)) {
-      return Promise.resolve();
-    }
-    return this.persist(() => {
-      if (!this.rows.controls.includes(row)) return;
-      const existing = this.base.find(budget => budget.id === id);
-      if (existing?.name === item.name && existing.budget === item.budget) return;
-      return existing
-        ? this.base.map(budget => budget.id === id ? item : budget)
-        : [...this.base, item];
-    }, 'Could not save the budget. Edit the field or leave it again to retry.');
-  }
-
-  private persist(
-    getItems: () => BudgetEnvelope[] | undefined,
-    failureMessage: string,
-    onSaved?: () => void,
-  ): Promise<void> {
-    this.pendingSaves++;
-    this.saving.set(true);
-    const operation = this.saveQueue.then(async () => {
-      const items = getItems();
-      if (!items) return;
-      if (new Set(items.map(item => item.name.toLowerCase())).size !== items.length) {
-        this.error.set('Choose a different name for each budget.');
-        return;
-      }
+      if (confirmed !== true || this.deleting()) return;
+      this.deleting.set(true);
       this.error.set('');
       try {
-        await this.service.saveGlobalEnvelopes(items, this.base);
-        this.base = structuredClone(this.service.globalEnvelopes());
-        onSaved?.();
-        this.hasSaved.set(true);
+        await this.service.saveGlobalEnvelopes(base.filter(item => item.id !== budget.id), base);
       } catch {
-        this.error.set(failureMessage);
+        this.error.set('Could not delete the budget. Try again.');
+      } finally {
+        this.deleting.set(false);
       }
-    }).finally(() => {
-      this.pendingSaves--;
-      this.saving.set(this.pendingSaves > 0);
     });
-    this.saveQueue = operation;
-    return operation;
   }
+
 }

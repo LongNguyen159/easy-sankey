@@ -1,15 +1,8 @@
 @use '@angular/material' as mat;
 
-.app-navbar {
-    --navbar-tint: rgba(255, 255, 255, 0.85);
-    --navbar-island-background: rgb(250 250 250 / 65%);
-    --navbar-island-shadow: 0 2px 6px rgb(0 0 0 / 8%), inset 0 1px 0 rgb(255 255 255 / 75%);
-
-    display: grid;
-    grid-template-columns: 1fr auto 1fr;
-    grid-template-areas: "start center end";
-    align-items: center;
-    gap: 0.5rem;
+.app-navbar,
+.app-toolbar {
+    isolation: isolate;
 
     &::before {
         content: '';
@@ -17,18 +10,38 @@
         inset: 0;
         z-index: -1;
         pointer-events: none;
-        background-color: var(--navbar-tint);
+        background-color: color-mix(in srgb, var(--app-page-background) 70%, transparent);
         backdrop-filter: blur(4px);
     }
 }
 
-.app-navbar-dark {
-    --navbar-tint: rgba(34, 34, 34, 0.85);
-    --navbar-island-background: rgb(48 48 48 / 65%);
-    --navbar-island-shadow: 0 2px 6px rgb(0 0 0 / 20%), inset 0 1px 0 rgb(255 255 255 / 12%);
+.app-navbar {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    grid-template-areas: "start center end";
+    align-items: center;
+    gap: 0.5rem;
 }
 
-.app-navbar .app-navbar-island {
+.app-navbar .app-navbar-island:not(.app-navbar-center:empty, :has(.app-navbar-center-switch)) {
+    --navbar-island-background: rgb(222 222 222 / 24%);
+    --navbar-island-sheen: rgb(255 255 255 / 14%);
+    --navbar-island-shadow:
+        inset 0 1px 0 rgb(245 245 245 / 42%),
+        inset 0 -1px 0 rgb(0 0 0 / 9%),
+        0 0 0 1px rgb(0 0 0 / 5%),
+        0 1px 2px rgb(0 0 0 / 12%);
+
+    .app-navbar-dark & {
+        --navbar-island-background: rgb(183 183 183 / 24%);
+        --navbar-island-sheen: rgb(255 255 255 / 11%);
+        --navbar-island-shadow:
+            inset 0 1px 0 rgb(255 255 255 / 20%),
+            inset 0 -1px 0 rgb(255 255 255 / 6%),
+            0 0 0 1px rgb(0 0 0 / 28%),
+            0 1px 2px rgb(0 0 0 / 30%);
+    }
+
     @include mat.button-overrides((
         text-container-shape: 9999px,
     ));
@@ -38,7 +51,8 @@
     min-height: 3rem;
     border-radius: 9999px;
     background-color: var(--navbar-island-background);
-    backdrop-filter: blur(8px);
+    background-image: linear-gradient(165deg, var(--navbar-island-sheen), transparent 55%);
+    backdrop-filter: blur(6px) saturate(165%);
     box-shadow: var(--navbar-island-shadow);
 
     &[mat-icon-button] {
@@ -52,13 +66,21 @@
 
 .app-navbar-start {
     grid-area: start;
+    justify-self: start;
 }
 
 .app-navbar-center {
     grid-area: center;
+    justify-self: center;
     justify-content: center;
+    min-width: 0;
+    max-width: 100%;
     padding-inline: 1rem;
     text-align: center;
+
+    &:has(.app-navbar-center-switch) {
+        padding-inline: 0;
+    }
 
     &:empty {
         display: none;
@@ -68,18 +90,18 @@
 .app-navbar-end {
     grid-area: end;
     justify-self: end;
+    max-width: 100%;
     white-space: nowrap;
 }
 
-@media (max-width: 36rem) {
+@media (max-width: 56rem) {
     .app-navbar {
-        grid-template-columns: 1fr 1fr;
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
         grid-template-areas: "start end" "center center";
         row-gap: 0;
     }
 
     .app-navbar-center:not(:empty) {
-        justify-self: center;
         margin-top: 0.5rem;
     }
 }
@@ -107,4 +129,133 @@
 .active-link-light:hover {
     background-color: rgb(196, 211, 252) !important;
     font-weight: bold !important;
+}
+
+.app-navbar-host {
+    // Keep the document's scroll position stable while the visible bar changes height.
+    --navbar-expanded-padding: calc(var(--navbar-extra-padding, 0rem) * (1 - var(--navbar-progress)));
+    --navbar-row-height: calc(68px - 6px * var(--navbar-progress) + 2 * var(--navbar-expanded-padding));
+    --navbar-expanded-height: 68px;
+    --navbar-progress: var(--navbar-collapse, 0);
+    min-height: calc(var(--navbar-expanded-height) + 2 * var(--navbar-extra-padding, 0rem));
+    pointer-events: none;
+
+    // Material restores focus to the trigger after a mouse selection.
+    // Keep the bar open for keyboard focus and open menus only.
+    &:has(:focus-visible, [aria-expanded='true']) {
+        --navbar-progress: 0;
+    }
+
+    .app-navbar {
+        padding-block: calc(var(--spacing) * (2.5 - 0.75 * var(--navbar-progress)) + var(--navbar-expanded-padding));
+        padding-inline: calc(var(--spacing) * 3);
+        min-height: var(--navbar-row-height);
+        pointer-events: auto;
+    }
+
+    .app-navbar-center {
+        min-height: calc(3rem - 0.75rem * var(--navbar-progress));
+    }
+
+    .app-navbar-start,
+    .app-navbar-end {
+        // Shrink the control rows as they fade, while their buttons retain their hit areas.
+        max-height: calc(3rem - 1rem * var(--navbar-progress));
+        align-self: center;
+        opacity: clamp(0, 1 - 2 * var(--navbar-progress), 1);
+        display: flex;
+        align-items: center;
+    }
+
+    &.app-navbar-actions-hidden .app-navbar:has(.app-navbar-center:empty) .app-navbar-expand {
+        display: inline-flex;
+        grid-area: center;
+        justify-self: center;
+    }
+
+    &.app-navbar-actions-hidden:not(:has(:focus-visible, [aria-expanded='true'])) {
+        .app-navbar {
+            cursor: pointer;
+        }
+
+        .app-navbar-start,
+        .app-navbar-end {
+            visibility: hidden;
+        }
+    }
+}
+
+@media (max-width: 56rem) {
+    .app-navbar-host:has(.app-navbar-center:not(:empty)) {
+        --navbar-expanded-height: 8rem;
+
+        .app-navbar-center {
+            margin-top: calc(0.5rem * (1 - var(--navbar-progress)));
+        }
+    }
+
+    .app-navbar-host .app-navbar-start,
+    .app-navbar-host .app-navbar-end {
+        max-height: calc(3rem * max(0, 1 - 2 * var(--navbar-progress)));
+    }
+}
+
+@media (max-width: 48rem) {
+    .app-navbar .app-navbar-logo {
+        display: none;
+    }
+
+    .app-navbar .app-navbar-edit {
+        min-width: 34px;
+        padding-inline: 0;
+
+        .app-navbar-edit-label {
+            display: none;
+        }
+
+        mat-icon {
+            margin: 0;
+        }
+    }
+}
+
+.app-navbar-center-switch {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    min-width: 0;
+    align-items: center;
+
+    > * {
+        grid-area: 1 / 1;
+        justify-self: center;
+        max-width: 100%;
+    }
+}
+
+.app-navbar-center-switch > .app-navbar-center-expanded {
+    @include mat.form-field-overrides((
+        outlined-outline-color: transparent,
+        outlined-hover-outline-color: transparent,
+        outlined-focus-outline-color: transparent,
+        container-height: calc(3rem - 0.75rem * var(--navbar-progress)),
+        container-vertical-padding: calc(0.75rem - 0.375rem * var(--navbar-progress)),
+    ));
+
+}
+
+.app-navbar-center-switch:has(.app-navbar-center-collapsed) .app-navbar-center-expanded {
+    opacity: clamp(0, 1 - 2 * var(--navbar-progress), 1);
+}
+
+.app-navbar-actions-hidden:not(:has(:focus-visible, [aria-expanded='true'])) .app-navbar-center-switch:has(.app-navbar-center-collapsed) .app-navbar-center-expanded {
+    visibility: hidden;
+}
+
+.app-navbar-center-collapsed {
+    opacity: clamp(0, 2 * var(--navbar-progress) - 1, 1);
+    visibility: hidden;
+}
+
+.app-navbar-actions-hidden:not(:has(:focus-visible, [aria-expanded='true'])) .app-navbar-center-collapsed {
+    visibility: visible;
 }

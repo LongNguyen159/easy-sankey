@@ -3,18 +3,15 @@ import { EChartsOption, EChartsType } from 'echarts';
 import { NgxEchartsDirective } from 'ngx-echarts';
 import { provideAppEcharts } from '../../../base-components/base-chart/echarts.provider';
 import { AbnormalityChartData } from '../../models';
-import { CommonModule, CurrencyPipe } from '@angular/common';
+import { CurrencyPipe } from '@angular/common';
 import { CurrencyService } from '../../../services/currency.service';
 import { evaluateMetrics, getNextMonths } from '../../../utils/utils';
-import { MatChipsModule } from '@angular/material/chips';
 import { MatButtonModule } from '@angular/material/button';
 import { BaseChartComponent } from '../../../base-components/base-chart/base-chart.component';
 
 @Component({
     selector: 'app-category-regression-chart',
     imports: [NgxEchartsDirective,
-        MatChipsModule,
-        CommonModule,
         MatButtonModule
     ],
     providers: [
@@ -27,6 +24,8 @@ import { BaseChartComponent } from '../../../base-components/base-chart/base-cha
 })
 export class CategoryRegressionChartComponent extends BaseChartComponent implements OnChanges {
   @Input() chartData: AbnormalityChartData
+  @Input() highlightedMonth?: string;
+  @Input() showInsights = true;
   readonly monthSelected = output<string>();
 
   currencyService = inject(CurrencyService)
@@ -36,14 +35,7 @@ export class CategoryRegressionChartComponent extends BaseChartComponent impleme
   mergeOption: EChartsOption
 
   insights: string = ''
-  trendDescription: string;
-  isBoundSelected: boolean = true;
-
-  trendMap: { [key: string]: string } = {
-    'upward': 'Increasing',
-    'downward': 'Decreasing',
-    'neutral': 'Stable'
-  };
+  isBoundSelected: boolean = false;
 
   constructor() {
     super()
@@ -56,6 +48,13 @@ export class CategoryRegressionChartComponent extends BaseChartComponent impleme
     super.onChartInit(chart);
     this.bindMonthSelection(chart, index => this.chartData.xAxisData[index],
       month => this.monthSelected.emit(month));
+  }
+
+  private get categoryColor(): string {
+    const colors = this.chartData?.categoryColors;
+    return this.colorService.isDarkMode()
+      ? colors?.colorDark ?? '#ff7f50'
+      : colors?.colorLight ?? '#ff6f00';
   }
 
   getBaseOption(): EChartsOption {
@@ -85,7 +84,7 @@ export class CategoryRegressionChartComponent extends BaseChartComponent impleme
         data: [{
           name: 'Actual Spending',
           itemStyle: {
-            color: this.colorService.isDarkMode() ? '#ff7f50' : '#ff6f00',
+            color: this.categoryColor,
           },
         }, {
           name: 'Forecast',
@@ -116,6 +115,10 @@ export class CategoryRegressionChartComponent extends BaseChartComponent impleme
       },
       yAxis: {
         type: 'value',
+        axisLabel: {
+          color: this.colorService.isDarkMode() ? this.colorService.darkTextPrimary : this.colorService.lightTextPrimary,
+          formatter: value => this.currencyPipe.transform(value, this.currencyService.getSelectedCurrency(), 'symbol', '1.0-2') ?? '',
+        },
         splitLine: {
           show: true,
           lineStyle: {
@@ -167,7 +170,6 @@ export class CategoryRegressionChartComponent extends BaseChartComponent impleme
 
   getTrendDetails() {
     this.insights = evaluateMetrics(this.chartData.categoryName, this.chartData.details.growthRate, this.chartData.details.trend, this.chartData.details.strength)
-    this.trendDescription = this.trendMap[this.chartData.details.trend];
   }
 
   updateChart() {  
@@ -175,7 +177,8 @@ export class CategoryRegressionChartComponent extends BaseChartComponent impleme
     const actualMonths = this.chartData.xAxisData;
     const nextMonths = forecast.length > 0 ? getNextMonths(actualMonths[actualMonths.length - 1], forecast.length) : [];
     const xAxisData = [...actualMonths, ...nextMonths];
-    // const fittedValues = this.chartData.details.fittedValues;
+    const highlightedMonthIndex = this.highlightedMonth === undefined ? -1 : xAxisData.indexOf(this.highlightedMonth);
+    const highlightColor = this.categoryColor;
   
     /** Map data to [index, value] pairs:
      * Because we want the "prediction" line to start from the last point of the raw data.
@@ -241,13 +244,24 @@ export class CategoryRegressionChartComponent extends BaseChartComponent impleme
           name: `Actual Spending`,
           type: 'line',
           data: rawDataMapped,
-          showSymbol: false,
+          showSymbol: rawDataMapped.length === 1,
+          markPoint: {
+            symbol: 'circle',
+            symbolSize: 9,
+            silent: true,
+            label: { show: false },
+            itemStyle: { color: this.categoryColor },
+            data: (this.chartData.spikeMonths ?? []).flatMap(month => {
+              const index = actualMonths.indexOf(month);
+              return index < 0 ? [] : [{ name: 'Unusual spike', coord: [month, this.chartData.rawValues[index]] }];
+            }),
+          },
           itemStyle: {
-            color: this.colorService.isDarkMode() ? '#ff7f50' : '#ff6f00', // Orange for both dark and light modes
+            color: this.categoryColor,
           },
           lineStyle: {
             width: 2,
-            color: this.colorService.isDarkMode() ? '#ff7f50' : '#ff6f00',
+            color: this.categoryColor,
           },
         },
         // {
@@ -317,12 +331,12 @@ export class CategoryRegressionChartComponent extends BaseChartComponent impleme
           showSymbol: false,
           itemStyle: {
             borderType: 'dashed',
-            color: this.colorService.isDarkMode() ? '#ff7f50' : '#ff6f00',
+            color: this.categoryColor,
           },
           lineStyle: {
             width: 2,
             type: 'dashed',
-            color: this.colorService.isDarkMode() ? '#ff7f50' : '#ff6f00',
+            color: this.categoryColor,
           },
         },
 
@@ -344,6 +358,37 @@ export class CategoryRegressionChartComponent extends BaseChartComponent impleme
           showSymbol: false,
           z: -1
         },
+        {
+          id: 'selected-month-area',
+          type: 'custom',
+          silent: true,
+          z: 0,
+          tooltip: { show: false },
+          encode: { x: -1, y: -1 },
+          data: highlightedMonthIndex < 0 ? [] : [highlightedMonthIndex],
+          renderItem: ({ coordSys }, api) => {
+            if (coordSys.type !== 'cartesian2d') return;
+
+            const grid = coordSys as { type: 'cartesian2d'; x: number; y: number; width: number; height: number };
+            const monthIndex = api.value(0);
+            const band = api.size?.([1, 0], [monthIndex, 0]);
+            if (!Array.isArray(band)) return;
+
+            const [center] = api.coord([monthIndex, 0]);
+            const left = Math.max(grid.x, center - band[0] / 2);
+            const right = Math.min(grid.x + grid.width, center + band[0] / 2);
+            if (right <= left) return;
+            return {
+              type: 'rect',
+              shape: { x: left, y: grid.y, width: right - left, height: grid.height },
+              style: { fill: highlightColor, opacity: 0.18 },
+            };
+          },
+        },
+        this.getForecastAreaSeries(
+          nextMonths.length ? actualMonths.at(-1) : undefined,
+          nextMonths.at(-1),
+        ),
       ]
     }
   }

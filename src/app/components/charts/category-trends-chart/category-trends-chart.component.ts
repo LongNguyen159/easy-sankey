@@ -7,6 +7,11 @@ import { MonthlyTrendChartData } from '../../models';
 import { CurrencyPipe } from '@angular/common';
 import { CurrencyService } from '../../../services/currency.service';
 
+export interface CategoryTrendSelection {
+  categoryId: string;
+  month?: string;
+}
+
 export type CategoryTrendsView = 'stacked-bars' | 'span-bars' | 'stacked-area';
 
 @Component({
@@ -21,7 +26,7 @@ export type CategoryTrendsView = 'stacked-bars' | 'span-bars' | 'stacked-area';
 })
 export class CategoryTrendsChartComponent extends BaseChartComponent implements OnChanges {
   @Input() chartData: Pick<MonthlyTrendChartData, 'month' | 'isPrediction' | 'isMissing' | 'categories'>[] = [];
-  readonly monthSelected = output<string>();
+  readonly categorySelected = output<CategoryTrendSelection>();
 
   @Input() categoryView: CategoryTrendsView = 'stacked-bars';
 
@@ -42,21 +47,14 @@ export class CategoryTrendsChartComponent extends BaseChartComponent implements 
 
   override onChartInit(chart: EChartsType): void {
     super.onChartInit(chart);
-    chart.on('legendselectchanged', event => {
-      const { selected } = event as { selected: Record<string, boolean> };
-      const categories = this.getSortedCategories();
-      const activeCategory = categories.find(name => selected[name] !== false);
-      chart.setOption({
-        series: categories.map(name => ({
-          name,
-          markArea: (name === activeCategory ? this.getCategoryForecastArea() : undefined) ?? { data: [] },
-        })),
-      });
+    chart.on('click', 'series', ({ seriesType, seriesName, dataIndex, event }) => {
+      if ((seriesType !== 'bar' && seriesType !== 'line') || seriesName === undefined) return;
+
+      // Area clicks identify the series but have no data index.
+      const monthIndex = dataIndex ?? (event && chart.convertFromPixel({ xAxisIndex: 0 }, event.offsetX));
+      const month = typeof monthIndex === 'number' ? this.chartData[monthIndex]?.month : undefined;
+      this.categorySelected.emit({ categoryId: seriesName, month });
     });
-    this.bindMonthSelection(chart, index => {
-      const entry = this.chartData[index];
-      return entry && !entry.isPrediction && !entry.isMissing ? entry.month : undefined;
-    }, month => this.monthSelected.emit(month));
   }
 
   getBaseOptions(): EChartsOption {
@@ -95,6 +93,7 @@ export class CategoryTrendsChartComponent extends BaseChartComponent implements 
       },
       legend: {
         type: 'scroll',
+        icon: this.categoryView === 'stacked-area' ? 'roundRect' : undefined,
         itemGap: 22, // Space between legend items
         width: '80%',
         padding: 12,
@@ -122,6 +121,7 @@ export class CategoryTrendsChartComponent extends BaseChartComponent implements 
       },
       xAxis: {
         type: 'category',
+        boundaryGap: true,
         data: months,
         axisLine: {
           lineStyle: {
@@ -148,10 +148,58 @@ export class CategoryTrendsChartComponent extends BaseChartComponent implements 
           type: 'inside',
         }
       ],
-      series: this.getCategorySeries(categories),
+      series: [
+        ...this.getCategorySeries(categories),
+        this.getCategoryForecastSeries(),
+      ],
     };
 
     this.mergeOptions = finalOptions;
+  }
+
+  private getCategoryForecastSeries(): CustomSeriesOption {
+    const forecastIndices = this.chartData.flatMap((month, index) => month.isPrediction ? [index] : []);
+    const start = forecastIndices[0];
+    const end = forecastIndices.at(-1);
+    const darkMode = this.colorService.isDarkMode();
+
+    return {
+      id: 'forecast-area',
+      type: 'custom',
+      silent: true,
+      tooltip: { show: false },
+      encode: { x: -1, y: -1 },
+      data: forecastIndices.length ? [0] : [],
+      renderItem: ({ coordSys }, api) => {
+        if (coordSys.type !== 'cartesian2d' || end === undefined) return;
+
+        const grid = coordSys as { type: 'cartesian2d'; x: number; y: number; width: number; height: number };
+        const band = api.size?.([1, 0], [start, 0]);
+        if (!Array.isArray(band)) return;
+
+        const [startCenter] = api.coord([start, 0]);
+        const [endCenter] = api.coord([end, 0]);
+        // Category coordinates are centered in their bands.
+        const halfBand = band[0] / 2;
+        const left = Math.max(grid.x, startCenter - halfBand);
+        const right = Math.min(grid.x + grid.width, endCenter + halfBand);
+        if (right <= left) return;
+
+        return {
+          type: 'rect',
+          shape: { x: left, y: grid.y, width: right - left, height: grid.height },
+          style: { fill: darkMode ? 'rgba(225, 225, 225, 0.1)' : 'rgba(100, 100, 100, 0.1)' },
+          textConfig: { position: 'top' },
+          textContent: {
+            type: 'text',
+            style: {
+              text: 'Forecast',
+              fill: darkMode ? this.colorService.darkTextPrimary : this.colorService.lightTextPrimary,
+            },
+          },
+        };
+      },
+    };
   }
 
   getCustomTooltip(params: any): string {
@@ -229,6 +277,7 @@ export class CategoryTrendsChartComponent extends BaseChartComponent implements 
         return {
           name: category,
           type: 'line',
+          triggerEvent: true,
           stack: 'categories',
           showSymbol: false,
           itemStyle: { color },
@@ -248,9 +297,6 @@ export class CategoryTrendsChartComponent extends BaseChartComponent implements 
       };
     });
 
-    const selected = this._chartInstance?.getOption()?.['legend'] as { selected?: Record<string, boolean> }[] | undefined;
-    const firstVisibleSeries = categorySeries.find(series => selected?.[0]?.selected?.[series.name as string] !== false);
-    if (firstVisibleSeries) firstVisibleSeries.markArea = this.getCategoryForecastArea();
     if (!isSpan || !categorySeries.length) return categorySeries;
 
     const totalSeries: CustomSeriesOption = {
@@ -277,25 +323,5 @@ export class CategoryTrendsChartComponent extends BaseChartComponent implements 
       },
     };
     return [totalSeries, ...categorySeries];
-  }
-
-  private getCategoryForecastArea(): BarSeriesOption['markArea'] {
-    const firstForecastMonth = this.chartData.find(month => month.isPrediction);
-    if (!firstForecastMonth) return undefined;
-    return {
-      silent: true,
-      itemStyle: {
-        color: this.colorService.isDarkMode() ? 'rgba(225, 225, 225, 0.1)' : 'rgba(100, 100, 100, 0.1)',
-      },
-      label: {
-        show: true,
-        position: 'insideTop',
-        color: this.colorService.isDarkMode() ? this.colorService.darkTextPrimary : this.colorService.lightTextPrimary,
-      },
-      data: [[
-        { name: 'Forecast', xAxis: firstForecastMonth.month },
-        { xAxis: this.xAxisData.at(-1) },
-      ]],
-    };
   }
 }

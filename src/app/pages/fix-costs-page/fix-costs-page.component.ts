@@ -5,10 +5,11 @@ import { NavbarComponent } from '../../components/navbar/navbar.component';
 
 @Component({
   selector: 'app-fix-costs-page',
+  host: { class: 'block' },
   imports: [NavbarComponent, FixCostInputComponent],
   template: `
-    <app-navbar class="navbar" [backLink]="mainPage" backLabel="Main" [showLogo]="false"></app-navbar>
-    <div class="mx-auto max-w-5xl p-4">
+    <app-navbar #navbar [backLink]="mainPage" backLabel="Main" [showLogo]="false"></app-navbar>
+    <div class="mx-auto max-w-5xl p-4" [style]="{ '--recurring-toolbar-top': navbar.visibleHeight() + 'px' }">
       <app-fix-cost-input></app-fix-cost-input>
     </div>
   `,

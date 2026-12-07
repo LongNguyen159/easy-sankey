@@ -1,7 +1,7 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable } from '@angular/core';
 import { ForecastData } from '../components/models';
-import { Observable } from 'rxjs';
+import { defer, map, Observable } from 'rxjs';
 
 @Injectable({
   providedIn: 'root'
@@ -18,6 +18,15 @@ export class PredictService {
    * @returns ForecastData - Object with forecast data as an Observable
    */
   getPrediction(data: number[], monthsToPredict: number = 5): Observable<ForecastData> {
-    return this.http.post<ForecastData>(this.backendUrl, { data, monthsToPredict });
+    const payload = { data, monthsToPredict };
+    const calculateForecast = window.electronAPI?.calculateForecast;
+    if (calculateForecast) {
+      return defer(() => calculateForecast(payload)).pipe(map(result => {
+        if ('error' in result) throw new Error(result.error);
+        return result;
+      }));
+    }
+
+    return this.http.post<ForecastData>(this.backendUrl, payload);
   }
 }
