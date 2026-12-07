@@ -118,10 +118,19 @@ export class NavbarSearchComponent {
     this.opening = true;
     try {
       if (!await this.data.flushEdits()) return;
-      await this.data.selectMonth(entry.month);
-      if (this.router.url.split(/[?#]/)[0] !== RoutePath.MainPage
-        && !await this.router.navigate([RoutePath.MainPage])) return;
-      this.dialogs.openInputListDialog(entry.id);
+      if (this.router.url.split(/[?#]/)[0] === RoutePath.MainPage) {
+        await this.data.selectMonth(entry.month);
+        this.dialogs.openInputListDialog(entry.id);
+        return;
+      }
+
+      await this.data.ready;
+      const monthData = await this.data.loadSingleMonth(entry.month);
+      if (!monthData || !monthData.rawInput.some(item => item.id === entry.id)) {
+        this.ui.showSnackBar('Entry no longer available');
+        return;
+      }
+      await this.dialogs.openMainPageDialog({ monthData, entryId: entry.id });
     } catch {
       this.ui.showSnackBar('Could not open the entry');
     } finally {

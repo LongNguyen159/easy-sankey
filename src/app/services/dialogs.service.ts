@@ -1,3 +1,4 @@
+import type { MainPageDialogData } from '../components/dialogs/main-page-dialog/main-page-dialog.component';
 import { inject, Injectable } from '@angular/core';
 import { MatDialog } from '@angular/material/dialog';
 import { DidYouKnowDialogComponent } from '../components/dialogs/did-you-know-dialog/did-you-know-dialog.component';
@@ -76,6 +77,17 @@ export class DialogsService {
 
   
 
+
+  async openMainPageDialog(data: MainPageDialogData) {
+    const { MainPageDialogComponent } = await import('../components/dialogs/main-page-dialog/main-page-dialog.component');
+    this.dialog.open(MainPageDialogComponent, {
+      data,
+      width: '95%',
+      height: '95vh',
+      maxWidth: '100vw',
+      maxHeight: '95vh',
+    });
+  }
 
   openInputListDialog(entryId?: string) {
       const dialogRef = this.dialog.open(InputListDialogComponent, {
