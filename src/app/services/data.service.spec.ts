@@ -119,7 +119,8 @@ describe('envelope editing and month copying', () => {
       {id:'salary',type:'income',target:'Salary',value:1000},
       {id:'dinner',type:'expense',target:'Dinner',value:40,source:'Restaurants@__system/category__',envelopeId:'personal'},
     ] as import('../components/models').UserDefinedLink[], '2026-11');
-    expect(data.monthlyData['2026-11'].remainingBalance).toBe('460');
+    expect(data.monthlyData['2026-11'].remainingBalance).toBe('960');
+    expect(data.monthlyData['2026-11'].surplusAfterBudgets).toBe(500);
     expect(fake.months.get('2026-11')?.envelopes?.[0].budget).toBe(500);
     const original = data.monthlyData['2026-11'];
     await data.importMonth('2026-12', {entries:original.rawInput,categories:[],envelopes:original.envelopes});
@@ -131,7 +132,8 @@ describe('envelope editing and month copying', () => {
     expect(data.monthlyData['2026-11'].envelopes).toEqual([]);
     expect(fake.months.get('2026-11')?.entries[1].envelopeId).toBeNull();
     expect(fake.months.get('2026-11')?.entries[1].source).toBe('Restaurants@__system/category__');
-    expect(data.monthlyData['2026-11'].remainingBalance).toBe('460');
+    expect(data.monthlyData['2026-11'].remainingBalance).toBe('960');
+    expect(data.monthlyData['2026-11'].surplusAfterBudgets).toBeUndefined();
   });
 
   it('keeps an unused envelope when its month has no expense entries', async () => {

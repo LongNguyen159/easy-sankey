@@ -102,7 +102,7 @@ describe('FixCostInputComponent', () => {
     const unfinished = component.addLink();
     completed.patchValue({ target: 'New recurring cost', type: EntryType.Expense, value: 20 }, { emitEvent: false });
 
-    await menu.clickItem({ text: 'Group by category' });
+    await menu.clickItem({ text: /Group by category$/ });
 
     const groupedNames = fixture.debugElement.queryAll(By.css('.entry-category-section input[formControlName="target"]'))
       .map(input => input.nativeElement.value);

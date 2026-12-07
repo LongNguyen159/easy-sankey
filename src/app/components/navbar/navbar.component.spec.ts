@@ -2,7 +2,6 @@ import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { DatePipe } from '@angular/common';
 import { provideRouter, Router } from '@angular/router';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
-import { OverlayContainer } from '@angular/cdk/overlay';
 import { testDatabase } from '../../testing/database';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { DataService } from '../../services/data.service';
@@ -43,7 +42,6 @@ describe('NavbarComponent', () => {
     const data = TestBed.inject(DataService);
     const selectMonth = spyOn(data, 'selectMonth').and.resolveTo();
     const openEditor = spyOn(TestBed.inject(DialogsService), 'openInputListDialog');
-    const overlay = TestBed.inject(OverlayContainer).getContainerElement();
     fixture.componentRef.setInput('searchPreferredMonth', '2026-12');
     fixture.autoDetectChanges();
     await fixture.whenStable();
@@ -56,7 +54,10 @@ describe('NavbarComponent', () => {
     await fixture.whenStable();
 
     expect(search).toHaveBeenCalledOnceWith({ query: 'of', preferredMonth: '2026-12' });
-    const groups = [...overlay.querySelectorAll('mat-optgroup')];
+    const panelId = input.getAttribute('aria-controls');
+    const panel = panelId ? input.ownerDocument.getElementById(panelId) : null;
+    expect(panel).withContext('Search results panel').not.toBeNull();
+    const groups = Array.from(panel?.querySelectorAll('mat-optgroup') ?? []);
     expect(groups.map(group => group.querySelector('.mat-mdc-optgroup-label')?.textContent?.trim()))
       .toEqual(['Viewing month · Dec 2026', 'Other months']);
     expect(groups[0]?.textContent).toContain('Morning Coffee');
