@@ -1,13 +1,13 @@
 import { afterNextRender, ChangeDetectionStrategy, Component, computed, effect, ElementRef, inject, Injector, Input, OnChanges, OnInit, SimpleChanges, signal, viewChild, ViewEncapsulation } from '@angular/core';
 import { MatMenuModule } from '@angular/material/menu';
 import { MatButtonModule } from '@angular/material/button';
-import { CommonModule, DOCUMENT } from '@angular/common';
+import { CommonModule } from '@angular/common';
 import { MatIconModule } from '@angular/material/icon';
 import {MatChipsModule} from '@angular/material/chips';
 import { MatDividerModule } from '@angular/material/divider';
 import { DataService } from '../../services/data.service';
 import { DifferenceItem, MonthlyData, SingleMonthData, TreeNode } from '../../components/models';
-import { fromEvent, takeUntil } from 'rxjs';
+import { takeUntil } from 'rxjs';
 import { BasePageComponent } from '../../base-components/base-page/base-page.component';
 import { NavbarComponent } from "../../components/navbar/navbar.component";
 import { ColorService } from '../../services/color.service';
@@ -53,7 +53,6 @@ export class MainPageComponent extends BasePageComponent implements OnInit, OnCh
 
   protected readonly currencyService = inject(CurrencyService);
   private readonly monthData = signal<SingleMonthData>(undefined!);
-  private readonly document = inject(DOCUMENT);
   private readonly injector = inject(Injector);
   private readonly sankeySection = viewChild<ElementRef<HTMLElement>>('sankeySection');
   protected readonly revealedEntryName = computed(() => {
@@ -103,10 +102,6 @@ export class MainPageComponent extends BasePageComponent implements OnInit, OnCh
     });
   }
   ngOnInit(): void {
-    fromEvent(this.document, 'click', { capture: true }).pipe(takeUntil(this.componentDestroyed$)).subscribe(() => {
-      if (this.dataService.chartEntryReveal()) this.dataService.chartEntryReveal.set(null);
-    });
-
     /** Get all months data to show the orange dot under the months that has entries.
      *
      * TODO: Optimise this, reading all months data might not be efficient.

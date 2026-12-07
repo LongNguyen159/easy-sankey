@@ -45,6 +45,7 @@
             [showInsights]="isShowInsights"
             [monthInsights]="monthInsights"
             [highlightedEntryName]="revealedEntryName()"
+            (highlightDismissed)="dataService.chartEntryReveal.set(null)"
           ></app-sankey-chart>
         </section>
 

@@ -24,6 +24,7 @@ export class MainPageSingleMonthComponent implements OnChanges {
   @Input() highlightedCategoryId?: string;
   @Input() highlightedEntryName?: string;
   @Input() allowInteractiveEdit = false;
+  readonly highlightDismissed = output<void>();
   readonly entryClicked = output<string>();
   @Input() highlightedExpenseNames: readonly string[] = [];
 

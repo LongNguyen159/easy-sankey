@@ -1,5 +1,7 @@
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { fromEvent } from 'rxjs';
 import { MatSlideToggleModule } from '@angular/material/slide-toggle';
-import { Component, effect, inject, Input, output, OnChanges, SimpleChanges, ChangeDetectionStrategy } from '@angular/core';
+import { Component, DOCUMENT, effect, inject, Input, output, OnChanges, SimpleChanges, ChangeDetectionStrategy } from '@angular/core';
 import { EChartsOption, EChartsType, format } from 'echarts';
 import { NgxEchartsDirective } from 'ngx-echarts';
 import { provideAppEcharts } from '../../../base-components/base-chart/echarts.provider';
@@ -55,6 +57,9 @@ export class SankeyChartComponent extends BaseChartComponent implements OnChange
   @Input() highlightedExpenseNames: readonly string[] = [];
   @Input() highlightedEntryName?: string;
   readonly entryClicked = output<string>();
+  readonly highlightDismissed = output<void>();
+  private focusedNodeNames = new Set<string>();
+  private readonly clicksOnHighlightedNodes = new WeakSet<Event>();
 
 
   dataService = inject(DataService)
@@ -108,80 +113,55 @@ export class SankeyChartComponent extends BaseChartComponent implements OnChange
     return node.displayName ?? this.categoryService.label(node.categoryId ?? node.name);
   }
 
-  /** Drag threshold.
-   * If the mouse movement under this threshold, it will be considered as a click event.
-   * 
-   * Purpose: 
-   * To add some 'forgiveness' to the click event. If the threshold is 0, the mouse must be perfectly still to trigger a click event,
-   * which is sometimes hard to trigger the click event.
-   * 
-   * Set threshold higher means if user wants to drag, they must drag more than this threshold in order to register
-   * a drag event. Or else it'll be considered as a click event.
-   */
-  dragThreshold: number = 5;
-
   constructor() {
     super();
     effect(() => {
       this.updateSankeyChart();
     });
+
+    const document = inject(DOCUMENT);
+    // Outside the plot, clear in capture phase so controls can set new highlights.
+    fromEvent<MouseEvent>(document, 'click', { capture: true }).pipe(takeUntilDestroyed()).subscribe(event => {
+      if (!this.isPlotClick(event)) this.dismissHighlight();
+    });
+    // Inside the plot, wait for ECharts to identify the clicked node.
+    fromEvent<MouseEvent>(document, 'click').pipe(takeUntilDestroyed()).subscribe(event => {
+      if (this.isPlotClick(event) && !this.clicksOnHighlightedNodes.has(event)) this.dismissHighlight();
+    });
   }
 
+  private isPlotClick(event: Event): boolean {
+    const plot = this._chartInstance?.getDom();
+    return !!plot && event.composedPath().includes(plot);
+  }
+
+  private dismissHighlight(): void {
+    if (this.highlightedEntryName || this.highlightedCategoryId || this.highlightedExpenseNames.length) {
+      this.highlightDismissed.emit();
+    }
+  }
 
   override onChartInit(chart: EChartsType): void {
     super.onChartInit(chart);
+    chart.on('click', { seriesType: 'sankey', dataType: 'node' }, params => {
+      const node = params.data as SankeyNode;
+      const event = params.event?.event;
+      if (event && this.focusedNodeNames.has(node.name)) {
+        this.clicksOnHighlightedNodes.add(event);
+      }
 
-    if (!this.allowInteractiveEdit) {
-      return
-    }
-  
-    let isDragging = false;
-    let startX = 0;
-    let startY = 0;
-  
-    chart.on('mousedown', (params: any) => {
-      if (params.componentType === 'series' && params.seriesType === 'sankey' && params.dataType === 'node') {
-        // Capture starting mouse position
-        const event = params.event.event;
-        startX = event.clientX;
-        startY = event.clientY;
-        isDragging = false;
-      }
-    });
-  
-    chart.on('mousemove', (params: any) => {
-      if (params.componentType === 'series' && params.seriesType === 'sankey' && params.dataType === 'node') {
-        // Check if mouse movement exceeds a threshold
-        const event = params.event.event;
-        const dx = Math.abs(event.clientX - startX);
-        const dy = Math.abs(event.clientY - startY);
-        if (dx > this.dragThreshold || dy > this.dragThreshold) {
-          isDragging = true;
-        }
-      }
-    });
-  
-    chart.on('mouseup', (params: any) => {
-      if (
-        params.componentType === 'series' &&
-        params.seriesType === 'sankey' &&
-        params.dataType === 'node' &&
-        !isDragging
-      ) {
-        const node = params.data as SankeyNode;
-        const entryName = node.entryName ?? node.name;
-        const entry = node.envelopeId || node.categoryId || this.dataService.nonAllowedNames.includes(entryName)
-          ? undefined
-          : this.entries.find(item => item.target === entryName);
-        if (entry) {
-          this.entryClicked.emit(entry.id);
-        } else {
-          this.uiService.showSnackBar('This chart node does not have an editable entry.');
-        }
+      if (!this.allowInteractiveEdit) return;
+      const entryName = node.entryName ?? node.name;
+      const entry = node.envelopeId || node.categoryId || this.dataService.nonAllowedNames.includes(entryName)
+        ? undefined
+        : this.entries.find(item => item.target === entryName);
+      if (entry) {
+        this.entryClicked.emit(entry.id);
+      } else {
+        this.uiService.showSnackBar('This chart node does not have an editable entry.');
       }
     });
   }
-
 
   getBaseChartOptions(): EChartsOption {
     return {
@@ -289,6 +269,8 @@ export class SankeyChartComponent extends BaseChartComponent implements OnChange
         focusedNodes.add(target);
       }
     }
+
+    this.focusedNodeNames = focusedNodes;
 
     const nodes = displayedNodes.map(node => {
       if (hasFocusedEntries && !focusedNodes.has(node.name)) {

@@ -32,6 +32,29 @@ describe('InputListDialogComponent', () => {
     expect(component).toBeTruthy();
   });
 
+  it('renders the requested entry highlighted on the first frame and focuses its name', async () => {
+    const data = TestBed.inject(DataService);
+    await data.ready;
+    const month = '2026-03';
+    fake.months.set(month, {
+      month, lastUpdated: '2026-03-01T00:00:00.000Z', revision: 1,
+      entries: [{ id: 'coffee', type: EntryType.Expense, target: 'Coffee', value: 5 }],
+    });
+    await data.selectMonth(month);
+
+    fixture.destroy();
+    TestBed.inject(MAT_DIALOG_DATA).initialEntryId = 'coffee';
+    fixture = TestBed.createComponent(InputListDialogComponent);
+    fixture.detectChanges();
+
+    const input = fixture.nativeElement.querySelector('[data-entry-id="coffee"]') as HTMLInputElement;
+    const row = input.closest<HTMLElement>('.entry-editor-row')!;
+    expect(row.style.backgroundColor).toContain('color-mix');
+
+    await fixture.whenStable();
+    expect(document.activeElement).toBe(input);
+  });
+
   it('focuses search with Command+F and consumes Escape only in the search field', async () => {
     await TestBed.inject(DataService).ready;
     fixture.detectChanges();

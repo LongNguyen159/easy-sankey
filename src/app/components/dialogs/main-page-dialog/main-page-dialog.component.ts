@@ -1,6 +1,6 @@
-import { filter, firstValueFrom, fromEvent, skip, take } from 'rxjs';
+import { filter, firstValueFrom, skip } from 'rxjs';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { Component, ChangeDetectionStrategy, computed, DOCUMENT, ElementRef, inject, signal, viewChild } from '@angular/core';
+import { Component, ChangeDetectionStrategy, computed, inject, signal } from '@angular/core';
 import { CurrencyPipe } from '@angular/common';
 import { MatButtonModule } from '@angular/material/button';
 import { MAT_DIALOG_DATA, MatDialogModule, MatDialogRef, MatDialogState } from '@angular/material/dialog';
@@ -38,11 +38,12 @@ export class MainPageDialogComponent {
   public readonly dialogRef = inject(MatDialogRef<MainPageDialogComponent>);
   public readonly dialogData = inject<MainPageDialogData>(MAT_DIALOG_DATA);
 
-  private readonly editEntryButton = viewChild<ElementRef<HTMLButtonElement>>('editEntryButton');
   protected readonly monthData = signal(this.dialogData.monthData);
-  protected readonly highlightedEntryName = computed(() => this.dialogData.entryId
-    ? this.monthData().rawInput.find(entry => entry.id === this.dialogData.entryId)?.target
-    : undefined);
+  private readonly selectedEntryId = signal(this.dialogData.entryId);
+  protected readonly highlightedEntryName = computed(() => {
+    const id = this.selectedEntryId();
+    return id ? this.monthData().rawInput.find(entry => entry.id === id)?.target : undefined;
+  });
   protected readonly highlightActive = signal(true);
   protected readonly uncategorizedRoots = computed(() => this.dialogData.focusUncategorized
     ? this.monthData().treeMapData.slice(0, -1).filter(node => !this.categoryService.get(node.name))
@@ -57,22 +58,16 @@ export class MainPageDialogComponent {
       takeUntilDestroyed(),
     ).subscribe(data => this.monthData.set(data));
 
-
-    if (this.highlightedEntryName() || this.dialogData.categoryId || this.highlightedExpenseNames().length) {
-      fromEvent<MouseEvent>(inject(DOCUMENT), 'click', { capture: true }).pipe(
-        filter(event => {
-          const editButton = this.editEntryButton()?.nativeElement;
-          return !this.openingEditor() && (!editButton || !event.composedPath().includes(editButton));
-        }),
-        take(1),
-        takeUntilDestroyed(),
-      ).subscribe(() => this.highlightActive.set(false));
-    }
   }
 
-  protected async editEntry(entryId = this.dialogData.entryId): Promise<void> {
+  protected restoreCategoryHighlight(): void {
+    this.selectedEntryId.set(undefined);
+    this.highlightActive.set(true);
+  }
+
+  protected async editEntries(entryId?: string): Promise<void> {
     const { monthData } = this.dialogData;
-    if (!entryId || this.openingEditor()) return;
+    if (this.openingEditor()) return;
 
     this.openingEditor.set(true);
     try {
@@ -80,8 +75,12 @@ export class MainPageDialogComponent {
       await this.dataService.selectMonth(monthData.month);
       if (this.dialogRef.getState() !== MatDialogState.OPEN) return;
 
-      const editor = this.dialogsService.openInputListDialog(entryId);
-      await firstValueFrom(editor.afterClosed());
+      const editor = this.dialogsService.openInputListDialog(entryId, { revealInParentChart: true });
+      const result = await firstValueFrom(editor.afterClosed());
+      if (result && result !== true && this.dialogRef.getState() === MatDialogState.OPEN) {
+        this.selectedEntryId.set(result.revealEntryId);
+        this.highlightActive.set(true);
+      }
     } catch {
       this.uiService.showSnackBar('Could not open the entry');
     } finally {

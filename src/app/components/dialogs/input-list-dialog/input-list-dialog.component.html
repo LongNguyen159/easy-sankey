@@ -11,6 +11,6 @@
   </div>
 
   <mat-dialog-content class="mat-typography min-h-0 flex-1 max-h-none! overflow-clip! pt-0!">
-    <app-input-list #entries (chartRevealRequested)="revealInChart($event)"></app-input-list>
+    <app-input-list #entries [initialEntryId]="dialogData?.initialEntryId" (chartRevealRequested)="revealInChart($event)"></app-input-list>
   </mat-dialog-content>
 </div>

@@ -3,10 +3,12 @@ import { inject, Injectable } from '@angular/core';
 import { MatDialog } from '@angular/material/dialog';
 import { DidYouKnowDialogComponent } from '../components/dialogs/did-you-know-dialog/did-you-know-dialog.component';
 import { SettingsDialogComponent } from '../components/dialogs/settings-dialog/settings-dialog.component';
-import { InputListDialogComponent } from '../components/dialogs/input-list-dialog/input-list-dialog.component';
+import { InputListDialogComponent, type InputListDialogData, type InputListDialogResult } from '../components/dialogs/input-list-dialog/input-list-dialog.component';
 import { InsightsDialogComponent } from '../components/dialogs/insights-dialog/insights-dialog.component';
 import { TrackerDialogComponent } from '../components/dialogs/tracker-dialog/tracker-dialog.component';
 import { TrackerSelectorDialogComponent } from '../components/dialogs/tracker-selector-dialog/tracker-selector-dialog.component';
+
+export const largeDialogMaxHeight = 'min(90dvh, calc(100dvh - 2 * var(--app-dialog-vertical-inset, 0px)))';
 
 @Injectable({
   providedIn: 'root'
@@ -26,7 +28,7 @@ export class DialogsService {
         width: '45rem',
         maxWidth: '98vw',
         height: '35rem',
-        maxHeight: '90vh',
+        maxHeight: largeDialogMaxHeight,
     })
   }
 
@@ -35,7 +37,7 @@ export class DialogsService {
     const dialogRef = this.dialog.open(TrackerSelectorDialogComponent, {
       width: '75rem',
       height: '83vh',
-      maxHeight: '90vh',
+      maxHeight: largeDialogMaxHeight,
       maxWidth: '98vw',
     })
 
@@ -49,7 +51,7 @@ export class DialogsService {
     this.dialog.open(TrackerDialogComponent, {
       width: '75rem',
       height: '83vh',
-      maxHeight: '90vh',
+      maxHeight: largeDialogMaxHeight,
       maxWidth: '98vw',
     })
   }
@@ -59,7 +61,7 @@ export class DialogsService {
       width: '55rem',
         maxWidth: '70vw',
         height: '35rem',
-        maxHeight: '90vh',
+        maxHeight: largeDialogMaxHeight,
     })
   }
 
@@ -71,23 +73,23 @@ export class DialogsService {
     this.dialog.open(MainPageDialogComponent, {
       data,
       width: '95%',
-      height: '95vh',
+      height: '90dvh',
       maxWidth: '100vw',
-      maxHeight: '95vh',
+      maxHeight: largeDialogMaxHeight,
     });
   }
 
-  openInputListDialog(entryId?: string) {
-      const dialogRef = this.dialog.open(InputListDialogComponent, {
+  openInputListDialog(entryId?: string, data?: InputListDialogData) {
+      return this.dialog.open<InputListDialogComponent, InputListDialogData, InputListDialogResult>(InputListDialogComponent, {
+          data: { ...data, initialEntryId: entryId },
+          autoFocus: entryId ? false : 'first-tabbable',
+          panelClass: 'app-entry-editor-panel',
+          // exitAnimationDuration: 0,
           width: '75rem',
           height: '83vh',
-          maxHeight: '90vh',
+          maxHeight: largeDialogMaxHeight,
           maxWidth: '90vw',
           disableClose: false
       });
-      if (entryId) {
-        dialogRef.afterOpened().subscribe(() => dialogRef.componentInstance.revealEntry(entryId));
-      }
-      return dialogRef;
   }
 }

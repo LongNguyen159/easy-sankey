@@ -54,6 +54,12 @@ describe('MainPageDialogComponent', () => {
     document.body.click();
     fixture.detectChanges();
     expect(chart.highlightedCategoryId).toBeUndefined();
+
+    const highlightButton: HTMLButtonElement = fixture.nativeElement.querySelector('.dialog-header button');
+    expect(highlightButton.textContent).toContain('Highlight ');
+    highlightButton.click();
+    fixture.detectChanges();
+    expect(chart.highlightedCategoryId).toBe(categoryId);
   });
 
   it('opens an entry from the category chart for editing in its original month without closing the chart dialog', async () => {
@@ -72,19 +78,46 @@ describe('MainPageDialogComponent', () => {
 
     expect(selectMonth).toHaveBeenCalledOnceWith(monthData.month);
     expect(close).not.toHaveBeenCalled();
-    expect(openEditor).toHaveBeenCalledOnceWith('coffee');
-
-    document.body.click();
-    fixture.detectChanges();
-    expect(chart.highlightedCategoryId).toBe('Housing@__system/category__');
-
-    editorClosed.next();
-    editorClosed.complete();
-    await fixture.whenStable();
-    expect(chart.highlightedCategoryId).toBe('Housing@__system/category__');
+    expect(openEditor).toHaveBeenCalledOnceWith('coffee', { revealInParentChart: true });
 
     document.body.click();
     fixture.detectChanges();
     expect(chart.highlightedCategoryId).toBeUndefined();
+
+    editorClosed.next();
+    editorClosed.complete();
+    await fixture.whenStable();
+    expect(chart.highlightedCategoryId).toBeUndefined();
+  });
+
+  it('reveals an entry in the parent chart when the editor closes with a reveal request', async () => {
+    await createDialog({ monthData, categoryId: 'Housing@__system/category__' });
+    document.body.click();
+    const data = TestBed.inject(DataService);
+    spyOn(data, 'flushEdits').and.resolveTo(true);
+    spyOn(data, 'selectMonth').and.resolveTo();
+    const openEditor = spyOn(TestBed.inject(DialogsService), 'openInputListDialog')
+      .and.returnValues(
+        { afterClosed: () => of({ revealEntryId: 'coffee' }) } as ReturnType<DialogsService['openInputListDialog']>,
+        { afterClosed: () => of(undefined) } as ReturnType<DialogsService['openInputListDialog']>,
+      );
+    const chart = fixture.debugElement.query(By.directive(SankeyChartComponent)).componentInstance as SankeyChartComponent;
+
+    chart.entryClicked.emit('coffee');
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(chart.highlightedEntryName).toBe('Coffee');
+    expect(chart.highlightedCategoryId).toBeUndefined();
+    expect(data.chartEntryReveal()).toBeNull();
+
+    document.body.click();
+    fixture.detectChanges();
+    expect(chart.highlightedEntryName).toBeUndefined();
+
+    fixture.debugElement.queryAll(By.css('.dialog-header button'))
+      .find(button => button.nativeElement.textContent.trim() === 'Edit entries')!.nativeElement.click();
+    await fixture.whenStable();
+    expect(openEditor.calls.mostRecent().args).toEqual([undefined, { revealInParentChart: true }]);
   });
 });

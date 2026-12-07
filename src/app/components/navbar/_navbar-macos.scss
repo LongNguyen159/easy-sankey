@@ -52,3 +52,8 @@ body:has(.cdk-overlay-backdrop.cdk-overlay-backdrop-showing, .cdk-overlay-pane :
     .mac-title-bar .app-navbar-drag-surface {
     display: none;
 }
+
+// Center tall dialogs with clearance above and below, including when zoomed out.
+body:has(.mac-title-bar) {
+    --app-dialog-vertical-inset: calc(24px + 24px / min(1, var(--app-page-zoom, 1)));
+}

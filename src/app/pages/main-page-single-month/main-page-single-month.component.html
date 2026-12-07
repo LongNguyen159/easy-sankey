@@ -21,6 +21,7 @@
             [showTooltip]="false"
             [allowInteractiveEdit]="allowInteractiveEdit"
             [showInsights]="false"
+            (highlightDismissed)="highlightDismissed.emit()"
             (entryClicked)="entryClicked.emit($event)"
         ></app-sankey-chart>
     </section>

@@ -1,9 +1,12 @@
 <div class="dialog-header">
     <h2 mat-dialog-title class="font-bold!">Details for <span data-sensitive-data>{{ dialogData.monthData.month }}</span></h2>
     <div class="flex shrink-0 items-center gap-2">
-        @if (dialogData.entryId) {
-            <button #editEntryButton mat-button type="button" [disabled]="openingEditor()" (click)="editEntry()">Edit entry</button>
+        @if (dialogData.categoryId; as categoryId) {
+            <button mat-button type="button" (click)="restoreCategoryHighlight()">Highlight {{ categoryService.label(categoryId) }}</button>
+        } @else if (dialogData.focusUncategorized) {
+            <button mat-button type="button" (click)="restoreCategoryHighlight()">Highlight uncategorised</button>
         }
+        <button mat-button type="button" [disabled]="openingEditor()" (click)="editEntries()">Edit entries</button>
         <button mat-icon-button class="app-button-warn" type="button" aria-label="Close month details" [mat-dialog-close]="true" cdkFocusInitial>
             <mat-icon fontSet="material-symbols-outlined">close</mat-icon>
         </button>
@@ -20,8 +23,8 @@
             <strong>Uncategorized</strong>&nbsp;<span data-sensitive-data>{{ uncategorizedSpending() | currency: currencyService.getSelectedCurrency() }}</span>
         </p>
     }
-    <app-main-page-single-month [chartData]="monthData()" [highlightedCategoryId]="highlightActive() ? dialogData.categoryId : undefined"
-        [highlightedExpenseNames]="highlightActive() ? highlightedExpenseNames() : []"
+    <app-main-page-single-month [chartData]="monthData()" [highlightedCategoryId]="highlightActive() && !highlightedEntryName() ? dialogData.categoryId : undefined"
+        [highlightedExpenseNames]="highlightActive() && !highlightedEntryName() ? highlightedExpenseNames() : []"
         [highlightedEntryName]="highlightActive() ? highlightedEntryName() : undefined"
-        [allowInteractiveEdit]="true" (entryClicked)="editEntry($event)"></app-main-page-single-month>
+        [allowInteractiveEdit]="true" (highlightDismissed)="highlightActive.set(false)" (entryClicked)="editEntries($event)"></app-main-page-single-month>
 </mat-dialog-content>

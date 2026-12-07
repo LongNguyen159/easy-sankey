@@ -6,7 +6,7 @@ import { Clipboard } from '@angular/cdk/clipboard';
 import { CdkMenuModule } from '@angular/cdk/menu';
 import { CdkDrag, CdkDragDrop, CdkDragHandle, CdkDropList, moveItemInArray } from '@angular/cdk/drag-drop';
 import { CdkScrollable } from '@angular/cdk/scrolling';
-import { afterNextRender, Component, computed, DestroyRef, DOCUMENT, ElementRef, inject, Injector, output, signal, OnDestroy, OnInit, QueryList, TemplateRef, ViewChild, ViewChildren, viewChild, ViewEncapsulation, ChangeDetectionStrategy, ChangeDetectorRef } from '@angular/core';
+import { afterNextRender, Component, computed, DestroyRef, DOCUMENT, ElementRef, inject, Injector, input, output, signal, OnDestroy, OnInit, QueryList, TemplateRef, ViewChild, ViewChildren, viewChild, ViewEncapsulation, ChangeDetectionStrategy, ChangeDetectorRef } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import {MatButtonModule} from '@angular/material/button';
 import { DataService } from '../../services/data.service';
@@ -148,6 +148,7 @@ const expandEntryPanelTiming = '250ms ease-out';
 
 export class InputListComponent extends BasePageComponent implements OnInit, OnDestroy {
   readonly entryClipboardMenu = viewChild<TemplateRef<unknown>>('entryClipboardMenu');
+  readonly initialEntryId = input<string>();
   readonly chartRevealRequested = output<string>();
   private readonly searchInput = viewChild<ElementRef<HTMLInputElement>>('inputValue');
   protected readonly preferences = inject(SettingsService);
@@ -338,6 +339,7 @@ export class InputListComponent extends BasePageComponent implements OnInit, OnD
     /** On response from service, update forms to reflect correct amount if children expenses
      * exceed their parent.
      */
+    let entryToReveal = this.initialEntryId();
     this.dataService.getSingleMonthData().pipe(takeUntil(this.componentDestroyed$)).subscribe(data => {
       this.fixedLinks = this.dataService.retrieveFixCostsLinks();
       if (this.dataMonth !== data.month) { this.selectedEntryIds.clear(); this.editMode.set(false); }
@@ -353,6 +355,10 @@ export class InputListComponent extends BasePageComponent implements OnInit, OnD
       // IPC completion can happen outside Angular's event handlers. Publish only
       // after rebuilding the form so its rows and month metadata render together.
       this.singleMonthData.set(data);
+      if (entryToReveal && data.month) {
+        this.revealInitialEntry(entryToReveal);
+        entryToReveal = undefined;
+      }
     });
 
     
@@ -1431,9 +1437,12 @@ export class InputListComponent extends BasePageComponent implements OnInit, OnD
     return this.linkArray.value.filter((link: UserDefinedLink) => link.isFixCost);
   }
   
-  revealEntry(id: string): boolean {
+  private revealInitialEntry(id: string): void {
     const row = this.linkArray.controls.find(control => control.get('id')?.value === id);
-    if (!row) return false;
+    if (!row) {
+      this.uiService.showSnackBar('Entry no longer available');
+      return;
+    }
 
     this.filterLinks('');
     if (this.groupedEntries) {
@@ -1451,10 +1460,9 @@ export class InputListComponent extends BasePageComponent implements OnInit, OnD
       const input = this.entryNames.find(ref => ref.nativeElement.dataset['entryId'] === id)?.nativeElement;
       if (!input) return;
 
-      input.scrollIntoView({ block: 'center', inline: 'nearest' });
+      input.scrollIntoView({ behavior: 'instant', block: 'center', inline: 'nearest' });
       input.focus({ preventScroll: true });
     }, { injector: this.injector });
-    return true;
   }
 
   focusSearch(): void {

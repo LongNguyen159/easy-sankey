@@ -22,6 +22,7 @@ import { forkJoin, of, Subscription, takeUntil } from 'rxjs';
 import { BasePageComponent } from '../../base-components/base-page/base-page.component';
 import { MatButtonModule } from '@angular/material/button';
 import { MatButtonToggleModule } from '@angular/material/button-toggle';
+import { largeDialogMaxHeight } from '../../services/dialogs.service';
 import { MainPageDialogComponent, type MainPageDialogData } from '../dialogs/main-page-dialog/main-page-dialog.component';
 import { MatSlideToggleModule } from '@angular/material/slide-toggle';
 import { MatTooltipModule } from '@angular/material/tooltip';
@@ -852,9 +853,9 @@ export class StorageManagerComponent extends BasePageComponent implements OnInit
         : {monthData, categoryId},
       width: '95%',
       minWidth: '1024px',
-      height: '95vh',
+      height: '90dvh',
       maxWidth: '100vw',
-      maxHeight: '95vh',
+      maxHeight: largeDialogMaxHeight,
     })
   }
 

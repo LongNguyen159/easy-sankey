@@ -39,6 +39,11 @@ html, body {
   transition: background-color 0.5s ease, color 0.3s ease;
 }
 
+// Keep the entry editor opaque while Material animates its scale.
+.app-entry-editor-panel .mdc-dialog--opening .mat-mdc-dialog-inner-container {
+  transition: none;
+}
+
 /* Typography */
 html, body, h1, h2, h3, h4, h5, h6, p, span, button, input, textarea, select, a, blockquote, figcaption {
   font-family: "Roboto", sans-serif;
