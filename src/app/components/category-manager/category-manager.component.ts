@@ -5,7 +5,7 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatDialog } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
 import { MatTooltipModule } from '@angular/material/tooltip';
-import { CategoryEditorDialogComponent } from '../dialogs/category-editor-dialog/category-editor-dialog.component';
+import { CATEGORY_EDITOR_DIALOG_SIZE, CategoryEditorDialogComponent } from '../dialogs/category-editor-dialog/category-editor-dialog.component';
 import { ExpenseCategoryDetails } from '../models';
 import { CategoryService } from '../../services/category.service';
 import { ColorService } from '../../services/color.service';
@@ -30,7 +30,7 @@ export class CategoryManagerComponent {
   protected readonly colorService = inject(ColorService);
   protected readonly categories = this.categoryService.categories;
   protected openEditor(category: ExpenseCategoryDetails | null = null): void {
-    this.dialog.open(CategoryEditorDialogComponent, { data: category, width: '500px' });
+    this.dialog.open(CategoryEditorDialogComponent, { data: category, ...CATEGORY_EDITOR_DIALOG_SIZE });
   }
 
   protected async drop(event: CdkDragDrop<ExpenseCategoryDetails[], ExpenseCategoryDetails[], ExpenseCategoryDetails>): Promise<void> {
