@@ -13,8 +13,8 @@
         <ng-container [ngTemplateOutlet]="timeframeSelector"></ng-container>
       </div>
       @if (hasPeriod) {
-        <div class="finance-navbar-summary flex flex-wrap items-center justify-center gap-2">
-          <div class="app-navbar-island finance-navbar-summary-dates">
+        <div class="finance-navbar-summary flex flex-wrap items-center justify-center gap-2 py-1">
+          <div class="app-navbar-island whitespace-nowrap">
             <ng-container [ngTemplateOutlet]="periodDates"></ng-container>
           </div>
           <div class="app-navbar-island">
