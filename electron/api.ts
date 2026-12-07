@@ -260,7 +260,7 @@ export const operations = {
   entries: {
     suggestNames: operation<{ month: string; prefix: string }, { name: string; type: UserDefinedLink['type'] }[]>(
       'entries:suggestNames',
-      'Suggest distinct entry names and their latest types from earlier months by prefix.',
+      'Suggest distinct entry names and their latest types from earlier months by matching text.',
       (input) => scope(input) && typeof input['prefix'] === 'string',
       ({ state }, input) => state.crud.entries.suggestNames(input),
     ),

@@ -35,9 +35,12 @@ async function fixture(run) {
 const save = (store, month = "2025-04", entries = [entry()]) =>
   store.crud.months.save({ month, lastUpdated: "-", entries });
 
-test("entry name suggestions reuse the latest historical spelling and type and cap prefix matches", () =>
+test("entry name suggestions rank matches and reuse the latest historical spelling and type", () =>
   fixture(async ({ store }) => {
-    await save(store, "2025-03", [entry("ÉPICERIE"), entry("A% groceries"), entry("Apple")]);
+    await save(store, "2025-03", [
+      entry("ÉPICERIE"), entry("A% groceries"), entry("Apple"),
+      entry("Coffee"), entry("Coffee beans"), entry("A Morning Coffee"), entry("Morning Coffee"),
+    ]);
     await save(store, "2025-04", [{ ...entry("Épicerie"), type: "investment" }, entry("Épicerie du coin")]);
     await save(store, "2025-05", [entry("épicerie"), entry("Épicerie today")]);
     await save(store, "2025-06", [entry("Épicerie future")]);
@@ -49,11 +52,17 @@ test("entry name suggestions reuse the latest historical spelling and type and c
     assert.deepEqual(await suggest("a%"), [{ name: "A% groceries", type: "expense" }]);
     assert.deepEqual(await suggest("é"), []);
     assert.deepEqual(await suggest("missing"), []);
+    assert.deepEqual((await suggest("coffee")).map(({ name }) => name), [
+      "Coffee", "Coffee beans", "A Morning Coffee", "Morning Coffee",
+    ]);
+    assert.deepEqual((await suggest("cof")).map(({ name }) => name), [
+      "Coffee", "Coffee beans", "A Morning Coffee", "Morning Coffee",
+    ]);
 
     await save(store, "2025-04", Array.from({ length: 10 }, (_, index) => entry(`Coffee ${index}`)));
-    assert.deepEqual(await suggest("co"), Array.from({ length: 8 }, (_, index) => ({
-      name: `Coffee ${index}`, type: "expense",
-    })));
+    assert.deepEqual((await suggest("co")).map(({ name }) => name), [
+      "Coffee", ...Array.from({ length: 7 }, (_, index) => `Coffee ${index}`),
+    ]);
     assert.deepEqual(await suggest("ép"), [{ name: "ÉPICERIE", type: "expense" }]);
   }));
 
