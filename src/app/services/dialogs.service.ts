@@ -77,7 +77,7 @@ export class DialogsService {
   
 
 
-  openInputListDialog() {
+  openInputListDialog(entryId?: string) {
       const dialogRef = this.dialog.open(InputListDialogComponent, {
           width: '75rem',
           height: '83vh',
@@ -85,5 +85,8 @@ export class DialogsService {
           maxWidth: '90vw',
           disableClose: false
       });
+      if (entryId) {
+        dialogRef.afterOpened().subscribe(() => dialogRef.componentInstance.revealEntry(entryId));
+      }
   }
 }

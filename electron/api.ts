@@ -7,6 +7,7 @@ import type {
 import type {
   CommandResult,
   DatabaseSnapshot,
+  EntrySearchResult,
   HistoryItem,
   MonthSave,
   StoredMonth,
@@ -258,6 +259,13 @@ export const operations = {
     ),
   },
   entries: {
+    search: operation<{ query: string; preferredMonth?: string }, EntrySearchResult[]>(
+      'entries:search',
+      'Find saved entries by name across all months.',
+      (input) => object(input) && typeof input['query'] === 'string'
+        && (input['preferredMonth'] === undefined || month(input['preferredMonth'])),
+      ({ state }, input) => state.crud.entries.search(input),
+    ),
     suggestNames: operation<{ month: string; prefix: string }, { name: string; type: UserDefinedLink['type'] }[]>(
       'entries:suggestNames',
       'Suggest distinct entry names and their latest types from earlier months by matching text.',

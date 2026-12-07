@@ -31,6 +31,12 @@ export interface HistoryItem {
     timestamp: string;
     value: string | number;
 }
+export interface EntrySearchResult {
+    month: string;
+    id: string;
+    name: string;
+    amount: number;
+}
 export interface TrackingTarget {
     name: string;
     targetSpending: number;

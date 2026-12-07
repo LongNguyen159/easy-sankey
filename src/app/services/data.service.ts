@@ -10,7 +10,7 @@ import { inject, Injectable, signal, EventEmitter } from '@angular/core';
 import { BudgetEnvelope, EntryType, isCashOutflow, ExpenseCategory, SankeyData, TreeNode, UserDefinedLink } from '../components/models';
 import { BehaviorSubject } from 'rxjs';
 import { UiService } from './ui.service';
-import { formatDateToYYYYMM } from '../utils/utils';
+import { formatDateToYYYYMM, formatYYYYMMtoDate } from '../utils/utils';
 import { ConfirmDialogData } from '../components/dialogs/confirm-dialog/confirm-dialog.component';
 import { LogsService } from './logs.service';
 import { CategoryService } from './category.service';
@@ -475,6 +475,7 @@ export class DataService {
       const demo=preview?.rawInput.some(entry=>entry.demo)?preview:null;
       const data=draft?this.calculateMonth(draft,month,loaded?.lastUpdated??'-',undefined,loaded?.envelopes ?? []):loaded??demo??this.calculateMonth([],month,'-');
       if(selection===this.selection){
+        this.selectedActiveDate = formatYYYYMMtoDate(month);
         this.isDemo.set(data.rawInput.some(entry=>!!entry.demo));
         this.processedSingleMonthEntries$.next(data);
       }

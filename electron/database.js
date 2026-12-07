@@ -928,7 +928,29 @@ function openDatabase(filename, { onQuery } = {}) {
     `;
     return suggestions;
   }
+  /** @param {{ query: string, preferredMonth?: string }} options */
+  async function searchEntries({ query, preferredMonth }) {
+    const normalized = query.trim().toLowerCase().toWellFormed();
+    if (Array.from(normalized).length < 2) return [];
+
+    await ready;
+    /** @type {import('../src/app/data/database').EntrySearchResult[]} */
+    const results = await prisma.$queryRaw`
+      SELECT month_id AS month, id, name, amount
+      FROM finance_entries
+      WHERE instr(normalized_name, ${normalized}) > 0
+      ORDER BY (month_id = ${preferredMonth ?? null}) DESC,
+        CASE
+          WHEN normalized_name = ${normalized} THEN 0
+          WHEN instr(normalized_name, ${normalized}) = 1 THEN 1
+          ELSE 2
+        END,
+        month_id DESC, normalized_name
+    `;
+    return results;
+  }
   const entries={
+    search: searchEntries,
     suggestNames: suggestEntryNames,
     list:async p=>{await ready;return {revision:(await state()).revision,entries:(await getMonth(prisma,p.month))?.entries??[]};},
     get:async p=>{await ready;return entryDto(await prisma.entry.findUnique({where:{monthId_id:{monthId:p.month,id:p.id}},include:{parent:{select:{name:true}}}}));},

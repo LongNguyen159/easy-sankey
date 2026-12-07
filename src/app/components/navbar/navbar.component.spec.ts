@@ -1,19 +1,25 @@
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { DatePipe } from '@angular/common';
-import { provideRouter } from '@angular/router';
+import { provideRouter, Router } from '@angular/router';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
-import { provideTestDatabase } from '../../testing/database';
+import { OverlayContainer } from '@angular/cdk/overlay';
+import { testDatabase } from '../../testing/database';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { DataService } from '../../services/data.service';
+import { DialogsService } from '../../services/dialogs.service';
+import { RoutePath } from '../models';
 
 import { NavbarComponent } from './navbar.component';
 
 describe('NavbarComponent', () => {
   let component: NavbarComponent;
   let fixture: ComponentFixture<NavbarComponent>;
+  let database: ReturnType<typeof testDatabase>;
 
   beforeEach(async () => {
+    database = testDatabase();
     await TestBed.configureTestingModule({
-      providers: [DatePipe, provideNoopAnimations(), provideRouter([]), { provide: MAT_DIALOG_DATA, useValue: {} }, { provide: MatDialogRef, useValue: { close: () => {} } }, ...provideTestDatabase()],
+      providers: [DatePipe, provideNoopAnimations(), provideRouter([]), { provide: MAT_DIALOG_DATA, useValue: {} }, { provide: MatDialogRef, useValue: { close: () => {} } }, ...database.providers],
       imports: [NavbarComponent]
     })
     .compileComponents();
@@ -25,6 +31,41 @@ describe('NavbarComponent', () => {
 
   it('should create', () => {
     expect(component).toBeTruthy();
+  });
+
+  it('groups the viewing month and opens the exact month and entry selected from search', async () => {
+    const search = spyOn(database.api.entries, 'search').and.resolveTo([
+      { month: '2026-12', id: 'coffee', name: 'Morning Coffee', amount: 5 },
+      { month: '2027-01', id: 'coffee', name: 'Coffee', amount: 4 },
+    ]);
+    const router = TestBed.inject(Router);
+    spyOnProperty(router, 'url').and.returnValue(RoutePath.MainPage);
+    const data = TestBed.inject(DataService);
+    const selectMonth = spyOn(data, 'selectMonth').and.resolveTo();
+    const openEditor = spyOn(TestBed.inject(DialogsService), 'openInputListDialog');
+    const overlay = TestBed.inject(OverlayContainer).getContainerElement();
+    fixture.componentRef.setInput('searchPreferredMonth', '2026-12');
+    fixture.autoDetectChanges();
+    await fixture.whenStable();
+
+    const input: HTMLInputElement = fixture.nativeElement.querySelector('[aria-label="Search all entries"]');
+    input.focus();
+    input.value = 'of';
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    await new Promise(resolve => setTimeout(resolve, 220));
+    await fixture.whenStable();
+
+    expect(search).toHaveBeenCalledOnceWith({ query: 'of', preferredMonth: '2026-12' });
+    const groups = [...overlay.querySelectorAll('mat-optgroup')];
+    expect(groups.map(group => group.querySelector('.mat-mdc-optgroup-label')?.textContent?.trim()))
+      .toEqual(['Viewing month · Dec 2026', 'Other months']);
+    expect(groups[0]?.textContent).toContain('Morning Coffee');
+    const futureOption = groups[1]?.querySelector<HTMLElement>('mat-option');
+    expect(futureOption?.textContent).toContain('Jan 2027');
+    futureOption?.click();
+    await fixture.whenStable();
+    expect(selectMonth).toHaveBeenCalledOnceWith('2027-01');
+    expect(openEditor).toHaveBeenCalledOnceWith('coffee');
   });
 
   it('preserves navbar height through modal scroll restoration and page size changes', () => {

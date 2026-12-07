@@ -2,6 +2,7 @@ import { Component, inject, Input, ViewEncapsulation, ChangeDetectionStrategy, O
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatMenuModule } from '@angular/material/menu';
+import { MatAutocompleteOrigin } from '@angular/material/autocomplete';
 import { Router, RouterModule } from '@angular/router';
 import { DataService } from '../../services/data.service';
 import { ColorService } from '../../services/color.service';
@@ -10,6 +11,7 @@ import { DialogsService } from '../../services/dialogs.service';
 import { UiService } from '../../services/ui.service';
 import { SensitiveDataVisibilityService } from '../../services/sensitive-data-visibility.service';
 import { RoutePath } from '../models';
+import { NavbarSearchComponent } from './navbar-search.component';
 
 const collapseDistance = 64;
 
@@ -22,7 +24,7 @@ const collapseDistance = 64;
       '(window:scroll)': 'onScroll()',
     },
     imports: [MatMenuModule, MatIconModule, MatButtonModule, RouterModule,
-        CommonModule
+        CommonModule, MatAutocompleteOrigin, NavbarSearchComponent
     ],
     templateUrl: './navbar.component.html',
     styleUrls: ['./navbar.component.scss', './navbar-finance.scss'],
@@ -131,6 +133,7 @@ export class NavbarComponent implements OnDestroy {
   @Input() showUpdates: boolean = true;
   @Input() showStorage: boolean = true;
   @Input() showHighlights: boolean = true;
+  @Input() searchPreferredMonth?: string;
 
   @Input() backLink: string = '';
   @Input() backLabel: string = 'Back';

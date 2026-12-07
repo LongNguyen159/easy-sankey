@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, inject, OnInit } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, OnInit, viewChild } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { CdkContextMenuTrigger } from '@angular/cdk/menu';
 import { MatButtonModule } from '@angular/material/button';
@@ -26,6 +26,11 @@ export class InputListDialogComponent extends BasePageComponent implements OnIni
   router = inject(Router)
   dialogRef = inject(MatDialogRef)
   uiService = inject(UiService)
+  private readonly entries = viewChild.required(InputListComponent);
+
+  revealEntry(id: string): void {
+    if (!this.entries().revealEntry(id)) this.uiService.showSnackBar('Entry no longer available');
+  }
 
   private readonly monthData = toSignal(this.dataService.getSingleMonthData(), {requireSync: true});
   readonly monthString = computed(() => {

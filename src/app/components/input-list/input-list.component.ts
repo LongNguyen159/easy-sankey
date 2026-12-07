@@ -6,7 +6,7 @@ import { Clipboard } from '@angular/cdk/clipboard';
 import { CdkMenuModule } from '@angular/cdk/menu';
 import { CdkDrag, CdkDragDrop, CdkDragHandle, CdkDropList, moveItemInArray } from '@angular/cdk/drag-drop';
 import { CdkScrollable } from '@angular/cdk/scrolling';
-import { afterNextRender, Component, computed, DestroyRef, ElementRef, inject, Injector, signal, OnDestroy, OnInit, QueryList, TemplateRef, ViewChild, ViewChildren, viewChild, ViewEncapsulation, ChangeDetectionStrategy } from '@angular/core';
+import { afterNextRender, Component, computed, DestroyRef, ElementRef, inject, Injector, signal, OnDestroy, OnInit, QueryList, TemplateRef, ViewChild, ViewChildren, viewChild, ViewEncapsulation, ChangeDetectionStrategy, ChangeDetectorRef } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import {MatButtonModule} from '@angular/material/button';
 import { DataService } from '../../services/data.service';
@@ -180,6 +180,7 @@ export class InputListComponent extends BasePageComponent implements OnInit, OnD
   ));
 
   private readonly injector = inject(Injector);
+  private readonly changeDetector = inject(ChangeDetectorRef);
   private readonly destroyRef = inject(DestroyRef);
   private readonly dialog = inject(MatDialog);
   private readonly clipboard = inject(Clipboard);
@@ -1415,6 +1416,38 @@ export class InputListComponent extends BasePageComponent implements OnInit, OnD
     return this.linkArray.value.filter((link: UserDefinedLink) => link.isFixCost);
   }
   
+  revealEntry(id: string): boolean {
+    const row = this.linkArray.controls.find(control => control.get('id')?.value === id);
+    if (!row) return false;
+
+    this.filterLinks('');
+    if (this.groupedEntries) {
+      const group = this.entryGroups.find(item => item.rows.includes(row));
+      if (group) this.collapsedGroups.delete(group.id);
+    } else if (row.get('isFixCost')?.value) {
+      this.isFixCostsExpanded = true;
+    } else {
+      this.isVariableCostsExpanded = true;
+    }
+
+    this.changeDetector.markForCheck();
+    afterNextRender(() => {
+      const input = this.entryNames.find(ref => ref.nativeElement.dataset['entryId'] === id)?.nativeElement;
+      if (!input) return;
+
+      input.scrollIntoView({ block: 'center', inline: 'nearest' });
+      input.focus({ preventScroll: true });
+      const reducedMotion = input.ownerDocument.defaultView?.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      const highlight = 'color-mix(in srgb, var(--mat-sys-primary) 24%, transparent)';
+      input.closest('.entry-editor-row')?.animate([
+        { backgroundColor: highlight, offset: 0 },
+        { backgroundColor: highlight, offset: 0.6 },
+        { backgroundColor: 'transparent', offset: 1 },
+      ], { duration: 1500, easing: reducedMotion ? 'step-end' : 'linear' });
+    }, { injector: this.injector });
+    return true;
+  }
+
   focusSearch(): void {
     this.clearEntryNameSuggestions();
     this.searchInput()?.nativeElement.focus();

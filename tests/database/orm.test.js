@@ -66,6 +66,25 @@ test("entry name suggestions rank matches and reuse the latest historical spelli
     assert.deepEqual(await suggest("ép"), [{ name: "ÉPICERIE", type: "expense" }]);
   }));
 
+test("global entry search includes future occurrences and optionally ranks the viewing month first", () =>
+  fixture(async ({ store }) => {
+    await save(store, "2025-03", [entry("Coffee", 4), entry("Coffee beans", 8)]);
+    await save(store, "2025-04", [entry("Morning Coffee", 5)]);
+    await save(store, "2099-12", [entry("Coffee", 6), entry("Coffee filter", 9)]);
+    const search = (preferredMonth) => store.crud.entries.search({ query: " CoFfEe ", preferredMonth });
+    const order = (results) => results.map(({ month, name, amount }) => [month, name, amount]);
+    const global = [
+      ["2099-12", "Coffee", 6],
+      ["2025-03", "Coffee", 4],
+      ["2099-12", "Coffee filter", 9],
+      ["2025-03", "Coffee beans", 8],
+      ["2025-04", "Morning Coffee", 5],
+    ];
+    assert.deepEqual(order(await search()), global);
+    assert.deepEqual(order(await search("2025-04")), [global[4], ...global.slice(0, 4)]);
+    assert.equal((await search())[0].id, "Coffee");
+  }));
+
 test("actual ORM tables have columns and foreign keys, with no JSON persistence tables", () =>
   fixture(async ({ store, file }) => {
     await save(store);

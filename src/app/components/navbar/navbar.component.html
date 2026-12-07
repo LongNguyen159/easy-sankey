@@ -8,7 +8,7 @@
             </button>
         }
         @if (showLogo) {
-            <div class="app-navbar-island px-4">
+            <div class="app-navbar-island px-4 max-[36rem]:hidden!">
                 <h1 class="m-0! whitespace-nowrap text-lg font-bold"
                     [ngClass]="colorService.isDarkMode() ? 'text-darkmode-blue' : 'text-lightmode-blue'">
                     Easy Sankey
@@ -21,13 +21,16 @@
         <ng-content></ng-content>
     </div>
 
-    <div class="app-navbar-end flex items-center gap-2">
+    <div class="app-navbar-end flex items-center gap-2" matAutocompleteOrigin #searchOrigin="matAutocompleteOrigin">
+        <app-navbar-search class="block w-44 min-w-0 max-[50rem]:w-32 max-[34rem]:w-24"
+            [preferredMonth]="searchPreferredMonth" [origin]="searchOrigin" />
         <ng-content select="[navbar-end-action]"></ng-content>
 
         @if (showAddInput) {
-            <button mat-button class="app-navbar-island" (click)="dialogService.openInputListDialog()">
-                <mat-icon fontSet="material-symbols-outlined">edit_note</mat-icon>
-                Edit input
+            <button mat-button class="app-navbar-island max-[34rem]:min-w-12! max-[34rem]:px-0!"
+                aria-label="Edit input" (click)="dialogService.openInputListDialog()">
+                <mat-icon fontSet="material-symbols-outlined" class="max-[34rem]:m-0!">edit_note</mat-icon>
+                <span class="max-[34rem]:hidden">Edit input</span>
             </button>
         }
         
