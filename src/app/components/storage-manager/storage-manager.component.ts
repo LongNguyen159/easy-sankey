@@ -84,10 +84,11 @@ export class StorageManagerComponent extends BasePageComponent implements OnInit
   readonly availableOptions: { value: string, label: string }[] = [
     { value: '3-months', label: 'Last 3 months' },
     { value: '6-months', label: 'Last 6 months' },
+    { value: '12-months', label: 'Last 12 months' },
     { value: 'whole-year', label: 'This Year' },
     { value: '2-years', label: '2 Years' },
-    { value: 'show-all', label: 'All time' },
     { value: 'custom-range', label: 'Custom' },
+    { value: 'show-all', label: 'All time' },
   ];
 
   /** Start Month: The start of selected range.
@@ -362,8 +363,12 @@ export class StorageManagerComponent extends BasePageComponent implements OnInit
   /** Helper Function for `filterMonths()` 
    * Returns the number of months to show based on the selected option */
   private _getMonthsToShow(): number {
-    return this.selectedOption === '3-months' ? 3 :
-           this.selectedOption === '6-months' ? 6 : 0
+    switch (this.selectedOption) {
+      case '3-months': return 3;
+      case '6-months': return 6;
+      case '12-months': return 12;
+      default: return 0;
+    }
   }
 
   /** Helper function to convert YYYY-MM to a sequential month number */

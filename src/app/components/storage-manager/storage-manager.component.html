@@ -28,13 +28,17 @@
     (backdropClick)="closeCustomRange()" (detach)="customRangeOpen.set(false)">
     <div role="dialog" aria-label="Custom timeframe" cdkTrapFocus [cdkTrapFocusAutoCapture]="true"
       class="mt-2 grid gap-2 rounded-2xl bg-(--app-summary-card-background) p-4 shadow-lg">
-      <div class="grid grid-cols-[auto_1fr] items-center gap-x-3 gap-y-2">
-        <span>From</span>
-        <app-simple-month-picker label="Choose start month" type="start" [dateValue]="startMonthDate"
-          [comparator]="endMonthDate" (selectedMonth)="startMonth = $event; onDateChanges()"></app-simple-month-picker>
-        <span>To</span>
-        <app-simple-month-picker label="Choose end month" type="end" [dateValue]="endMonthDate"
-          [comparator]="startMonthDate" (selectedMonth)="endMonth = $event; onDateChanges()"></app-simple-month-picker>
+      <div class="grid grid-cols-2 gap-3 text-center">
+        <div>
+          <span>From</span>
+          <app-simple-month-picker label="Choose start month" type="start" [dateValue]="startMonthDate"
+            [comparator]="endMonthDate" (selectedMonth)="startMonth = $event; onDateChanges()"></app-simple-month-picker>
+        </div>
+        <div>
+          <span>To</span>
+          <app-simple-month-picker label="Choose end month" type="end" [dateValue]="endMonthDate"
+            [comparator]="startMonthDate" (selectedMonth)="endMonth = $event; onDateChanges()"></app-simple-month-picker>
+        </div>
       </div>
       <button mat-button type="button" class="justify-self-end" (click)="closeCustomRange()">Done</button>
     </div>
