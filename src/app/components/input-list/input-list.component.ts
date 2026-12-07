@@ -1439,7 +1439,8 @@ export class InputListComponent extends BasePageComponent implements OnInit, OnD
       input.scrollIntoView({ block: 'center', inline: 'nearest' });
       input.focus({ preventScroll: true });
       const reducedMotion = input.ownerDocument.defaultView?.matchMedia('(prefers-reduced-motion: reduce)').matches;
-      const highlight = 'color-mix(in srgb, var(--mat-sys-primary) 24%, transparent)';
+      const highlightStrength = this.colorService.isDarkMode() ? '56%' : '24%';
+      const highlight = `color-mix(in srgb, var(--mat-sys-primary) ${highlightStrength}, transparent)`;
       input.closest('.entry-editor-row')?.animate([
         { backgroundColor: highlight, offset: 0 },
         { backgroundColor: highlight, offset: 0.8 },
