@@ -1441,9 +1441,9 @@ export class InputListComponent extends BasePageComponent implements OnInit, OnD
       const highlight = 'color-mix(in srgb, var(--mat-sys-primary) 24%, transparent)';
       input.closest('.entry-editor-row')?.animate([
         { backgroundColor: highlight, offset: 0 },
-        { backgroundColor: highlight, offset: 0.6 },
+        { backgroundColor: highlight, offset: 0.8 },
         { backgroundColor: 'transparent', offset: 1 },
-      ], { duration: 1500, easing: reducedMotion ? 'step-end' : 'linear' });
+      ], { duration: 2500, easing: reducedMotion ? 'step-end' : 'linear' });
     }, { injector: this.injector });
     return true;
   }
