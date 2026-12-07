@@ -1,4 +1,4 @@
-import { Component, inject, Input, ViewEncapsulation, ChangeDetectionStrategy, OnDestroy, signal, ElementRef, viewChild, afterNextRender } from '@angular/core';
+import { Component, inject, Input, ChangeDetectionStrategy, OnDestroy, signal, ElementRef, viewChild, afterNextRender } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatMenuModule } from '@angular/material/menu';
@@ -27,9 +27,7 @@ const collapseDistance = 64;
         CommonModule, MatAutocompleteOrigin, NavbarSearchComponent
     ],
     templateUrl: './navbar.component.html',
-    styleUrls: ['./navbar.component.scss', './navbar-finance.scss'],
     changeDetection: ChangeDetectionStrategy.Eager,
-    encapsulation: ViewEncapsulation.None
 })
 export class NavbarComponent implements OnDestroy {
   private readonly navbarSurface = viewChild<ElementRef<HTMLElement>>('navbarSurface');

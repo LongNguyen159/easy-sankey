@@ -27,7 +27,7 @@
     cdkConnectedOverlayBackdropClass="cdk-overlay-transparent-backdrop"
     (backdropClick)="closeCustomRange()" (detach)="customRangeOpen.set(false)">
     <div role="dialog" aria-label="Custom timeframe" cdkTrapFocus [cdkTrapFocusAutoCapture]="true"
-      class="mt-2 grid gap-2 rounded-2xl bg-(--app-summary-card-background) p-4 shadow-lg">
+      class="app-overlay-surface mt-2 grid gap-2 rounded-2xl p-4 shadow-lg">
       <div class="grid grid-cols-2 gap-3 text-center">
         <div>
           <span>From</span>
@@ -78,7 +78,15 @@
   @let savings = periodSavings();
   @let currency = currencyService.getSelectedCurrency();
   <section class="mt-4" aria-labelledby="finance-overview-title">
-    <h2 id="finance-overview-title" class="mb-3 text-2xl font-bold">Overview</h2>
+    <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
+      <h2 id="finance-overview-title" class="m-0! text-2xl font-bold">Overview</h2>
+      @if (navbarTemplate()) {
+        <mat-slide-toggle class="ml-auto" [hideIcon]="true"
+          [checked]="showPredictions()" (change)="setShowPredictions($event.checked)">
+          Show forecasts
+        </mat-slide-toggle>
+      }
+    </div>
     <dl class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5
       [&>div]:rounded-2xl [&>div]:bg-(--app-summary-card-background) [&>div]:p-4
       [&_dt]:text-sm [&_dt]:font-medium [&_dd]:mt-1 [&_dd]:tabular-nums">

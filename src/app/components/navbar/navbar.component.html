@@ -1,5 +1,5 @@
 <!-- Navbar -->
-<div #navbarSurface class="app-navbar app-navbar-surface relative" (click)="expandNavbar()" [class.app-navbar-dark]="colorService.isDarkMode()">
+<div #navbarSurface class="app-navbar relative" (click)="expandNavbar()" [class.app-navbar-dark]="colorService.isDarkMode()">
     <div class="app-navbar-drag-surface" aria-hidden="true"></div>
     <button mat-icon-button type="button" class="app-navbar-expand" aria-label="Expand toolbar">
         <mat-icon>expand_more</mat-icon>
@@ -7,18 +7,18 @@
     <div class="app-navbar-start flex flex-wrap items-center gap-2">
         @if (showBackButton) {
             <button mat-button class="app-navbar-island" (click)="navigateBack()">
-                <mat-icon>arrow_back</mat-icon>
+                <mat-icon>arrow_back_ios</mat-icon>
                 {{ backLabel }}
             </button>
         }
-        @if (showLogo) {
+        <!-- @if (showLogo) {
             <div class="app-navbar-logo max-[36rem]:hidden!">
                 <h1 class="m-0! whitespace-nowrap text-lg font-bold"
                     [ngClass]="colorService.isDarkMode() ? 'text-darkmode-blue' : 'text-lightmode-blue'">
                     Easy Sankey
                 </h1>
             </div>
-        }
+        } -->
     </div>
 
     <div class="app-navbar-center app-navbar-island">

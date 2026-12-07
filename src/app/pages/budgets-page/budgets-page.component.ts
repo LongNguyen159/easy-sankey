@@ -5,6 +5,7 @@ import { NavbarComponent } from '../../components/navbar/navbar.component';
 
 @Component({
   selector: 'app-budgets-page',
+  host: { class: 'block' },
   imports: [NavbarComponent, GlobalEnvelopeManagerComponent],
   template: `
     <app-navbar #navbar [backLink]="mainPage" backLabel="Main" [showLogo]="false"></app-navbar>

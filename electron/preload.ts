@@ -1,6 +1,19 @@
-const { contextBridge, ipcRenderer } = require('electron');
+const { contextBridge, ipcRenderer, webFrame } = require('electron');
 
 import {operations} from './api';
+
+if (process.platform === 'darwin' && process.isMainFrame) {
+  let lastZoomFactor: number | undefined;
+  const syncWindowButtons = () => {
+    const zoomFactor = webFrame.getZoomFactor();
+    if (zoomFactor === lastZoomFactor) return;
+    lastZoomFactor = zoomFactor;
+    ipcRenderer.send('window:page-zoom-changed');
+  };
+  window.addEventListener('DOMContentLoaded', syncWindowButtons, { once: true });
+  window.addEventListener('resize', syncWindowButtons);
+}
+
 function createDatabaseClient(tree: Record<string, any> = operations): any {
   return Object.fromEntries(Object.entries(tree).map(([key,value])=>[
     key, typeof value.run==='function'

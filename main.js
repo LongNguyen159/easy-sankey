@@ -74,6 +74,7 @@ const predict = require('./electron/predict');
 /** Set up Electron App. */
 
 let win;
+const macWindowButtonInset = { x: 16, y: 24 };
 
 function isAppWindowRequest(event) {
   return event.sender === win?.webContents
@@ -107,6 +108,17 @@ ipcMain.handle('month-clipboard:write', (event, text) => {
   clipboard.writeText(text);
 });
 
+if (process.platform === 'darwin') {
+  ipcMain.on('window:page-zoom-changed', event => {
+    if (!isAppWindowRequest(event)) return;
+    const zoomFactor = event.sender.getZoomFactor();
+    win.setWindowButtonPosition({
+      x: Math.round(macWindowButtonInset.x * zoomFactor),
+      y: Math.round(macWindowButtonInset.y * zoomFactor),
+    });
+  });
+}
+
 function createWindow() {
   // Create the browser window.
   const primaryDisplay = screen.getPrimaryDisplay();
@@ -131,7 +143,7 @@ function createWindow() {
     },
     ...(process.platform === 'darwin' && {
       titleBarStyle: 'hidden',
-      trafficLightPosition: { x: 16, y: 24 },
+      trafficLightPosition: macWindowButtonInset,
     }),
     resizable: true,     // Allow resizing the window (optional)
   });

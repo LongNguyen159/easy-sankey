@@ -5,6 +5,7 @@ import { NavbarComponent } from '../../components/navbar/navbar.component';
 
 @Component({
   selector: 'app-fix-costs-page',
+  host: { class: 'block' },
   imports: [NavbarComponent, FixCostInputComponent],
   template: `
     <app-navbar #navbar [backLink]="mainPage" backLabel="Main" [showLogo]="false"></app-navbar>

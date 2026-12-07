@@ -17,7 +17,7 @@ import { UiService } from '../../services/ui.service';
   imports: [CurrencyPipe, DatePipe, MatButtonModule, MatIconModule],
   template: `
     <section aria-labelledby="recurring-budgets-heading">
-      <header class="app-navbar-surface sticky top-[var(--recurring-toolbar-top,0px)] z-40 mb-2 flex flex-wrap items-center justify-between gap-3 py-2">
+      <header class="app-toolbar sticky top-[var(--recurring-toolbar-top,0px)] z-40 mb-2 flex flex-wrap items-center justify-between gap-3 py-2">
         <h1 id="recurring-budgets-heading" class="m-0! text-2xl font-bold">Recurring budgets</h1>
         <button mat-flat-button type="button" class="ml-auto" [disabled]="loading() || deleting()" (click)="openEditor()">
           <mat-icon fontSet="material-symbols-outlined">add</mat-icon>

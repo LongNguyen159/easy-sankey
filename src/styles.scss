@@ -1,6 +1,7 @@
 /* Global Imports */
 @use '@angular/material' as mat;
 @use 'app/components/input-list/entry-list';
+@use 'app/components/navbar/navbar.component';
 @use 'app/components/navbar/navbar-macos';
 @import 'material-symbols/outlined.css';
 
@@ -110,9 +111,18 @@ html, body, h1, h2, h3, h4, h5, h6, p, span, button, input, textarea, select, a,
     --mat-sys-surface-container: var(--app-surface-container);
   }
 
+  @include mat.menu-overrides((container-color: var(--app-overlay-background)));
+  @include mat.select-overrides((panel-background-color: var(--app-overlay-background)));
+  @include mat.autocomplete-overrides((background-color: var(--app-overlay-background)));
+  @include mat.timepicker-overrides((container-background-color: var(--app-overlay-background)));
+  @include mat.bottom-sheet-overrides((container-background-color: var(--app-overlay-background)));
+  @include mat.snack-bar-overrides((
+    container-color: color-mix(in srgb, #{mat.get-theme-color($theme, inverse-surface)} var(--app-overlay-opacity), transparent),
+  ));
+
   @include mat.tooltip-overrides((
     container-shape: 16px,
-    container-color: mat.get-theme-color($theme, surface-container-high),
+    container-color: var(--app-overlay-background),
     supporting-text-color: mat.get-theme-color($theme, on-surface),
   ));
 
@@ -179,6 +189,34 @@ html {
   box-shadow: var(--mat-sys-level2);
 }
 
+/* Overlay surfaces */
+:root {
+  --app-overlay-opacity: 85%;
+  --app-overlay-background: color-mix(in srgb, var(--app-surface-container) var(--app-overlay-opacity), transparent);
+}
+
+.mat-datepicker-content:not(.mat-datepicker-content-touch) {
+  @include mat.datepicker-overrides((calendar-container-background-color: var(--app-overlay-background)));
+}
+
+.app-overlay-surface {
+  background-color: var(--app-overlay-background);
+}
+
+:is(
+  .app-overlay-surface,
+  .mat-mdc-menu-panel,
+  .mat-mdc-select-panel,
+  .mat-mdc-autocomplete-panel,
+  .mat-datepicker-content:not(.mat-datepicker-content-touch),
+  .mat-timepicker-panel,
+  .mat-bottom-sheet-container,
+  .mat-mdc-snackbar-surface,
+  .mat-mdc-tooltip-surface
+) {
+  backdrop-filter: blur(12px);
+}
+
 /* Navbar Styling */
 .app-navbar .app-navbar-expand {
   display: none;
@@ -189,20 +227,6 @@ html {
   position: sticky;
   top: 0;
   z-index: 999;
-}
-
-.app-navbar-surface {
-  isolation: isolate;
-
-  &::before {
-    content: '';
-    position: absolute;
-    inset: 0;
-    z-index: -1;
-    pointer-events: none;
-    background-color: color-mix(in srgb, var(--app-page-background) 85%, transparent);
-    backdrop-filter: blur(4px);
-  }
 }
 
 /* Text Colors */

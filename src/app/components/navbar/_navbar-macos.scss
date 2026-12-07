@@ -4,6 +4,7 @@
 
 .mac-title-bar {
     --navbar-native-controls-width: 88px;
+    --navbar-extra-padding: calc(var(--spacing) * 0.75);
 
     &:not(:has(app-navbar))::before {
         content: '';
@@ -24,10 +25,19 @@
     // Grid items sit above the drag surface. Only their own bounds intercept mouse input.
     .app-navbar-start,
     .app-navbar-end,
-    .app-navbar-center,
+    .app-navbar-center:not(:has(.app-navbar-center-switch)),
+    .app-navbar-center-switch > *,
     .app-navbar-expand {
         z-index: 1;
         -webkit-app-region: no-drag;
+    }
+
+    .app-navbar-center:has(.app-navbar-center-switch) {
+        pointer-events: none;
+
+        .app-navbar-center-switch > * {
+            pointer-events: auto;
+        }
     }
 
     // Let a click on the background dismiss search while it has focus or results open.

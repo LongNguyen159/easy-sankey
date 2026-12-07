@@ -1,23 +1,15 @@
 <ng-template #navbar let-summary let-periodDates="periodDates" let-hasPeriod="hasPeriod" let-timeframeSelector="timeframeSelector">
-  <app-navbar class="finance-navbar" [backLink]="RoutePath.MainPage" backLabel="Main" [showLogo]="false">
-    <button navbar-end-action mat-button type="button" class="app-navbar-island app-button-primary finance-navbar-predictions"
-      aria-label="Predictions" [attr.aria-pressed]="manager.showPredictions()"
-      [matTooltip]="manager.showPredictions() ? 'Hide predictions' : 'Show predictions'"
-      (click)="manager.setShowPredictions(!manager.showPredictions())">
-      <mat-icon fontSet="material-symbols-outlined">query_stats</mat-icon>
-      <span class="finance-navbar-prediction-label">Predictions</span>
-      <span aria-hidden="true" class="finance-navbar-prediction-label inline-block min-w-[2.25ch] font-semibold">{{ manager.showPredictions() ? 'On' : 'Off' }}</span>
-    </button>
-    <div class="finance-navbar-heading">
-      <div class="app-navbar-island finance-navbar-timeframe">
+  <app-navbar [backLink]="RoutePath.MainPage" backLabel="Main" [showLogo]="false">
+    <div class="app-navbar-center-switch">
+      <div class="app-navbar-center-expanded">
         <ng-container [ngTemplateOutlet]="timeframeSelector"></ng-container>
       </div>
       @if (hasPeriod) {
-        <div class="finance-navbar-summary flex flex-wrap items-center justify-center gap-2 py-1">
-          <div class="app-navbar-island whitespace-nowrap">
+        <div class="app-navbar-center-collapsed app-navbar-island flex flex-wrap items-center justify-center gap-2 px-4 py-1">
+          <div class="whitespace-nowrap">
             <ng-container [ngTemplateOutlet]="periodDates"></ng-container>
           </div>
-          <div class="app-navbar-island">
+          <div>
             <ng-container [ngTemplateOutlet]="summary"></ng-container>
           </div>
         </div>
@@ -26,4 +18,4 @@
   </app-navbar>
 </ng-template>
 
-<app-storage-manager #manager class="block" [navbarTemplate]="navbar"></app-storage-manager>
+<app-storage-manager class="block" [navbarTemplate]="navbar"></app-storage-manager>
