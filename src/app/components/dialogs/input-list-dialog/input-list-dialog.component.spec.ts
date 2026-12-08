@@ -4,7 +4,6 @@ import { provideRouter } from '@angular/router';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { testDatabase } from '../../../testing/database';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { NgZone } from '@angular/core';
 import { DataService } from '../../../services/data.service';
 import { EntryType } from '../../models';
 
@@ -121,11 +120,9 @@ describe('InputListDialogComponent', () => {
       ['2026-03', 'Mar 2026', 'March salary', '1000'],
       ['2026-04', 'Apr 2026', 'April salary', '2000'],
     ]) {
-      // Match an Electron response outside Angular; do not click or force detection.
-      await TestBed.inject(NgZone).runOutsideAngular(async () => {
-        await Promise.resolve();
-        await data.selectMonth(month);
-      });
+      // Update the service asynchronously without a template event.
+      await Promise.resolve();
+      await data.selectMonth(month);
       await fixture.whenStable();
       const element: HTMLElement = fixture.nativeElement;
       expect(element.querySelector('[mat-dialog-title]')?.textContent).toContain(title);

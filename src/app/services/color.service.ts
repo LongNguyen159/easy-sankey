@@ -127,13 +127,13 @@ export class ColorService {
   private async _setManualTheme(isDark: boolean) {
     this.isDarkMode.set(isDark);
     this.isManualThemeSet.set(true); // Mark that a manual theme is set
-    this.selectedTheme = 'manual'; // Track manual theme
+    this.selectedTheme = isDark ? Theme.Dark : Theme.Light;
     await this._saveThemeSettings(); // Save to LocalStorage
   }
 
   private async _setSystemTheme() {
     this.isManualThemeSet.set(false); // Reset manual theme state
-    this.selectedTheme = 'system'; // Track system theme
+    this.selectedTheme = Theme.System;
     this.detectAndApplySystemTheme(); // Check the system's color scheme
     await this._saveThemeSettings(); // Save to LocalStorage
   }

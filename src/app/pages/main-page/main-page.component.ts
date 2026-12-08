@@ -71,7 +71,7 @@ export class MainPageComponent extends BasePageComponent implements OnInit, OnCh
     this.monthData.set(data);
   }
   monthlyData: MonthlyData = {};
-  highlightMonths: string[] = []
+  readonly highlightMonths = signal<string[]>([]);
 
 
   totalExpenses: number = -1
@@ -118,7 +118,7 @@ export class MainPageComponent extends BasePageComponent implements OnInit, OnCh
       }, {} as MonthlyData);
 
       this.monthlyData = filteredMonthlyData;
-      this.highlightMonths = Object.keys(filteredMonthlyData); // Get keys of filtered data
+      this.highlightMonths.set(Object.keys(filteredMonthlyData));
     })
 
     this.dataService.getSingleMonthData().pipe(takeUntil(this.componentDestroyed$)).subscribe((data: SingleMonthData) => {

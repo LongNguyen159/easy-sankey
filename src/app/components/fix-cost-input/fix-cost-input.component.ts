@@ -71,7 +71,9 @@ export class FixCostInputComponent extends InputListComponent {
       return true;
     });
     this.dataService.driveRefreshed$.pipe(takeUntil(this.componentDestroyed$)).subscribe(() => {
-      if (!this.templatesChanged()) this.loadTemplates();
+      if (this.templatesChanged()) return;
+      this.loadTemplates();
+      this.changeDetector.markForCheck();
     });
 
     this.linkForm.valueChanges.pipe(

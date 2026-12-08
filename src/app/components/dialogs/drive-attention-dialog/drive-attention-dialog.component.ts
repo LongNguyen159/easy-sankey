@@ -37,6 +37,11 @@ import type { DriveStatus } from '../../../../../electron/api';
           {{ canChoose ? 'Continue' : status().phase === 'missing' ? 'Recreate backup' : status().phase === 'auth' ? 'Reconnect' : 'Try again' }}
         </button>
       }
+      @if (status().phase === 'conflict') {
+        <p class="w-full text-right text-xs leading-relaxed">
+          If you ignore and pause sync, you can resume it later in Settings.
+        </p>
+      }
     </mat-dialog-actions>
   `,
 })

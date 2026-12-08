@@ -191,7 +191,7 @@ export class InputListComponent extends BasePageComponent implements OnInit, OnD
   ));
 
   private readonly injector = inject(Injector);
-  private readonly changeDetector = inject(ChangeDetectorRef);
+  protected readonly changeDetector = inject(ChangeDetectorRef);
   private readonly destroyRef = inject(DestroyRef);
   private readonly dialog = inject(MatDialog);
   private readonly clipboard = inject(Clipboard);
@@ -551,6 +551,7 @@ export class InputListComponent extends BasePageComponent implements OnInit, OnD
         }
 
         this.hasDuplicates = this._checkDuplicateName()
+        this.changeDetector.markForCheck();
       }
     })
 
@@ -735,7 +736,8 @@ export class InputListComponent extends BasePageComponent implements OnInit, OnD
      * the sum will be default to 0. But that is not a problem, because then the value will 
      * be repopulated by the service anyway.
      */
-    const sum: number | null = processStringAmountToNumber(linkGroup?.value.value || '0')
+    const amount: string | number = linkGroup?.get('value')?.value ?? '0';
+    const sum = processStringAmountToNumber(amount === '' ? '0' : amount);
 
     if (sum == null) {
       this.uiService.showSnackBar('Invalid value!', 'Dismiss')
@@ -745,10 +747,11 @@ export class InputListComponent extends BasePageComponent implements OnInit, OnD
     }
 
     
-    const id: string = linkGroup?.get('id')?.value;
-    const value = addImplicitPlusSigns(linkGroup?.get('value')?.value || '0')
-    /** Save value changes into logs to keep track of value's history changes. */
-    await this.logService.setLog(this.dataMonth, id, value);
+    const id: string | undefined = linkGroup?.get('id')?.value;
+    if (id) {
+      const historyValue = typeof amount === 'string' ? addImplicitPlusSigns(amount || '0') : amount;
+      await this.logService.setLog(this.dataMonth, id, historyValue);
+    }
 
 
     linkGroup?.patchValue({ value: sum, source: linkGroup.value.source ?? '' });

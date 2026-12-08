@@ -1,6 +1,6 @@
 import { CategoryService } from '../../services/category.service';
 
-import { Component, inject, NgZone, OnDestroy, ChangeDetectionStrategy } from '@angular/core';
+import { Component, inject, OnDestroy, ChangeDetectionStrategy } from '@angular/core';
 import { EChartsType, format, type LineSeriesOption, type TooltipComponentOption } from 'echarts';
 import { NgxEchartsDirective } from 'ngx-echarts';
 import { appChartInitOptions, provideAppEcharts } from './echarts.provider';
@@ -20,7 +20,6 @@ export class BaseChartComponent implements OnDestroy {
   protected readonly chartInitOptions = appChartInitOptions;
   protected colorService = inject(ColorService)
   protected readonly categoryService = inject(CategoryService);
-  private readonly zone = inject(NgZone);
   protected _chartInstance?: EChartsType
 
   protected getForecastAreaSeries(startMonth?: string, endMonth?: string): LineSeriesOption {
@@ -116,7 +115,7 @@ export class BaseChartComponent implements OnDestroy {
     renderer.on('click', ({offsetX, offsetY}) => {
       const month = monthAtPoint(offsetX, offsetY);
       if (month) {
-        this.zone.run(() => selectMonth(month));
+        selectMonth(month);
       }
     });
   }

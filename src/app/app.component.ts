@@ -1,5 +1,5 @@
 import {SettingsService} from './services/settings.service';
-import { Component, DestroyRef, inject, NgZone, OnInit, Renderer2, ChangeDetectionStrategy } from '@angular/core';
+import { Component, DestroyRef, inject, OnInit, Renderer2, ChangeDetectionStrategy } from '@angular/core';
 import { Router, RouterModule, RouterOutlet } from '@angular/router';
 import { MatMenuModule } from '@angular/material/menu';
 import { MatIconModule } from '@angular/material/icon';
@@ -41,11 +41,10 @@ export class AppComponent implements OnInit {
     this.colorService.applyStoredThemeSettings()
     const electron = window.electronAPI;
     if (electron?.onDriveNeedsAttention) {
-      const zone = inject(NgZone);
       const dialog = inject(MatDialog);
-      const review = () => zone.run(() => {
+      const review = () => {
         void DriveAttentionDialogComponent.open(dialog).catch(() => {});
-      });
+      };
       const dispose = electron.onDriveNeedsAttention(review);
       void this.dataService.ready.then(review);
       inject(DestroyRef).onDestroy(dispose);

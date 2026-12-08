@@ -93,16 +93,13 @@ export class SettingsDialogComponent implements OnInit{
     }
   }
 
-  async ngOnInit(): Promise<void> {
+  ngOnInit(): void {
     if (this.drive) {
       void this.refreshDriveStatus();
       const timer = setInterval(() => void this.refreshDriveStatus(), 1000);
       this.destroyRef.onDestroy(() => clearInterval(timer));
     }
     this.selectedTheme = this.colorService.isManualThemeSet() ? (this.colorService.isDarkMode() ? Theme.Dark : Theme.Light) : Theme.System
-    await this.applySelectedTheme(this.selectedTheme);
-
-
     this.selectedCurrency = this.currencyService.getSelectedCurrency();
   }
 

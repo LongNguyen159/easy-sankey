@@ -6,7 +6,7 @@ import {FixedCostService} from './fixed-cost.service';
 import { SessionStore } from '../services/session.service';
 import {StoredMonth,HistoryItem} from '../data/database';
 
-import { DestroyRef, inject, Injectable, NgZone, signal, EventEmitter } from '@angular/core';
+import { DestroyRef, inject, Injectable, signal, EventEmitter } from '@angular/core';
 import { BudgetEnvelope, EntryType, isCashOutflow, ExpenseCategory, SankeyData, TreeNode, UserDefinedLink } from '../components/models';
 import { BehaviorSubject, Subject } from 'rxjs';
 import { UiService } from './ui.service';
@@ -133,23 +133,12 @@ export class DataService {
 
     constructor() {
         this.ready=this.initializeData().catch(error => {this.loadError.set(error.message);this.UiService.showSnackBar(`Could not load data: ${error.message}`);}).finally(()=>this.loading.set(false));
-        const zone = inject(NgZone);
         const destroyRef = inject(DestroyRef);
         const disposePrepare = window.electronAPI?.onDrivePreparePull?.(id => {
-            zone.run(async () => {
-                let ready = false;
-                try {
-                    await this.ready;
-                    ready = await this.flushEdits();
-                    await this.inputSaveQueue;
-                    ready = ready && this.failedDrafts.size === 0;
-                } finally {
-                    await this.database.api.drive.acknowledgePull({ id, ready }).catch(() => {});
-                }
-            }).catch(() => {});
+            void this.prepareDrivePull(id).catch(() => {});
         });
         const disposeRestore = window.electronAPI?.onDriveRestored?.(() => {
-            zone.run(() => this.refreshFromDrive()).catch(() => {
+            void this.refreshFromDrive().catch(() => {
                 this.UiService.showSnackBar('Drive changes were saved locally but the view could not refresh.');
             });
         });
@@ -157,6 +146,18 @@ export class DataService {
             disposePrepare?.();
             disposeRestore?.();
         });
+    }
+
+    private async prepareDrivePull(id: string): Promise<void> {
+        let ready = false;
+        try {
+            await this.ready;
+            ready = await this.flushEdits();
+            await this.inputSaveQueue;
+            ready = ready && this.failedDrafts.size === 0;
+        } finally {
+            await this.database.api.drive.acknowledgePull({ id, ready }).catch(() => {});
+        }
     }
 
     private refreshFromDrive(): Promise<void> {
