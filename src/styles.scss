@@ -158,36 +158,20 @@ html, body, h1, h2, h3, h4, h5, h6, p, span, button, input, textarea, select, a,
 }
 
 /* Light Theme */
-html.light-theme {
+html:not(.dark-theme) {
   @include apply-theme($light-theme, white, rgb(38, 38, 38), rgb(64, 64, 64));
+  color-scheme: light;
   scrollbar-color: auto;
-}
-
-html {
-  @media (prefers-color-scheme: light) {
-    @include apply-theme($light-theme, white, rgb(38, 38, 38), rgb(64, 64, 64));
-
-    scrollbar-color: auto;
-  }
 }
 
 /* Dark Theme */
 html.dark-theme {
   @include apply-theme($dark-theme, rgb(34, 34, 34), rgb(204, 204, 204), rgb(199, 199, 199));
+  color-scheme: dark;
 
   /* Scrollbar Customization */
   scrollbar-color: rgb(70, 70, 70) rgb(34, 34, 34);
 }
-
-html {
-  @media (prefers-color-scheme: dark) {
-    @include apply-theme($dark-theme, rgb(34, 34, 34), rgb(204, 204, 204), rgb(199, 199, 199));
-
-    /* Scrollbar Customization */
-    scrollbar-color: rgb(70, 70, 70) rgb(34, 34, 34);
-  }
-}
-
 
 .cdk-drag-preview {
   background-color: var(--app-surface-container);

@@ -132,13 +132,6 @@
         --app-switch-off: #454549;
     }
 
-    @media (prefers-color-scheme: dark) {
-        html:not(.light-theme) & {
-            @include dark-palette;
-            --app-switch-off: #454549;
-        }
-    }
-
     --app-switch-on: color-mix(in srgb, var(--mat-sys-primary) 78%, var(--mat-sys-surface));
     --app-switch-thumb: color-mix(in srgb, white 90%, var(--mat-sys-surface));
 

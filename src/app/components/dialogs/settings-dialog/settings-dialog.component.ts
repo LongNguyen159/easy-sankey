@@ -1,7 +1,7 @@
 import { GlassSwitchBarDirective } from '../../../base-components/glass-switch-bar.directive';
 import {DATABASE_CLIENT} from '../../../data/database';
 import { SessionStore } from '../../../services/session.service';
-import { Component, DestroyRef, ElementRef, inject, OnInit, signal, viewChild, ChangeDetectionStrategy } from '@angular/core';
+import { Component, computed, DestroyRef, ElementRef, inject, OnInit, signal, viewChild, ChangeDetectionStrategy } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
 import { MAT_DIALOG_DATA, MatDialog, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
@@ -41,8 +41,10 @@ export class SettingsDialogComponent implements OnInit{
   readonly router = inject(Router)
   dialogRef = inject(MatDialogRef);
   readonly dialog = inject(MatDialog)
-  /** 'system', 'light' or 'dark' */
-  selectedTheme: Theme = Theme.System;
+  readonly selectedTheme = computed(() => {
+    if (!this.colorService.isManualThemeSet()) return Theme.System;
+    return this.colorService.isDarkMode() ? Theme.Dark : Theme.Light;
+  });
   readonly themeOptions = [
     { value: Theme.Light, label: 'Light', icon: 'light_mode' },
     { value: Theme.Dark, label: 'Dark', icon: 'dark_mode' },
@@ -107,14 +109,12 @@ export class SettingsDialogComponent implements OnInit{
       const timer = setInterval(() => void this.refreshDriveStatus(), 1000);
       this.destroyRef.onDestroy(() => clearInterval(timer));
     }
-    this.selectedTheme = this.colorService.isManualThemeSet() ? (this.colorService.isDarkMode() ? Theme.Dark : Theme.Light) : Theme.System
     this.selectedCurrency = this.currencyService.getSelectedCurrency();
   }
 
   /** On selection change, call apply theme */
   async applySelectedTheme(theme: Theme) {
     await this.colorService.applyTheme(theme);
-    this.selectedTheme = theme;
   }
 
 

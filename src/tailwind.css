@@ -1,4 +1,6 @@
 @import "tailwindcss" source(none);
+
+@custom-variant dark (&:where(.dark-theme, .dark-theme *));
 @source "./**/*.{html,ts}";
 
 @layer base {

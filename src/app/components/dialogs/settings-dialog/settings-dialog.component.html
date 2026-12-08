@@ -13,7 +13,7 @@
         Appearance
       </h3>
       <mat-button-toggle-group class="settings-segments" appGlassSwitchBar aria-labelledby="settings-appearance-label"
-                               [value]="selectedTheme" (change)="applySelectedTheme($event.value)" hideSingleSelectionIndicator>
+                               [value]="selectedTheme()" (change)="applySelectedTheme($event.value)" hideSingleSelectionIndicator>
         @for (option of themeOptions; track option.value) {
           <mat-button-toggle disableRipple [value]="option.value">
             <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">{{ option.icon }}</mat-icon>
