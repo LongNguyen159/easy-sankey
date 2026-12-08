@@ -16,16 +16,12 @@
 <div class="flex flex-row w-full justify-center">
   <mat-menu #calendarMenu="matMenu" [class]="'centered-menu'">
     <ng-template matMenuContent>
-      <mat-calendar class="w-80" startView="year"
+      <app-month-calendar class="block w-80"
         [selected]="selectedDate()"
-        (monthSelected)="onMonthSelected($event);"
-        (yearSelected)="yearSelected($event)"
-        [startAt]="selectedDate()"
-        [headerComponent]="customHeaderComponent"
         [dateClass]="cellClass"
-        (click)="$event.stopPropagation();"
-        >
-      </mat-calendar>
+        (monthSelected)="onMonthSelected($event)"
+        (click)="$event.stopPropagation()"
+      />
     </ng-template>
   </mat-menu>
 </div>

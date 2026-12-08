@@ -9,17 +9,14 @@
 <div class="flex flex-row w-full justify-center">
   <mat-menu #calendarMenu="matMenu" class="w-fit! max-w-none! p-4">
     <ng-template matMenuContent>
-        <mat-calendar class="w-80" startView="year"
+        <app-month-calendar class="block w-80"
             [selected]="selectedDate()"
-            (monthSelected)="onMonthSelected($event);"
-            [startAt]="selectedDate()"
-            [headerComponent]="customHeaderComponent"
             [minDate]="minDate"
             [dateFilter]="rangeValidator"
             [dateClass]="dateClass"
-            (click)="$event.stopPropagation();"
-            >
-        </mat-calendar>
+            (monthSelected)="onMonthSelected($event)"
+            (click)="$event.stopPropagation()"
+        />
     </ng-template>
   </mat-menu>
 </div>

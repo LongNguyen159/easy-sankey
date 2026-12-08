@@ -1,0 +1,23 @@
+<div class="flex flex-row items-center gap-1 justify-between mt-4">
+    <button mat-icon-button type="button" aria-label="Previous year" (click)="moveYear(-1)">
+      <mat-icon>keyboard_double_arrow_left</mat-icon>
+    </button>
+
+    <button class="app-button-primary" mat-stroked-button type="button" (click)="goToToday()">
+      Today
+    </button>
+
+    <button mat-icon-button type="button" aria-label="Next year" (click)="moveYear(1)">
+      <mat-icon>keyboard_double_arrow_right</mat-icon>
+    </button>
+</div>
+<div class="px-2 pb-2">
+    <mat-year-view
+        [selected]="selected()"
+        [minDate]="minDate()"
+        [dateFilter]="dateFilter()"
+        [dateClass]="dateClass()"
+        [(activeDate)]="activeDate"
+        (monthSelected)="monthSelected.emit($event)"
+    />
+</div>

@@ -1,13 +1,10 @@
 import { CommonModule } from '@angular/common';
 import { ChangeDetectionStrategy, Component, EventEmitter, inject, Input, OnInit, Output, signal, ViewChild, ViewEncapsulation } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
-import {MatNativeDateModule, provideNativeDateAdapter} from '@angular/material/core';
-import {MatDatepickerModule} from '@angular/material/datepicker';
+import { provideNativeDateAdapter } from '@angular/material/core';
 
-import {MatFormFieldModule} from '@angular/material/form-field';
 import {MatIconModule} from '@angular/material/icon';
-import {MatInputModule} from '@angular/material/input';
-import { MonthPickerHeaderComponent } from '../month-picker-header/month-picker-header.component';
+import { MonthCalendarComponent } from '../month-calendar/month-calendar.component';
 import { MatMenuModule, MatMenuTrigger } from '@angular/material/menu';
 import { ColorService } from '../../services/color.service';
 import { DataService } from '../../services/data.service';
@@ -21,11 +18,7 @@ import { DateChanges } from '../models';
     providers: [
         provideNativeDateAdapter()
     ],
-    imports: [MatFormFieldModule, MatInputModule, MatDatepickerModule, MatIconModule,
-        CommonModule, MatButtonModule,
-        MatDatepickerModule, MatNativeDateModule,
-        MatMenuModule
-    ],
+    imports: [CommonModule, MatIconModule, MatButtonModule, MatMenuModule, MonthCalendarComponent],
     templateUrl: './month-picker.component.html',
     styleUrl: './month-picker.component.scss',
     encapsulation: ViewEncapsulation.None,
@@ -55,7 +48,6 @@ export class MonthPickerComponent extends BasePageComponent implements OnInit {
 
 
   selectedDate = signal(new Date());
-  customHeaderComponent = MonthPickerHeaderComponent
 
   ngOnInit(): void {
     /** Retrieve the selected data state from service */
@@ -114,12 +106,5 @@ export class MonthPickerComponent extends BasePageComponent implements OnInit {
       previousMonth,
       currentMonth: date
     });
-  }
-
-  // Handle year selection (optional)
-  yearSelected(selectedYear: Date) {
-    const currentDate = this.selectedDate();
-    const newDate = new Date(selectedYear.getFullYear(), currentDate.getMonth(), 1);
-    this.selectedDate.set(newDate);
   }
 }

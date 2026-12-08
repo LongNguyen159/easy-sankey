@@ -1,8 +1,8 @@
 import { Component, EventEmitter, Input, OnChanges, Output, signal, SimpleChanges, ViewChild, ViewEncapsulation, ChangeDetectionStrategy } from '@angular/core';
-import { MonthPickerHeaderComponent } from '../month-picker-header/month-picker-header.component';
+import { MonthCalendarComponent } from '../month-calendar/month-calendar.component';
 import { MatButtonModule } from '@angular/material/button';
 import { MatMenuModule, MatMenuTrigger } from '@angular/material/menu';
-import { MatCalendarCellClassFunction, MatDatepickerModule } from '@angular/material/datepicker';
+import { MatCalendarCellClassFunction } from '@angular/material/datepicker';
 import { provideNativeDateAdapter } from '@angular/material/core';
 import { DatePipe } from '@angular/common';
 import { formatDateToYYYYMM, formatYYYYMMtoDate } from '../../utils/utils';
@@ -12,7 +12,7 @@ import { formatDateToYYYYMM, formatYYYYMMtoDate } from '../../utils/utils';
     imports: [
         MatButtonModule,
         MatMenuModule,
-        MatDatepickerModule,
+        MonthCalendarComponent,
         DatePipe
     ],
     providers: [
@@ -35,8 +35,6 @@ export class SimpleMonthPickerComponent implements OnChanges {
   
   @Output() selectedMonth = new EventEmitter<string>();
 
-
-  customHeaderComponent = MonthPickerHeaderComponent
 
   /** Set Selected date to be the start or end date of the Input */
   selectedDate = signal(new Date());
