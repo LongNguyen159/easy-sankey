@@ -1,6 +1,6 @@
 <div class="flex flex-wrap items-center justify-end gap-2">
     @if (regularExpenseTree) {
-        <mat-slide-toggle [checked]="expenseDistribution" (change)="setExpenseDistribution($event.checked)">
+        <mat-slide-toggle disableRipple hideIcon [checked]="expenseDistribution" (change)="setExpenseDistribution($event.checked)">
             Show expenses only
         </mat-slide-toggle>
     }

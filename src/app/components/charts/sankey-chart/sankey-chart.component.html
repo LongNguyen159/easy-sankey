@@ -8,7 +8,7 @@
         }
     </div>
     @if (sankeyData.categoryView) {
-        <mat-slide-toggle [checked]="showEnvelopes" (change)="toggleEnvelopes()" hideIcon
+        <mat-slide-toggle disableRipple hideIcon [checked]="showEnvelopes" (change)="toggleEnvelopes()"
             matTooltip="Group expenses by budget">Budgets</mat-slide-toggle>
     }
 </div>

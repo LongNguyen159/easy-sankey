@@ -277,10 +277,6 @@ html {
 
 
 
-.mdc-switch__icons {
-  display: none !important;
-}
-
 /** Form field global style overrides */
 :root {
   @include mat.form-field-overrides((

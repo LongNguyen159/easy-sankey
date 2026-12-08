@@ -68,7 +68,7 @@
 <div [class]="navbarTemplate() ? 'p-8' : 'p-4'">
   @if (!navbarTemplate()) {
     <div class="flex flex-wrap items-baseline gap-x-4">
-      <mat-slide-toggle [checked]="showPredictions()" (change)="setShowPredictions($event.checked)">
+      <mat-slide-toggle disableRipple hideIcon [checked]="showPredictions()" (change)="setShowPredictions($event.checked)">
         Show predictions
       </mat-slide-toggle>
       <ng-container [ngTemplateOutlet]="timeframeSelector"></ng-container>
@@ -81,7 +81,7 @@
     <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
       <h2 id="finance-overview-title" class="m-0! text-2xl font-bold">Overview</h2>
       @if (navbarTemplate()) {
-        <mat-slide-toggle class="ml-auto" [hideIcon]="true"
+        <mat-slide-toggle disableRipple hideIcon class="ml-auto"
           [checked]="showPredictions()" (change)="setShowPredictions($event.checked)">
           Show forecasts
         </mat-slide-toggle>

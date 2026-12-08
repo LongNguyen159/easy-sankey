@@ -12,7 +12,7 @@
             <div class="flex flex-row items-center gap-1">
               <!-- <div class="text-sm">Vertical View</div>
               <div>
-                <mat-slide-toggle [(ngModel)]="isSankeyVertical" color="primary" labelPosition="before"></mat-slide-toggle>
+                <mat-slide-toggle disableRipple hideIcon [(ngModel)]="isSankeyVertical" color="primary" labelPosition="before"></mat-slide-toggle>
               </div> -->
               <button mat-button (click)="isSankeyVertical = !isSankeyVertical">
                 <mat-icon fontSet="material-symbols-outlined">{{ isSankeyVertical ? 'swap_horiz' : 'swap_vert' }}</mat-icon>
@@ -23,7 +23,7 @@
             <div class="flex flex-row items-center gap-1">
               <!-- <div class="text-sm">Show Trends</div>
               <div>
-                <mat-slide-toggle matTooltip="Show trends compared to last month" [matTooltipShowDelay]="800" [(ngModel)]="isShowInsights" color="primary" labelPosition="before"></mat-slide-toggle>
+                <mat-slide-toggle disableRipple hideIcon matTooltip="Show trends compared to last month" [matTooltipShowDelay]="800" [(ngModel)]="isShowInsights" color="primary" labelPosition="before"></mat-slide-toggle>
               </div> -->
 
               <button mat-button (click)="isShowInsights = !isShowInsights">
