@@ -150,11 +150,12 @@
       <div class="w-full min-w-0">
         <h2 class="mb-4 text-center text-2xl font-bold">Category Trends</h2>
         <div class="mb-4 flex justify-center">
-          <mat-button-toggle-group aria-label="Category trend chart type" hideSingleSelectionIndicator
+          <mat-button-toggle-group appGlassSwitchBar
+            aria-label="Category trend chart type" hideSingleSelectionIndicator
             [(value)]="categoryTrendView">
-            <mat-button-toggle value="stacked-bars">Stacked bars</mat-button-toggle>
-            <mat-button-toggle value="span-bars">Spanned bars</mat-button-toggle>
-            <mat-button-toggle value="stacked-area">Stacked area</mat-button-toggle>
+            <mat-button-toggle disableRipple value="stacked-bars">Stacked bars</mat-button-toggle>
+            <mat-button-toggle disableRipple value="span-bars">Spanned bars</mat-button-toggle>
+            <mat-button-toggle disableRipple value="stacked-area">Stacked area</mat-button-toggle>
           </mat-button-toggle-group>
         </div>
         <app-category-trends-chart class="block w-full" [chartData]="monthlyTrendChartData()"

@@ -23,14 +23,15 @@ export class DialogsService {
     this.dialog.open(DidYouKnowDialogComponent);
   }
 
-  openSettingsDialog() {
+  openSettingsDialog(section?: 'drive') {
     if (this.dialog.getDialogById('settings')) return;
     this.dialog.open(SettingsDialogComponent, {
         id: 'settings',
         width: '45rem',
         maxWidth: '98vw',
-        height: '35rem',
         maxHeight: largeDialogMaxHeight,
+        data: { section },
+        ...(section === 'drive' ? { autoFocus: '#settings-drive' } : {}),
     })
   }
 

@@ -1,20 +1,19 @@
+import { GlassSwitchBarDirective } from '../../../base-components/glass-switch-bar.directive';
 import {DATABASE_CLIENT} from '../../../data/database';
 import { SessionStore } from '../../../services/session.service';
-import { Component, DestroyRef, inject, OnInit, signal, ViewEncapsulation, ChangeDetectionStrategy } from '@angular/core';
+import { Component, DestroyRef, ElementRef, inject, OnInit, signal, viewChild, ChangeDetectionStrategy } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
-import { MatDialog, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
-import {MatCardModule} from '@angular/material/card';
-import {MatRadioModule} from '@angular/material/radio';
+import { MAT_DIALOG_DATA, MatDialog, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
+import { MatButtonToggleModule } from '@angular/material/button-toggle';
+import { MatSelectModule } from '@angular/material/select';
 import { CommonModule } from '@angular/common';
-import { FormsModule } from '@angular/forms';
 import { ColorService, Theme } from '../../../services/color.service';
 import { MatMenuModule } from '@angular/material/menu';
 import { MatIconModule } from '@angular/material/icon';
 import { Router, RouterModule } from '@angular/router';
 import { UiService } from '../../../services/ui.service';
 import { ConfirmDialogData } from '../confirm-dialog/confirm-dialog.component';
-import { MatFormFieldModule } from '@angular/material/form-field';
-import { MatSelectModule } from '@angular/material/select';
 import { RestartDialogComponent } from '../restart-dialog/restart-dialog.component';
 import { CurrencyService } from '../../../services/currency.service';
 import { RoutePath } from '../../models';
@@ -26,16 +25,13 @@ import { readBackup } from '../../../utils/data-transfer';
 
 @Component({
     selector: 'app-settings-dialog',
-    imports: [MatButtonModule, MatDialogModule, MatCardModule,
-        MatRadioModule, CommonModule, FormsModule, MatIconModule, MatMenuModule,
-        RouterModule,
-        MatFormFieldModule,
-        MatSelectModule
+    imports: [MatButtonModule, MatDialogModule, MatButtonToggleModule, GlassSwitchBarDirective, MatSelectModule,
+        CommonModule, MatIconModule, MatMenuModule,
+        RouterModule
     ],
     templateUrl: './settings-dialog.component.html',
     styleUrl: './settings-dialog.component.scss',
-    changeDetection: ChangeDetectionStrategy.Eager,
-    encapsulation: ViewEncapsulation.None
+    changeDetection: ChangeDetectionStrategy.Eager
 })
 export class SettingsDialogComponent implements OnInit{
   private readonly database = inject(DATABASE_CLIENT);
@@ -47,7 +43,11 @@ export class SettingsDialogComponent implements OnInit{
   readonly dialog = inject(MatDialog)
   /** 'system', 'light' or 'dark' */
   selectedTheme: Theme = Theme.System;
-  theme = Theme
+  readonly themeOptions = [
+    { value: Theme.Light, label: 'Light', icon: 'light_mode' },
+    { value: Theme.Dark, label: 'Dark', icon: 'dark_mode' },
+    { value: Theme.System, label: 'System', icon: 'routine' },
+  ];
   uiService = inject(UiService)
 
   selectedCurrency = ''
@@ -57,6 +57,8 @@ export class SettingsDialogComponent implements OnInit{
   readonly driveStatus = signal<DriveStatus | undefined>(undefined);
   readonly driveBusy = signal(false);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly data = inject<{ section?: 'drive' }>(MAT_DIALOG_DATA, { optional: true });
+  private readonly driveSection = viewChild('driveSection', { read: ElementRef<HTMLElement> });
 
   private async refreshDriveStatus(): Promise<void> {
     try {
@@ -94,6 +96,12 @@ export class SettingsDialogComponent implements OnInit{
   }
 
   ngOnInit(): void {
+    if (this.data?.section === 'drive') {
+      this.dialogRef.afterOpened().pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => {
+        this.driveSection()?.nativeElement.scrollIntoView({ block: 'start', inline: 'nearest' });
+      });
+    }
+
     if (this.drive) {
       void this.refreshDriveStatus();
       const timer = setInterval(() => void this.refreshDriveStatus(), 1000);

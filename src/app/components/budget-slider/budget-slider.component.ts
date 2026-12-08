@@ -1,3 +1,4 @@
+import { GlassSwitchBarDirective } from '../../base-components/glass-switch-bar.directive';
 import { formatDateToYYYYMM } from '../../utils/utils';
 import { changeRecurringLimit, recurringLimit } from '../../utils/budget-limits';
 import {SettingsService} from '../../services/settings.service';
@@ -51,7 +52,7 @@ import { v4 as uuid } from 'uuid';
         MatExpansionModule,
         MatProgressSpinnerModule,
         MatCardModule,
-        MatButtonToggleModule
+        MatButtonToggleModule, GlassSwitchBarDirective
     ],
     templateUrl: './budget-slider.component.html',
     styleUrl: './budget-slider.component.scss',

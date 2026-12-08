@@ -4,12 +4,17 @@
     <button mat-icon-button type="button" class="app-navbar-expand" aria-label="Expand toolbar">
         <mat-icon>expand_more</mat-icon>
     </button>
-    <div class="app-navbar-start flex flex-wrap items-center gap-2 [.mac-title-bar_&]:ml-(--navbar-native-controls-width)">
+    <div class="app-navbar-start flex items-center gap-2 [.mac-title-bar_&]:ml-(--navbar-native-controls-width)">
         @if (showBackButton) {
             <button mat-button class="app-navbar-island" (click)="navigateBack()">
                 <mat-icon>arrow_back_ios</mat-icon>
                 {{ backLabel }}
             </button>
+        }
+        @if (syncWarning(); as warning) {
+            <button type="button" class="app-navbar-sync-warning" [title]="warning.message"
+                    [attr.aria-label]="warning.label + '. Open Google Drive settings'"
+                    (click)="$event.stopPropagation(); dialogService.openSettingsDialog('drive')">{{ warning.label }}</button>
         }
         <!-- @if (showLogo) {
             <div class="app-navbar-logo max-[36rem]:hidden!">

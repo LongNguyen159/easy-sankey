@@ -4,13 +4,14 @@
 
 .chart-view-controls {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   justify-items: center;
   align-items: center;
 }
 
 @container (min-width: 34rem) {
   .chart-view-controls {
-    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr) max-content minmax(0, 1fr);
   }
 
   mat-button-toggle-group {

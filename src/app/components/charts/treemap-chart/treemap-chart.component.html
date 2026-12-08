@@ -1,9 +1,10 @@
 
 <div class="flex flex-col w-full items-center justify-center gap-2" [class.py-4]="!chartType || actionsPosition === 'top'">
     @if (!chartType) {
-        <mat-button-toggle-group aria-label="Tree Map & Sunburst toggle" hideSingleSelectionIndicator (change)="toggleChartType()" [value]="currentChartType">
-            <mat-button-toggle value="treemap">Tree Map</mat-button-toggle>
-            <mat-button-toggle value="sunburst">Sunburst</mat-button-toggle>
+        <mat-button-toggle-group appGlassSwitchBar
+            aria-label="Tree Map & Sunburst toggle" hideSingleSelectionIndicator (change)="toggleChartType()" [value]="currentChartType">
+            <mat-button-toggle disableRipple value="treemap">Tree Map</mat-button-toggle>
+            <mat-button-toggle disableRipple value="sunburst">Sunburst</mat-button-toggle>
         </mat-button-toggle-group>
     }
     @if (actionsPosition == 'top') {

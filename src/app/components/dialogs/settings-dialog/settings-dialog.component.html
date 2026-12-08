@@ -1,222 +1,154 @@
-<div class="mb-4 flex flex-row items-center justify-between pr-6 w-full">
-  <h2 mat-dialog-title class="font-bold! text-xl">
-    Settings
-  </h2>
-  <button mat-icon-button aria-label="Close settings dialog" class="flex! flex-row items-center" [mat-dialog-close]="true">
+<header class="settings-header">
+  <h2 mat-dialog-title>Settings</h2>
+  <button mat-icon-button aria-label="Close settings" mat-dialog-close>
     <mat-icon>close</mat-icon>
   </button>
-</div>
-<mat-dialog-content class="mat-typography">
-  <div class="flex flex-col gap-6">
-    <mat-card appearance="outlined">
-      <mat-card-header class="mb-4">
-        <mat-card-title>Appearance</mat-card-title>
-      </mat-card-header>
-      <mat-card-content>
-        <mat-radio-group
-          aria-label="Select an option"
-          [(ngModel)]="selectedTheme"
-          (ngModelChange)="applySelectedTheme(selectedTheme)"
-          class="flex flex-row w-full justify-around no-selector-centered-radio"
-          color="primary"
-          >
-          <!-- RADIO BUTTON FOR LIGHT THEME -->
-          <mat-radio-button
-            [value]="theme.Light"
-                        [ngClass]="{
-                            'highlighted-dark': selectedTheme === theme.Light && colorService.isDarkMode(), 
-                            'highlighted-light': selectedTheme === theme.Light && !colorService.isDarkMode()
-                        }"
-            class="flex flex-col items-center square-radio-label"
-            labelPosition="before"
-            (click)="applySelectedTheme(theme.Light)"
-            >
-            <!-- RADIO LABEL -->
-            <div class="flex flex-col gap-2 items-center h-full justify-center">
-              <div class="flex flex-row justify-center items-center">
-                <mat-icon fontSet="material-symbols-outlined" class="m-0!">light_mode</mat-icon>
-              </div>
-              <span>Light</span>
-            </div>
-          </mat-radio-button>
+</header>
 
-          <!-- RADIO BUTTON FOR DARK THEME -->
-          <mat-radio-button
-            [value]="theme.Dark"
-                        [ngClass]="{
-                            'highlighted-dark': selectedTheme === theme.Dark && colorService.isDarkMode(), 
-                            'highlighted-light': selectedTheme === theme.Dark && !colorService.isDarkMode()
-                        }"
-            class="flex flex-col items-center square-radio-label"
-            labelPosition="before"
-            (click)="applySelectedTheme(theme.Dark)"
-            >
-            <!-- RADIO LABEL -->
-            <div class="flex flex-col gap-2 items-center h-full justify-center">
-              <div class="flex flex-row justify-center items-center">
-                <mat-icon fontSet="material-symbols-outlined" class="m-0!">dark_mode</mat-icon>
-              </div>
-              <span>Dark</span>
-            </div>
-          </mat-radio-button>
+<mat-dialog-content class="settings-content">
+  <div class="settings-preferences">
+    <section class="settings-card" aria-labelledby="settings-appearance-label">
+      <h3 id="settings-appearance-label" class="settings-card-title">
+        <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">palette</mat-icon>
+        Appearance
+      </h3>
+      <mat-button-toggle-group class="settings-segments" appGlassSwitchBar aria-labelledby="settings-appearance-label"
+                               [value]="selectedTheme" (change)="applySelectedTheme($event.value)" hideSingleSelectionIndicator>
+        @for (option of themeOptions; track option.value) {
+          <mat-button-toggle disableRipple [value]="option.value">
+            <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">{{ option.icon }}</mat-icon>
+            {{ option.label }}
+          </mat-button-toggle>
+        }
+      </mat-button-toggle-group>
+    </section>
 
-          <!-- RADIO BUTTON FOR SYSTEMS THEME -->
-          <mat-radio-button
-            [value]="theme.System"
-                        [ngClass]="{
-                            'highlighted-dark': selectedTheme === theme.System && colorService.isDarkMode(), 
-                            'highlighted-light': selectedTheme === theme.System && !colorService.isDarkMode()
-                        }"
-            class="flex flex-col items-center square-radio-label"
-            labelPosition="before"
-            (click)="applySelectedTheme(theme.System)"
-            >
-            <!-- RADIO LABEL -->
-            <div class="flex flex-col gap-2 items-center h-full justify-center">
-              <div class="flex flex-row justify-center items-center">
-                <mat-icon fontSet="material-symbols-outlined" class="m-0!">routine</mat-icon>
-              </div>
-              <span>System</span>
-            </div>
-          </mat-radio-button>
-        </mat-radio-group>
-      </mat-card-content>
-    </mat-card>
-
-    <mat-card appearance="outlined">
-      <mat-card-header class="mb-4">
-        <mat-card-title>Currency</mat-card-title>
-      </mat-card-header>
-      <mat-card-content>
-        <div class="flex flex-col justify-center items-start">
-          <p class="mb-6!">
-            Select the currency you want to use in the application.
-          </p>
-          <mat-form-field appearance="outline">
-            <!-- <mat-label>Currency</mat-label> -->
-            <mat-select
-              [(value)]="selectedCurrency"
-              (selectionChange)="applySelectedCurrency(selectedCurrency)"
-              >
-              @for (currency of availableCurrencies; track currency) {
-                <mat-option [value]="currency">
-                  {{ currency }}
-                </mat-option>
-              }
-            </mat-select>
-          </mat-form-field>
-        </div>
-      </mat-card-content>
-    </mat-card>
-
-    @if (drive) {
-      <mat-card appearance="outlined">
-        <mat-card-header class="mb-4">
-          <mat-card-title>Google Drive</mat-card-title>
-        </mat-card-header>
-        <mat-card-content>
-          @if (driveStatus(); as status) {
-            @let busy = driveBusy() || status.busy;
-            @let canReview = (status.phase === 'setup' || status.phase === 'conflict') && status.snapshots.length === 1;
-            @let canExport = status.snapshots.length > 0 &&
-              (status.phase === 'setup' || status.phase === 'conflict' || status.phase === 'invalid');
-            <div class="flex flex-wrap items-center justify-between gap-4">
-              <div class="flex min-w-0 flex-1 items-start gap-3">
-                <mat-icon class="mt-0.5 shrink-0" aria-hidden="true">
-                  {{ status.phase === 'synced' ? 'cloud_done' :
-                    canReview || status.phase === 'missing' || status.phase === 'invalid' ? 'cloud_off' : 'cloud' }}
-                </mat-icon>
-                <div class="min-w-0">
-                  @if (status.email) {
-                    <p class="mb-0! break-all font-medium">{{ status.email }}</p>
-                  }
-                  <p class="mb-0! text-sm" aria-live="polite">
-                    @if (status.phase === 'disconnected') {
-                      Sync your data automatically across devices.
-                    } @else if (status.phase === 'synced') {
-                      Synced automatically
-                    } @else {
-                      {{ status.message }}
-                    }
-                  </p>
-                  @if (status.lastTransfer; as transfer) {
-                    <p class="mb-0! text-sm">
-                      Last synced: {{ transfer.at | date:'medium' }} ({{ transfer.direction }})
-                    </p>
-                  }
-                </div>
-              </div>
-
-              <div class="flex flex-wrap items-center gap-1">
-                @if (status.phase === 'disconnected' || status.phase === 'auth' || status.phase === 'config' ||
-                    (!status.email && status.phase !== 'connecting')) {
-                  <button mat-flat-button [disabled]="busy" (click)="driveAction('connect')">
-                    {{ status.phase === 'auth' || status.email ? 'Reconnect' : 'Connect Google Drive' }}
-                  </button>
-                } @else if (canReview) {
-                  <button mat-flat-button [disabled]="busy" (click)="driveAction('review')">Review changes</button>
-                } @else if (status.phase === 'ignored') {
-                  <button mat-flat-button [disabled]="busy" (click)="driveAction('now')">Resume sync</button>
-                } @else if (status.phase === 'missing') {
-                  <button mat-flat-button [disabled]="busy" (click)="driveAction('recreate')">Recreate backup</button>
-                } @else if (status.phase === 'invalid' || status.phase === 'drive' || status.phase === 'error') {
-                  <button mat-stroked-button [disabled]="busy" (click)="driveAction('now')">Try again</button>
-                }
-
-                @if (status.email || status.phase === 'auth') {
-                  <button mat-icon-button [matMenuTriggerFor]="driveActions" [disabled]="driveBusy()"
-                          aria-label="Google Drive options">
-                    <mat-icon>more_vert</mat-icon>
-                  </button>
-                  <mat-menu #driveActions="matMenu">
-                    @if (status.email && status.phase !== 'auth' && status.phase !== 'ignored') {
-                      <button mat-menu-item [disabled]="busy" (click)="driveAction('now')">
-                        <mat-icon>sync</mat-icon>
-                        <span>Sync now</span>
-                      </button>
-                    }
-                    @if (canExport) {
-                      <button mat-menu-item (click)="exportData()">
-                        <mat-icon>download</mat-icon>
-                        <span>Export device copy</span>
-                      </button>
-                      @for (snapshot of status.snapshots; track snapshot.id) {
-                        <button mat-menu-item [disabled]="busy" (click)="driveAction('export', snapshot.id)">
-                          <mat-icon>cloud_download</mat-icon>
-                          <span>Export Drive copy{{ status.snapshots.length > 1 ? ' · ' + (snapshot.createdTime | date:'short') : '' }}</span>
-                        </button>
-                      }
-                    }
-                    <button mat-menu-item [disabled]="busy" (click)="driveAction('disconnect')">
-                      <mat-icon>link_off</mat-icon>
-                      <span>Disconnect</span>
-                    </button>
-                  </mat-menu>
-                }
-              </div>
-            </div>
-          }
-        </mat-card-content>
-      </mat-card>
-    }
-
-    <mat-card appearance="outlined">
-      <mat-card-header class="mb-4">
-        <mat-card-title>App data</mat-card-title>
-      </mat-card-header>
-      <mat-card-content>
-        <div class="flex flex-col items-start gap-4">
-          <p class="mb-0!">Download a full JSON backup or restore one from another Easy Sankey instance.</p>
-          <div class="flex flex-wrap gap-2">
-            <button mat-stroked-button (click)="exportData()">Export full backup</button>
-            <button mat-stroked-button (click)="backupFile.click()" [disabled]="importing">Import full backup</button>
-            <input #backupFile type="file" accept=".json,application/json" hidden (change)="importData(backupFile)">
-          </div>
-          <button class="app-button-warn" mat-stroked-button (click)="clearLocalStorage()" [disabled]="importing">
-            Erase all data
-          </button>
-        </div>
-      </mat-card-content>
-    </mat-card>
+    <section class="settings-card" aria-labelledby="settings-currency-label">
+      <h3 id="settings-currency-label" class="settings-card-title">
+        <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">payments</mat-icon>
+        Currency
+      </h3>
+      <mat-select class="settings-currency app-glass" aria-labelledby="settings-currency-label"
+                  [value]="selectedCurrency" (selectionChange)="applySelectedCurrency($event.value)">
+        @for (currency of availableCurrencies; track currency) {
+          <mat-option [value]="currency">{{ currency }}</mat-option>
+        }
+      </mat-select>
+    </section>
   </div>
+
+  @if (drive) {
+    <section #driveSection id="settings-drive" class="settings-card" tabindex="-1"
+             aria-labelledby="settings-drive-title">
+      <h3 id="settings-drive-title" class="settings-card-title">
+        <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">cloud</mat-icon>
+        Google Drive
+      </h3>
+      @if (driveStatus(); as status) {
+        @let busy = driveBusy() || status.busy;
+        @let canReview = (status.phase === 'setup' || status.phase === 'conflict') && status.snapshots.length === 1;
+        @let canExport = status.snapshots.length > 0 &&
+          (status.phase === 'setup' || status.phase === 'conflict' || status.phase === 'invalid');
+        <div class="settings-row">
+          <div class="settings-drive-details" aria-live="polite">
+            <p class="settings-label">
+              @switch (status.phase) {
+                @case ('disconnected') { Drive disconnected }
+                @case ('synced') { Synced automatically }
+                @default { {{ status.message }} }
+              }
+            </p>
+            @if (status.phase === 'disconnected') {
+              <p class="settings-description">Sync your data automatically across devices.</p>
+            }
+            @if (status.email) {
+              <p class="settings-description" data-sensitive-data>{{ status.email }}</p>
+            }
+            @if (status.lastTransfer; as transfer) {
+              <p class="settings-description">
+                Last synced: {{ transfer.at | date:'medium' }} ({{ transfer.direction }})
+              </p>
+            }
+          </div>
+          <div class="settings-actions">
+            @if (status.phase === 'disconnected' || status.phase === 'auth' || status.phase === 'config' ||
+                (!status.email && status.phase !== 'connecting')) {
+              <button mat-flat-button [disabled]="busy" (click)="driveAction('connect')">
+                {{ status.phase === 'auth' || status.email ? 'Reconnect' : 'Connect Google Drive' }}
+              </button>
+            } @else if (canReview) {
+              <button mat-flat-button [disabled]="busy" (click)="driveAction('review')">Review changes</button>
+            } @else if (status.phase === 'ignored') {
+              <button mat-flat-button [disabled]="busy" (click)="driveAction('now')">Resume sync</button>
+            } @else if (status.phase === 'missing') {
+              <button mat-flat-button [disabled]="busy" (click)="driveAction('recreate')">Recreate backup</button>
+            } @else if (status.phase === 'invalid' || status.phase === 'drive' || status.phase === 'error') {
+              <button mat-stroked-button [disabled]="busy" (click)="driveAction('now')">Try again</button>
+            }
+
+            @if (status.email || status.phase === 'auth') {
+              <button mat-icon-button [matMenuTriggerFor]="driveActions" [disabled]="driveBusy()"
+                      aria-label="Google Drive options">
+                <mat-icon>more_vert</mat-icon>
+              </button>
+              <mat-menu #driveActions="matMenu">
+                @if (status.email && status.phase !== 'auth' && status.phase !== 'ignored') {
+                  <button mat-menu-item [disabled]="busy" (click)="driveAction('now')">
+                    <mat-icon>sync</mat-icon>
+                    <span>Sync now</span>
+                  </button>
+                }
+                @if (canExport) {
+                  <button mat-menu-item (click)="exportData()">
+                    <mat-icon>download</mat-icon>
+                    <span>Export device copy</span>
+                  </button>
+                  @for (snapshot of status.snapshots; track snapshot.id) {
+                    <button mat-menu-item [disabled]="busy" (click)="driveAction('export', snapshot.id)">
+                      <mat-icon>cloud_download</mat-icon>
+                      <span>Export Drive copy{{ status.snapshots.length > 1 ? ' · ' + (snapshot.createdTime | date:'short') : '' }}</span>
+                    </button>
+                  }
+                }
+                <button mat-menu-item [disabled]="busy" (click)="driveAction('disconnect')">
+                  <mat-icon>link_off</mat-icon>
+                  <span>Disconnect</span>
+                </button>
+              </mat-menu>
+            }
+          </div>
+        </div>
+      } @else {
+        <div class="settings-row" role="status">Sync status unavailable.</div>
+      }
+    </section>
+  }
+
+  <section class="settings-card" aria-labelledby="settings-data-title">
+    <h3 id="settings-data-title" class="settings-card-title">
+      <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">inventory_2</mat-icon>
+      App data
+    </h3>
+    <div class="settings-row">
+      <p class="settings-description">Save or restore a full JSON backup.</p>
+      <div class="settings-actions">
+        <button mat-stroked-button (click)="exportData()" aria-label="Export full backup">
+          <mat-icon fontSet="material-symbols-outlined">download</mat-icon>
+          Export
+        </button>
+        <button mat-stroked-button (click)="backupFile.click()" [disabled]="importing"
+                aria-label="Import full backup">
+          <mat-icon fontSet="material-symbols-outlined">upload</mat-icon>
+          Import
+        </button>
+        <input #backupFile type="file" accept=".json,application/json" hidden (change)="importData(backupFile)">
+      </div>
+    </div>
+    <div class="settings-danger">
+      <button class="app-button-warn" mat-button (click)="clearLocalStorage()" [disabled]="importing">
+        <mat-icon fontSet="material-symbols-outlined">delete</mat-icon>
+        Erase all data
+      </button>
+    </div>
+  </section>
 </mat-dialog-content>

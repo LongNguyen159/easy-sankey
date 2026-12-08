@@ -63,13 +63,13 @@
 }
 <div class="chart-view-switcher">
     <div class="chart-view-controls gap-2 pt-2 pb-8">
-        <mat-button-toggle-group hideSingleSelectionIndicator
+        <mat-button-toggle-group appGlassSwitchBar hideSingleSelectionIndicator
             [attr.aria-label]="chartTitle + ' chart group'"
             [value]="chartGroup" (change)="setChartGroup($event.value)">
-            <mat-button-toggle value="pie">Pie</mat-button-toggle>
-            <mat-button-toggle value="bars">Bars</mat-button-toggle>
+            <mat-button-toggle disableRipple value="pie">Pie</mat-button-toggle>
+            <mat-button-toggle disableRipple value="bars">Bars</mat-button-toggle>
             @if (showBreakdown) {
-                <mat-button-toggle value="breakdown">Breakdown</mat-button-toggle>
+                <mat-button-toggle disableRipple value="breakdown">Breakdown</mat-button-toggle>
             }
         </mat-button-toggle-group>
         <div class="chart-view-options flex h-10 items-center justify-center">

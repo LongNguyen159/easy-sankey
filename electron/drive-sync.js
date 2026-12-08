@@ -69,7 +69,7 @@ function createDriveSync({ database, drive, confirmAccount, saveRecovery, export
       } catch (error) {
         if (stop.signal.aborted) return status;
         if (error instanceof DriveError) {
-          set(error.kind === 'retry' ? 'waiting' : error.kind, error.message, status.snapshots);
+          set(error.kind, error.message, status.snapshots);
           if (error.kind === 'retry') schedule(Math.min(60000, retryBase * 2 ** failures++));
         } else if (error.message?.startsWith('CONFLICT:')) {
           set('waiting', 'Local data changed during sync. Checking again.');

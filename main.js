@@ -24,9 +24,9 @@ if (development && !storageSmoke) {
 
 // Keep diagnostics outside the renderer: DevTools disappears with a crashed page.
 const diagnosticPath = path.join(app.getPath('userData'), 'electron-diagnostics.log');
-function logDiagnostic(event, details = {}) {
+function logDiagnostic(event, details = {}, fileOnly = false) {
   const line = `${new Date().toISOString()} ${event} ${JSON.stringify({ ...details, mainPid: process.pid })}\n`;
-  console.error(line.trimEnd());
+  if (!fileOnly) console.error(line.trimEnd());
   try {
     const fs = require('node:fs');
     fs.mkdirSync(path.dirname(diagnosticPath), { recursive: true });
@@ -172,7 +172,7 @@ function createWindow() {
     resizable: true,     // Allow resizing the window (optional)
   });
 
-  monitorRenderer(win.webContents);
+  monitorRenderer(win);
   win.webContents.on('preload-error', (_event, preloadPath, error) => {
     logDiagnostic('preload-error', { preloadPath, message: error.message, stack: error.stack });
   });
@@ -207,14 +207,78 @@ function createWindow() {
   });
 }
 
-function monitorRenderer(contents) {
+function monitorRenderer(window) {
+  const contents = window.webContents;
   const windowContext = { webContentsId: contents.id };
   let rendererPid;
   let unresponsiveSince;
   let sampleTimer;
-  const hangContext = () => ({
+  const browserInput = { pointerDowns: 0, keyDowns: 0 };
+  let rendererInput = null;
+  let windowState = null;
+  let lastHeartbeat;
+  let heartbeatMissing = false;
+  let lastActivityReport = performance.now();
+  const activityContext = () => ({
     ...windowContext,
     rendererPid,
+    browserInput,
+    rendererInput,
+    windowState,
+    focused: window.isFocused(),
+    heartbeatAgeMs: lastHeartbeat === undefined ? undefined : Math.round(performance.now() - lastHeartbeat),
+  });
+  const resetHeartbeat = () => {
+    lastHeartbeat = rendererPid === undefined ? undefined : performance.now();
+    heartbeatMissing = false;
+  };
+  const heartbeatTimer = setInterval(() => {
+    if (!window.isFocused() || lastHeartbeat === undefined) return;
+    const now = performance.now();
+    if (now - lastHeartbeat >= 18000 && !heartbeatMissing) {
+      heartbeatMissing = true;
+      logDiagnostic('renderer-heartbeat-missing', activityContext());
+    }
+    if (now - lastActivityReport >= 30000) {
+      lastActivityReport = now;
+      logDiagnostic('window-activity', activityContext(), true);
+    }
+  }, 5000);
+  heartbeatTimer.unref();
+  powerMonitor.on('resume', resetHeartbeat);
+  for (const event of ['focus', 'blur']) {
+    window.on(event, () => {
+      logDiagnostic(`window-${event}`, activityContext(), true);
+      resetHeartbeat();
+    });
+  }
+  contents.on('before-mouse-event', (_event, input) => {
+    if (input.type === 'mouseDown') browserInput.pointerDowns++;
+  });
+  contents.on('before-input-event', (_event, input) => {
+    if (input.type === 'keyDown') browserInput.keyDowns++;
+  });
+  contents.ipc.on('diagnostics:window-state', (event, state) => {
+    if (event.senderFrame !== contents.mainFrame) return;
+    windowState = {
+      dragSurface: state?.dragSurface === true,
+      searchFocused: state?.searchFocused === true,
+      searchExpanded: state?.searchExpanded === true,
+      overlayOpen: state?.overlayOpen === true,
+    };
+    logDiagnostic('window-input-state', activityContext(), true);
+  });
+  contents.ipc.on('diagnostics:renderer-heartbeat', (event, counts) => {
+    if (event.senderFrame !== contents.mainFrame) return;
+    const { pointerDowns, keyDowns } = counts || {};
+    if (!Number.isSafeInteger(pointerDowns) || !Number.isSafeInteger(keyDowns)) return;
+    rendererInput = { pointerDowns, keyDowns };
+    if (heartbeatMissing) logDiagnostic('renderer-heartbeat-restored', activityContext());
+    lastHeartbeat = performance.now();
+    heartbeatMissing = false;
+  });
+  const hangContext = () => ({
+    ...activityContext(),
     unresponsiveMs: unresponsiveSince === undefined
       ? undefined
       : Math.round(performance.now() - unresponsiveSince),
@@ -232,6 +296,10 @@ function monitorRenderer(contents) {
 
   contents.on('did-finish-load', () => {
     rendererPid = contents.getOSProcessId();
+    resetHeartbeat();
+    rendererInput = null;
+    browserInput.pointerDowns = 0;
+    browserInput.keyDowns = 0;
     logDiagnostic('renderer-loaded', { ...windowContext, rendererPid });
   });
   contents.on('unresponsive', () => {
@@ -250,8 +318,13 @@ function monitorRenderer(contents) {
     logDiagnostic('render-process-gone', { ...hangContext(), ...details });
     stopSampling();
     rendererPid = undefined;
+    resetHeartbeat();
   });
-  contents.once('destroyed', stopSampling);
+  contents.once('destroyed', () => {
+    stopSampling();
+    clearInterval(heartbeatTimer);
+    powerMonitor.removeListener('resume', resetHeartbeat);
+  });
 }
 
 // Auto-update logic

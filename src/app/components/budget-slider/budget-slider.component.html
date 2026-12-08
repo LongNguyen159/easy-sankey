@@ -188,9 +188,10 @@
                         </mat-form-field>
 
                         <div class="flex items-center mb-4 ml-2">
-                            <mat-button-toggle-group formControlName="savingsType" aria-label="Savings Type Toggle">
-                                <mat-button-toggle value="absolute">Absolute ({{ currencyService.getCurrencySymbol() }}) </mat-button-toggle>
-                              <mat-button-toggle value="relative">Relative (%)</mat-button-toggle>
+                            <mat-button-toggle-group appGlassSwitchBar
+                                formControlName="savingsType" aria-label="Savings Type Toggle" hideSingleSelectionIndicator>
+                                <mat-button-toggle disableRipple value="absolute">Absolute ({{ currencyService.getCurrencySymbol() }}) </mat-button-toggle>
+                              <mat-button-toggle disableRipple value="relative">Relative (%)</mat-button-toggle>
                             </mat-button-toggle-group>
                         </div>
                     </div>
@@ -251,9 +252,10 @@
                             </mat-form-field>
 
                             <div class="flex items-center mb-4 ml-2">
-                                <mat-button-toggle-group formControlName="savingsType" aria-label="Savings Type Toggle">
-                                  <mat-button-toggle value="absolute">Absolute ({{ currencyService.getCurrencySymbol() }}) </mat-button-toggle>
-                                  <mat-button-toggle value="relative">Relative (%)</mat-button-toggle>
+                                <mat-button-toggle-group appGlassSwitchBar
+                                formControlName="savingsType" aria-label="Savings Type Toggle" hideSingleSelectionIndicator>
+                                  <mat-button-toggle disableRipple value="absolute">Absolute ({{ currencyService.getCurrencySymbol() }}) </mat-button-toggle>
+                                  <mat-button-toggle disableRipple value="relative">Relative (%)</mat-button-toggle>
                                 </mat-button-toggle-group>
                             </div>
                         </div>

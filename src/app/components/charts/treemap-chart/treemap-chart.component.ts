@@ -1,3 +1,4 @@
+import { GlassSwitchBarDirective } from '../../../base-components/glass-switch-bar.directive';
 import { Component, effect, inject, Input, OnChanges, OnInit, SimpleChanges, ChangeDetectionStrategy } from '@angular/core';
 import { EChartsOption } from 'echarts';
 import { NgxEchartsDirective } from 'ngx-echarts';
@@ -16,7 +17,7 @@ import { BaseChartComponent } from '../../../base-components/base-chart/base-cha
     selector: 'app-treemap-chart',
     imports: [NgxEchartsDirective,
         MatButtonModule,
-        MatButtonToggleModule,
+        MatButtonToggleModule, GlassSwitchBarDirective,
         MatIconModule,
         MatTooltipModule
     ],

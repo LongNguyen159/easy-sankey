@@ -1,3 +1,4 @@
+import { GlassSwitchBarDirective } from '../../base-components/glass-switch-bar.directive';
 import { A11yModule } from '@angular/cdk/a11y';
 import { OverlayModule } from '@angular/cdk/overlay';
 import { calculateMonth, savingsRate } from '../../utils/month-calculation';
@@ -38,7 +39,7 @@ import { PredictService } from '../../services/predict.service';
 @Component({
     selector: 'app-storage-manager',
     imports: [A11yModule, OverlayModule, FormsModule, MatFormFieldModule, MatIconModule, CommonModule, ReactiveFormsModule, NgxMatSelectSearchModule,
-        MatSelectModule, SavingsAndSurplusLineChartComponent, MatButtonModule, MatButtonToggleModule, MatDialogModule,
+        MatSelectModule, SavingsAndSurplusLineChartComponent, MatButtonModule, MatButtonToggleModule, GlassSwitchBarDirective, MatDialogModule,
         MatSlideToggleModule,
         MatTooltipModule,
         TreemapChartComponent,
