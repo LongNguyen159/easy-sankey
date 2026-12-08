@@ -28,6 +28,11 @@
     box-shadow: var(--app-glass-shadow);
 }
 
+@mixin switch-highlight {
+    @include pill-surface(var(--app-glass-highlight-tint));
+    box-shadow: inset 0 1px 0 var(--app-glass-sheen);
+}
+
 .app-glass,
 .app-glass-switch-bar {
     @include light-palette;
@@ -68,7 +73,7 @@
     ));
 
     &[data-glass-highlight]::before {
-        @include pill-surface(var(--app-glass-highlight-tint));
+        @include switch-highlight;
 
         content: '';
         position: absolute;
@@ -98,7 +103,7 @@
         border-radius: 9999px;
 
         &.mat-button-toggle-checked {
-            @include pill-surface(var(--app-glass-highlight-tint));
+            @include switch-highlight;
         }
 
         &:is(.mat-button-toggle-checked, :active) {
