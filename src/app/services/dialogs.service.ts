@@ -24,7 +24,9 @@ export class DialogsService {
   }
 
   openSettingsDialog() {
+    if (this.dialog.getDialogById('settings')) return;
     this.dialog.open(SettingsDialogComponent, {
+        id: 'settings',
         width: '45rem',
         maxWidth: '98vw',
         height: '35rem',

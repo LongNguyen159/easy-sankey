@@ -1,3 +1,4 @@
+const {EventEmitter}=require('node:events');
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const {mkdtempSync,rmSync}=require('node:fs');
@@ -12,19 +13,19 @@ test('database bridge authorizes only the application main frame and validates r
   const mainFrame={url:pathToFileURL(join(process.cwd(),'dist/easy-sankey/browser/index.html')).href+'#/storage'};
   const webContents={mainFrame};
   const event={sender:webContents,senderFrame:mainFrame};
-  api=registerDatabaseApi({app:{getPath:()=>directory,getAppPath:()=>process.cwd()},
+  api=registerDatabaseApi({app:Object.assign(new EventEmitter(),{getPath:()=>directory,getAppPath:()=>process.cwd()}),
    ipcMain:{handle:(key,value)=>handlers.set(key,value),removeHandler:key=>handlers.delete(key)},
    getWindow:()=>({webContents})});
-  assert.throws(()=>handlers.get('database:state:snapshot')({...event,sender:{}},{}),/Unauthorized/);
-  assert.throws(()=>handlers.get('database:state:snapshot')({...event,senderFrame:{url:mainFrame.url}},{}),/Unauthorized/);
-  assert.throws(()=>handlers.get('database:months:get')(event,'not-a-month'),/Invalid/);
+  await assert.rejects(()=>handlers.get('database:state:snapshot')({...event,sender:{}},{}),/Unauthorized/);
+  await assert.rejects(()=>handlers.get('database:state:snapshot')({...event,senderFrame:{url:mainFrame.url}},{}),/Unauthorized/);
+  await assert.rejects(()=>handlers.get('database:months:get')(event,'not-a-month'),/Invalid/);
   const initial=await handlers.get('database:state:snapshot')(event);
   assert.equal(initial.revision,0);
   const saved=(await handlers.get('database:months:save')(event,{month:'2025-04',lastUpdated:'-',entries:[],mode:'create'})).value;
   assert.equal(saved.month,'2025-04');
   assert.deepEqual(await handlers.get('database:months:list')(event),['2025-04']);
   mainFrame.url='https://example.com/';
-  assert.throws(()=>handlers.get('database:months:list')(event),/Unauthorized/);
+  await assert.rejects(()=>handlers.get('database:months:list')(event),/Unauthorized/);
  }finally{await api?.close();assert.equal(handlers.size,0);rmSync(directory,{recursive:true,force:true});}
 });
 
@@ -33,7 +34,7 @@ test('live development accepts only the configured loopback origin and is unavai
  const handlers=new Map();let api;
  const frame={url:'http://127.0.0.1:4200/index.html#/welcome'};
  const webContents={mainFrame:frame};
- const options={app:{isPackaged:false,getPath:()=>directory,getAppPath:()=>process.cwd()},
+ const options={app:Object.assign(new EventEmitter(),{isPackaged:false,getPath:()=>directory,getAppPath:()=>process.cwd()}),
   ipcMain:{handle:(key,value)=>handlers.set(key,value),removeHandler:key=>handlers.delete(key)},
   getWindow:()=>({webContents}),developmentURL:'http://127.0.0.1:4200/'};
  try{
@@ -42,8 +43,8 @@ test('live development accepts only the configured loopback origin and is unavai
   const event={sender:webContents,senderFrame:frame};
   assert.equal((await handlers.get('database:state:initialize')(event,{})).initialized,true);
   frame.url='http://localhost:4200/';
-  assert.throws(()=>handlers.get('database:state:snapshot')(event),/Unauthorized/);
+  await assert.rejects(()=>handlers.get('database:state:snapshot')(event),/Unauthorized/);
   frame.url='https://example.com/';
-  assert.throws(()=>handlers.get('database:state:snapshot')(event),/Unauthorized/);
+  await assert.rejects(()=>handlers.get('database:state:snapshot')(event),/Unauthorized/);
  }finally{await api?.close();rmSync(directory,{recursive:true,force:true});}
 });

@@ -15,10 +15,33 @@ import type {
   TrackingTarget,
 } from '../src/app/data/database';
 
+export interface DriveStatus {
+  phase: string;
+  message: string;
+  busy: boolean;
+  lastTransfer?: { direction: 'upload' | 'download'; at: string };
+  email?: string;
+  snapshots: { id: string; name: string; createdTime?: string }[];
+}
+
+interface DriveSync {
+  status(): DriveStatus;
+  connect(): Promise<unknown>;
+  disconnect(): Promise<unknown>;
+  ignore(): Promise<unknown>;
+  now(): Promise<unknown>;
+  download(id: string): Promise<unknown>;
+  recreate(): Promise<unknown>;
+  keepLocal(id: string): Promise<unknown>;
+  export(id: string): Promise<unknown>;
+}
+
 /** Existing JavaScript store stays private to the main process. */
 export interface Context {
   state: ReturnType<typeof openDatabase>;
   exportFile: () => Promise<boolean>;
+  drive: DriveSync;
+  acknowledgeDrivePull(id: string, ready: boolean): void;
 }
 export interface Operation<I, O> {
   channel: string;
@@ -116,6 +139,30 @@ export const operations = {
   >('status', 'Read startup and migration status.', none, ({ state }) =>
     state.crud.status(),
   ),
+  drive: {
+    status: operation<void, DriveStatus>('drive:status', 'Read Google Drive sync status.', none,
+      ({ drive }) => drive.status()),
+    connect: operation<void, void>('drive:connect', 'Connect Google Drive in the system browser.', none,
+      async ({ drive }) => { await drive.connect(); }),
+    disconnect: operation<void, void>('drive:disconnect', 'Disconnect Google Drive.', none,
+      async ({ drive }) => { await drive.disconnect(); }),
+    ignore: operation<void, void>('drive:ignore', 'Pause automatic sync on this device.', none,
+      async ({ drive }) => { await drive.ignore(); }),
+    now: operation<void, void>('drive:now', 'Check Google Drive and sync now.', none,
+      async ({ drive }) => { await drive.now(); }),
+    download: operation<{ id: string }, void>('drive:download', 'Accept the offered Drive snapshot.', id,
+      async ({ drive }, input) => { await drive.download(input.id); }),
+    recreate: operation<void, void>('drive:recreate', 'Upload a fresh backup after the Drive backup was deleted.', none,
+      async ({ drive }) => { await drive.recreate(); }),
+    keepLocal: operation<{ id: string }, void>('drive:keep-local', 'Replace the offered Drive copy with local data.', id,
+      async ({ drive }, input) => { await drive.keepLocal(input.id); }),
+    acknowledgePull: operation<{ id: string; ready: boolean }, void>(
+      'drive:acknowledge-pull', 'Confirm whether local editors are ready to apply Drive changes.',
+      input => id(input) && typeof input['ready'] === 'boolean',
+      (context, input) => context.acknowledgeDrivePull(input.id, input.ready)),
+    export: operation<{ id: string }, void>('drive:export', 'Export a selected Drive snapshot.', id,
+      async ({ drive }, input) => { await drive.export(input.id); }),
+  },
   settings: {
     list: operation<void, CommandResult<Record<string, unknown>>>(
       'settings:list',

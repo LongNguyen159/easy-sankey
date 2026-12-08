@@ -1,6 +1,6 @@
 import {DATABASE_CLIENT} from '../../../data/database';
 import { SessionStore } from '../../../services/session.service';
-import { Component, inject, OnInit, ViewEncapsulation, ChangeDetectionStrategy } from '@angular/core';
+import { Component, DestroyRef, inject, OnInit, signal, ViewEncapsulation, ChangeDetectionStrategy } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDialog, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
 import {MatCardModule} from '@angular/material/card';
@@ -8,6 +8,7 @@ import {MatRadioModule} from '@angular/material/radio';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ColorService, Theme } from '../../../services/color.service';
+import { MatMenuModule } from '@angular/material/menu';
 import { MatIconModule } from '@angular/material/icon';
 import { Router, RouterModule } from '@angular/router';
 import { UiService } from '../../../services/ui.service';
@@ -18,13 +19,15 @@ import { RestartDialogComponent } from '../restart-dialog/restart-dialog.compone
 import { CurrencyService } from '../../../services/currency.service';
 import { RoutePath } from '../../models';
 import { firstValueFrom } from 'rxjs';
+import type { DriveStatus } from '../../../../../electron/api';
+import { DriveAttentionDialogComponent } from '../drive-attention-dialog/drive-attention-dialog.component';
 import { readBackup } from '../../../utils/data-transfer';
 
 
 @Component({
     selector: 'app-settings-dialog',
     imports: [MatButtonModule, MatDialogModule, MatCardModule,
-        MatRadioModule, CommonModule, FormsModule, MatIconModule,
+        MatRadioModule, CommonModule, FormsModule, MatIconModule, MatMenuModule,
         RouterModule,
         MatFormFieldModule,
         MatSelectModule
@@ -50,14 +53,57 @@ export class SettingsDialogComponent implements OnInit{
   selectedCurrency = ''
   availableCurrencies: string[] = ['USD', 'EUR', 'VND'];
   importing = false;
+  readonly drive = window.electronAPI?.database?.drive;
+  readonly driveStatus = signal<DriveStatus | undefined>(undefined);
+  readonly driveBusy = signal(false);
+  private readonly destroyRef = inject(DestroyRef);
+
+  private async refreshDriveStatus(): Promise<void> {
+    try {
+      if (this.drive) this.driveStatus.set(await this.drive.status());
+    } catch {
+      this.driveStatus.set(undefined);
+    }
+  }
+
+  async driveAction(action: 'connect' | 'disconnect' | 'now' | 'review' | 'recreate' | 'export', id?: string): Promise<void> {
+    if (!this.drive || this.driveBusy()) return;
+    this.driveBusy.set(true);
+    try {
+      if (action === 'review' || action === 'recreate') {
+        await DriveAttentionDialogComponent.open(this.dialog);
+      } else if (action === 'disconnect') {
+        const confirmed = await firstValueFrom(this.uiService.openConfirmDialog({
+          title: 'Disconnect Google Drive?',
+          message: 'This device will stop syncing. Its data and the Drive backup will still be available.',
+          confirmLabel: 'Disconnect',
+          cancelLabel: 'Cancel',
+        }, 'min(30rem, 90vw)', 'auto'));
+        if (confirmed) await this.drive.disconnect();
+      } else if (action === 'export' && id) {
+        await this.drive.export({ id });
+      } else if (action === 'connect' || action === 'now') {
+        await this.drive[action]();
+      }
+    } catch {
+      this.uiService.showSnackBar('Could not complete the Google Drive action.');
+    } finally {
+      this.driveBusy.set(false);
+      await this.refreshDriveStatus();
+    }
+  }
 
   async ngOnInit(): Promise<void> {
+    if (this.drive) {
+      void this.refreshDriveStatus();
+      const timer = setInterval(() => void this.refreshDriveStatus(), 1000);
+      this.destroyRef.onDestroy(() => clearInterval(timer));
+    }
     this.selectedTheme = this.colorService.isManualThemeSet() ? (this.colorService.isDarkMode() ? Theme.Dark : Theme.Light) : Theme.System
     await this.applySelectedTheme(this.selectedTheme);
 
 
     this.selectedCurrency = this.currencyService.getSelectedCurrency();
-    await this.applySelectedCurrency(this.selectedCurrency);
   }
 
   /** On selection change, call apply theme */

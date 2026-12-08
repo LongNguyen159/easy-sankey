@@ -1,5 +1,5 @@
 import {SettingsService} from './services/settings.service';
-import { Component, inject, OnInit, Renderer2, ChangeDetectionStrategy } from '@angular/core';
+import { Component, DestroyRef, inject, NgZone, OnInit, Renderer2, ChangeDetectionStrategy } from '@angular/core';
 import { Router, RouterModule, RouterOutlet } from '@angular/router';
 import { MatMenuModule } from '@angular/material/menu';
 import { MatIconModule } from '@angular/material/icon';
@@ -9,6 +9,8 @@ import { ColorService } from './services/color.service';
 import { DataService } from './services/data.service';
 import { RoutePath } from './components/models';
 import { SessionStore } from './services/session.service';
+import { MatDialog } from '@angular/material/dialog';
+import { DriveAttentionDialogComponent } from './components/dialogs/drive-attention-dialog/drive-attention-dialog.component';
 import { UiService } from './services/ui.service';
 
 declare const SHOW_WHATS_NEW: boolean;
@@ -37,6 +39,17 @@ export class AppComponent implements OnInit {
     this.colorService.renderer = renderer;
     /** Retrieve theme from service to apply */
     this.colorService.applyStoredThemeSettings()
+    const electron = window.electronAPI;
+    if (electron?.onDriveNeedsAttention) {
+      const zone = inject(NgZone);
+      const dialog = inject(MatDialog);
+      const review = () => zone.run(() => {
+        void DriveAttentionDialogComponent.open(dialog).catch(() => {});
+      });
+      const dispose = electron.onDriveNeedsAttention(review);
+      void this.dataService.ready.then(review);
+      inject(DestroyRef).onDestroy(dispose);
+    }
   }
 
   async ngOnInit(): Promise<void> {

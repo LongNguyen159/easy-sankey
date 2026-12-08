@@ -52,6 +52,7 @@ export class FixCostInputComponent extends InputListComponent {
   protected readonly saveStatus = signal<'Saving…' | 'Saved' | ''>('');
   protected readonly section = signal<'fixed' | 'investments'>('fixed');
   private saveVersion = 0;
+  private unregisterTemplates?: () => unknown;
   protected sortOrder = resolveAmountSort(this.preferences.read('fixCostSort'));
   protected editingAmount?: { row: FormGroup; value: number };
   fixCostsInfoTooltip = 'Use "Apply Monthly Recurring" or "Update Monthly Recurring" in Edit Input to apply these templates to a month.'
@@ -62,16 +63,16 @@ export class FixCostInputComponent extends InputListComponent {
 
   override ngOnInit() {
     if (this.entryView === 'budget') this.entryView = 'costType';
-    this.initialFormState = [...this.linkArray.value]; // Store the initial form state
-
-
-    const fixedCosts = this.dataService.isDemo()
-      ? this.dataService.demoLinks.filter(item => item.isFixCost)
-      : this.dataService.retrieveFixCostsLinks();
-
-    for (const link of fixedCosts) {
-      this.linkArray.push(this._createLinkGroup({ ...link, isFixCost: true }), { emitEvent: false });
-    }
+    this.loadTemplates();
+    this.unregisterTemplates = this.dataService.registerEditor(async () => {
+      if (!this.templatesChanged()) return true;
+      if (!this.linkForm.valid) return false;
+      await this.saveTemplates();
+      return true;
+    });
+    this.dataService.driveRefreshed$.pipe(takeUntil(this.componentDestroyed$)).subscribe(() => {
+      if (!this.templatesChanged()) this.loadTemplates();
+    });
 
     this.linkForm.valueChanges.pipe(
       tap(() => {
@@ -82,10 +83,29 @@ export class FixCostInputComponent extends InputListComponent {
       debounceTime(250),
     ).subscribe(async () => {
      
-      if (this.linkForm.valid) {
+      if (this.linkForm.valid && this.templatesChanged()) {
         await this.saveTemplates();
       }
     })    
+  }
+
+  private loadTemplates(): void {
+    const links = this.dataService.isDemo()
+      ? this.dataService.demoLinks.filter(item => item.isFixCost)
+      : this.dataService.retrieveFixCostsLinks();
+    this.linkArray.clear({ emitEvent: false });
+    this.newEntries.clear();
+    for (const link of links) {
+      this.linkArray.push(this._createLinkGroup({ ...link, isFixCost: true }), { emitEvent: false });
+    }
+    this.initialFormState = this.linkArray.getRawValue() as UserDefinedLink[];
+    this.linkForm.markAsPristine();
+    this.editingAmount = undefined;
+    this.saveStatus.set('');
+  }
+
+  private templatesChanged(): boolean {
+    return JSON.stringify(this.linkArray.getRawValue()) !== JSON.stringify(this.initialFormState);
   }
 
   override addLink(): FormGroup {
@@ -183,25 +203,26 @@ export class FixCostInputComponent extends InputListComponent {
     const version = ++this.saveVersion;
     this.saveStatus.set('');
     if (!this.linkForm.valid) return;
-    const links = this.linkArray.value.map((link: UserDefinedLink) => ({ ...link, isFixCost: true }));
+    const current = this.linkArray.getRawValue() as UserDefinedLink[];
+    const links = current.map(link => ({ ...link, isFixCost: true }));
     this.saveStatus.set('Saving…');
     try {
       await this.fixedCosts.save(this.categoryService.clearMissingSources(links));
-      if (version === this.saveVersion) this.saveStatus.set('Saved');
+      if (version === this.saveVersion) {
+        this.initialFormState = current;
+        this.saveStatus.set('Saved');
+      }
     } finally {
       if (version === this.saveVersion && this.saveStatus() === 'Saving…') this.saveStatus.set('');
     }
   }
 
   override async ngOnDestroy(): Promise<void> {
+    this.unregisterTemplates?.();
     this.componentDestroyed$.next();
     this.componentDestroyed$.complete();
 
-    if (JSON.stringify(this.linkArray.value) === JSON.stringify(this.initialFormState)) {
-      return; // No changes, don't proceed
-    }
-
-    if (this.linkForm.valid) {
+    if (this.templatesChanged() && this.linkForm.valid) {
       await this.saveTemplates();
     }
   }

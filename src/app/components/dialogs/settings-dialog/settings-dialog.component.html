@@ -109,6 +109,97 @@
       </mat-card-content>
     </mat-card>
 
+    @if (drive) {
+      <mat-card appearance="outlined">
+        <mat-card-header class="mb-4">
+          <mat-card-title>Google Drive</mat-card-title>
+        </mat-card-header>
+        <mat-card-content>
+          @if (driveStatus(); as status) {
+            @let busy = driveBusy() || status.busy;
+            @let canReview = (status.phase === 'setup' || status.phase === 'conflict') && status.snapshots.length === 1;
+            @let canExport = status.snapshots.length > 0 &&
+              (status.phase === 'setup' || status.phase === 'conflict' || status.phase === 'invalid');
+            <div class="flex flex-wrap items-center justify-between gap-4">
+              <div class="flex min-w-0 flex-1 items-start gap-3">
+                <mat-icon class="mt-0.5 shrink-0" aria-hidden="true">
+                  {{ status.phase === 'synced' ? 'cloud_done' :
+                    canReview || status.phase === 'missing' || status.phase === 'invalid' ? 'cloud_off' : 'cloud' }}
+                </mat-icon>
+                <div class="min-w-0">
+                  @if (status.email) {
+                    <p class="mb-0! break-all font-medium">{{ status.email }}</p>
+                  }
+                  <p class="mb-0! text-sm" aria-live="polite">
+                    @if (status.phase === 'disconnected') {
+                      Sync your data automatically across devices.
+                    } @else if (status.phase === 'synced') {
+                      Synced automatically
+                    } @else {
+                      {{ status.message }}
+                    }
+                  </p>
+                  @if (status.lastTransfer; as transfer) {
+                    <p class="mb-0! text-sm">
+                      Last synced: {{ transfer.at | date:'medium' }} ({{ transfer.direction }})
+                    </p>
+                  }
+                </div>
+              </div>
+
+              <div class="flex flex-wrap items-center gap-1">
+                @if (status.phase === 'disconnected' || status.phase === 'auth' || status.phase === 'config' ||
+                    (!status.email && status.phase !== 'connecting')) {
+                  <button mat-flat-button [disabled]="busy" (click)="driveAction('connect')">
+                    {{ status.phase === 'auth' || status.email ? 'Reconnect' : 'Connect Google Drive' }}
+                  </button>
+                } @else if (canReview) {
+                  <button mat-flat-button [disabled]="busy" (click)="driveAction('review')">Review changes</button>
+                } @else if (status.phase === 'ignored') {
+                  <button mat-flat-button [disabled]="busy" (click)="driveAction('now')">Resume sync</button>
+                } @else if (status.phase === 'missing') {
+                  <button mat-flat-button [disabled]="busy" (click)="driveAction('recreate')">Recreate backup</button>
+                } @else if (status.phase === 'invalid' || status.phase === 'drive' || status.phase === 'error') {
+                  <button mat-stroked-button [disabled]="busy" (click)="driveAction('now')">Try again</button>
+                }
+
+                @if (status.email || status.phase === 'auth') {
+                  <button mat-icon-button [matMenuTriggerFor]="driveActions" [disabled]="driveBusy()"
+                          aria-label="Google Drive options">
+                    <mat-icon>more_vert</mat-icon>
+                  </button>
+                  <mat-menu #driveActions="matMenu">
+                    @if (status.email && status.phase !== 'auth' && status.phase !== 'ignored') {
+                      <button mat-menu-item [disabled]="busy" (click)="driveAction('now')">
+                        <mat-icon>sync</mat-icon>
+                        <span>Sync now</span>
+                      </button>
+                    }
+                    @if (canExport) {
+                      <button mat-menu-item (click)="exportData()">
+                        <mat-icon>download</mat-icon>
+                        <span>Export device copy</span>
+                      </button>
+                      @for (snapshot of status.snapshots; track snapshot.id) {
+                        <button mat-menu-item [disabled]="busy" (click)="driveAction('export', snapshot.id)">
+                          <mat-icon>cloud_download</mat-icon>
+                          <span>Export Drive copy{{ status.snapshots.length > 1 ? ' · ' + (snapshot.createdTime | date:'short') : '' }}</span>
+                        </button>
+                      }
+                    }
+                    <button mat-menu-item [disabled]="busy" (click)="driveAction('disconnect')">
+                      <mat-icon>link_off</mat-icon>
+                      <span>Disconnect</span>
+                    </button>
+                  </mat-menu>
+                }
+              </div>
+            </div>
+          }
+        </mat-card-content>
+      </mat-card>
+    }
+
     <mat-card appearance="outlined">
       <mat-card-header class="mb-4">
         <mat-card-title>App data</mat-card-title>

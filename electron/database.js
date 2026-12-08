@@ -17,7 +17,8 @@ const {
   preferenceColumns,
 } = require("./import-export");
 const defaults = require("./default-categories.json");
-function openDatabase(filename, { onQuery } = {}) {
+const { deviceKeys, digest, hasUserData, backupText } = require("./drive-backup");
+function openDatabase(filename, { onQuery, onChange } = {}) {
   const missing =
     !fs.existsSync(filename) && fs.existsSync(`${filename}.initialized`);
   migrate(filename);
@@ -60,7 +61,7 @@ function openDatabase(filename, { onQuery } = {}) {
   });
   async function command(payload, work) {
     await ready;
-    return prisma.$transaction(
+    const result = await prisma.$transaction(
       async (db) => {
         const current = await state(db);
         if (
@@ -74,10 +75,12 @@ function openDatabase(filename, { onQuery } = {}) {
             where: { id: 1 },
             data: { revision: { increment: 1 } },
           });
-        return outcome(db, result.value, result.affected ?? []);
+        return { outcome: await outcome(db, result.value, result.affected ?? []), changed: result.changed !== false };
       },
       { timeout: 30000 },
     );
+    if (result.changed) onChange?.();
+    return result.outcome;
   }
   async function readMonths(db, monthIds) {
     const months = await db.month.findMany({
@@ -1217,6 +1220,58 @@ function openDatabase(filename, { onQuery } = {}) {
         }),
     },
   };
+  async function readDriveState(db) {
+    const row = await db.driveSyncState.findUnique({ where: { id: 1 } });
+    return row ? JSON.parse(row.value) : null;
+  }
+
+  async function writeDriveState(db, value) {
+    const encoded = JSON.stringify(value);
+    await db.driveSyncState.upsert({
+      where: { id: 1 }, create: { id: 1, value: encoded }, update: { value: encoded },
+    });
+  }
+
+  async function pauseDrive(db, reason) {
+    const sync = await readDriveState(db);
+    if (sync) await writeDriveState(db, { ...sync, blocked: reason });
+  }
+
+  async function restore(text, revision, baseline) {
+    const payload = JSON.parse(text);
+    if (payload?.app !== "easy-sankey" || ![1, 2].includes(payload.version) || payload.type !== "full")
+      throw new Error("Invalid backup.");
+    if (baseline && payload.version === 2) {
+      // Sync only publishes complete v2 exports. Refuse a truncated, sparse document
+      // before import defaults can turn it into an apparently valid empty dataset.
+      const data = payload.data;
+      if (!Array.isArray(data?.expenseCategories) || !Array.isArray(data?.fixCosts) ||
+          !data.monthlyData || !data.logs || !Array.isArray(data.trackedCategories?.trackingCategories) ||
+          !Array.isArray(data.essentialCategories)) throw new Error("Incomplete Drive backup.");
+    }
+    const parsed = sourceData(payload.data);
+    await command({ revision }, async db => {
+      if (baseline) {
+        const previous = await readPreferences(db);
+        for (const key of deviceKeys) {
+          delete parsed[key];
+          if (Object.hasOwn(previous, key)) parsed[key] = previous[key];
+        }
+      } else {
+        await pauseDrive(db, "import");
+      }
+      await importData(db, {
+        ...parsed,
+        appVersion: require("../package.json").version,
+        firstTime: "false",
+      });
+      if (baseline) {
+        await db.month.updateMany({ data: { revision: revision + 1 } });
+        await writeDriveState(db, { ...baseline, hash: digest((await snapshot(db)).data) });
+      }
+      return { value: null };
+    });
+  }
   return {
     crud,
     prisma,
@@ -1239,37 +1294,43 @@ function openDatabase(filename, { onQuery } = {}) {
       return snapshot();
     },
     async exportBackup() {
-      const data = (await snapshot()).data;
-      delete data.appVersion;
-      delete data.firstTime;
-      return JSON.stringify(
-        { app: "easy-sankey", version: 2, type: "full", data },
-        null,
-        2,
-      );
+      return backupText((await snapshot()).data);
+    },
+    driveSync: {
+      async capture() {
+        await ready;
+        return prisma.$transaction(async db => {
+          const { initialized, recoveryRequired, revision, data } = await snapshot(db);
+          return {
+            initialized, recoveryRequired, revision,
+            hash: digest(data), text: backupText(data), hasUserData: hasUserData(data),
+            sync: await readDriveState(db),
+          };
+        }, { timeout: 30000 });
+      },
+      async update(revision, update) {
+        await ready;
+        return prisma.$transaction(async db => {
+          if (revision !== undefined && (await state(db)).revision !== revision)
+            throw new Error("CONFLICT: Data changed. Reload before saving.");
+          const current = await readDriveState(db);
+          const next = update(current);
+          if (next !== current) await writeDriveState(db, next);
+          return next;
+        }, { timeout: 30000 });
+      },
+      restore(text, revision, baseline) {
+        return restore(text, revision, baseline);
+      },
     },
     async restore(text, revision) {
-      const payload = JSON.parse(text);
-      if (
-        payload.app !== "easy-sankey" ||
-        ![1, 2].includes(payload.version) ||
-        payload.type !== "full"
-      )
-        throw new Error("Invalid backup.");
-      const parsed = sourceData(payload.data);
-      await command({ revision }, async (db) => {
-        await importData(db, {
-          ...parsed,
-          appVersion: require("../package.json").version,
-          firstTime: "false",
-        });
-        return { value: null };
-      });
+      await restore(text, revision);
       marker();
       return snapshot();
     },
     async reset(revision) {
       await command({ revision }, async (db) => {
+        await pauseDrive(db, "reset");
         await clear(db);
         await db.importState.update({
           where: { id: 1 },

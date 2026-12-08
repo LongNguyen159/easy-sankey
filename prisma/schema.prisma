@@ -159,3 +159,8 @@ model EnvelopeLimit {
   @@id([envelopeId, month, isOverride])
   @@map("envelope_limits")
 }
+
+model DriveSyncState {
+  id    Int    @id
+  value String
+}

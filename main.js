@@ -1,9 +1,10 @@
 const { registerDatabaseApi } = require('./electron/ipc');
 const { app, BrowserWindow, clipboard, ipcMain, crashReporter } = require('electron');
-const { screen, dialog } = require('electron');
+const { screen, dialog, powerMonitor } = require('electron');
 const { autoUpdater } = require('electron-updater');
 const { version, enableDevTools } = require('./package.json');
 const path = require('path');
+const { performance } = require('node:perf_hooks');
 const development = !app.isPackaged;
 const liveDevelopment = development && process.argv.includes('--dev');
 const developmentURL = liveDevelopment ? 'http://127.0.0.1:4200/' : undefined;
@@ -24,7 +25,7 @@ if (development && !storageSmoke) {
 // Keep diagnostics outside the renderer: DevTools disappears with a crashed page.
 const diagnosticPath = path.join(app.getPath('userData'), 'electron-diagnostics.log');
 function logDiagnostic(event, details = {}) {
-  const line = `${new Date().toISOString()} ${event} ${JSON.stringify(details)}\n`;
+  const line = `${new Date().toISOString()} ${event} ${JSON.stringify({ ...details, mainPid: process.pid })}\n`;
   console.error(line.trimEnd());
   try {
     const fs = require('node:fs');
@@ -61,6 +62,24 @@ process.on('uncaughtExceptionMonitor', error => {
   logDiagnostic('main-process-exception', { message: error.message, stack: error.stack });
 });
 app.on('child-process-gone', (_event, details) => logDiagnostic('child-process-gone', details));
+app.on('quit', (_event, exitCode) => logDiagnostic('app-quit', { exitCode }));
+
+function logSlowOperation(operation, startedAt) {
+  const durationMs = Math.round(performance.now() - startedAt);
+  if (durationMs >= 1000) logDiagnostic('slow-operation', { operation, durationMs });
+}
+
+function monitorMainLoop() {
+  const intervalMs = 1000;
+  let lastTick = performance.now();
+  powerMonitor.on('resume', () => { lastTick = performance.now(); });
+  setInterval(() => {
+    const now = performance.now();
+    const delayMs = Math.round(now - lastTick - intervalMs);
+    lastTick = now;
+    if (delayMs >= intervalMs) logDiagnostic('main-event-loop-stalled', { delayMs });
+  }, intervalMs).unref();
+}
 
 if (!app.requestSingleInstanceLock()) app.exit(0);
 app.on('second-instance', () => { if(win) { if(win.isMinimized()) win.restore(); win.focus(); } });
@@ -91,7 +110,12 @@ ipcMain.handle('application:restart', event => {
 
 ipcMain.handle('forecast:calculate', (event, payload) => {
   if (!isAppWindowRequest(event)) throw new Error('Unauthorized forecast request');
-  return predict(payload).body;
+  const startedAt = performance.now();
+  try {
+    return predict(payload).body;
+  } finally {
+    logSlowOperation('forecast:calculate', startedAt);
+  }
 });
 
 ipcMain.handle('month-clipboard:read', event => {
@@ -148,11 +172,7 @@ function createWindow() {
     resizable: true,     // Allow resizing the window (optional)
   });
 
-  win.webContents.on('render-process-gone', (_event, details) => {
-    logDiagnostic('render-process-gone', details);
-  });
-  win.webContents.on('unresponsive', () => logDiagnostic('renderer-unresponsive'));
-  win.webContents.on('responsive', () => logDiagnostic('renderer-responsive'));
+  monitorRenderer(win.webContents);
   win.webContents.on('preload-error', (_event, preloadPath, error) => {
     logDiagnostic('preload-error', { preloadPath, message: error.message, stack: error.stack });
   });
@@ -185,6 +205,53 @@ function createWindow() {
   win.on('closed', () => {
     win = null;
   });
+}
+
+function monitorRenderer(contents) {
+  const windowContext = { webContentsId: contents.id };
+  let rendererPid;
+  let unresponsiveSince;
+  let sampleTimer;
+  const hangContext = () => ({
+    ...windowContext,
+    rendererPid,
+    unresponsiveMs: unresponsiveSince === undefined
+      ? undefined
+      : Math.round(performance.now() - unresponsiveSince),
+  });
+  const logSnapshot = event => {
+    const processes = app.getAppMetrics()
+      .filter(({ pid, type }) => pid === process.pid || pid === rendererPid || type === 'GPU')
+      .map(({ pid, type, cpu, memory }) => ({ pid, type, cpu, memory }));
+    logDiagnostic(event, { ...hangContext(), processes });
+  };
+  const stopSampling = () => {
+    clearInterval(sampleTimer);
+    unresponsiveSince = undefined;
+  };
+
+  contents.on('did-finish-load', () => {
+    rendererPid = contents.getOSProcessId();
+    logDiagnostic('renderer-loaded', { ...windowContext, rendererPid });
+  });
+  contents.on('unresponsive', () => {
+    if (unresponsiveSince !== undefined) return;
+    rendererPid = contents.getOSProcessId();
+    unresponsiveSince = performance.now();
+    logSnapshot('renderer-unresponsive');
+    sampleTimer = setInterval(() => logSnapshot('renderer-still-unresponsive'), 5000);
+    sampleTimer.unref();
+  });
+  contents.on('responsive', () => {
+    logSnapshot('renderer-responsive');
+    stopSampling();
+  });
+  contents.on('render-process-gone', (_event, details) => {
+    logDiagnostic('render-process-gone', { ...hangContext(), ...details });
+    stopSampling();
+    rendererPid = undefined;
+  });
+  contents.once('destroyed', stopSampling);
 }
 
 // Auto-update logic
@@ -229,10 +296,11 @@ function setupAutoUpdater() {
 
 let databaseApi;
 app.on('ready', () => {
+  monitorMainLoop();
   try {
-    databaseApi = registerDatabaseApi({ app, ipcMain, getWindow: () => win, developmentURL });
+    databaseApi = registerDatabaseApi({ app, ipcMain, getWindow: () => win, developmentURL, logSlowOperation });
   } catch (error) {
-    console.error('Database could not be opened', error);
+    logDiagnostic('database-open-failed', { message: error.message, stack: error.stack });
     if (!storageSmoke) dialog.showErrorBox('Database could not be opened', error.message);
     app.quit();
     return;
