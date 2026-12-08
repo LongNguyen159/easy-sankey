@@ -23,7 +23,7 @@ function run(command, args) {
   }
 }
 
-run(process.execPath, [require.resolve('./build.cjs'), ...buildArgs]);
+run(process.execPath, [require.resolve('./build.cjs'), '--bundle-drive-oauth', ...buildArgs]);
 run(process.execPath, [
   require.resolve('electron-builder/cli.js'),
   '--mac',

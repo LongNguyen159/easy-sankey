@@ -60,12 +60,16 @@ function credentialStore(directory, safeStorage) {
   };
 }
 
-function googleDrive({ directory, safeStorage, openExternal }) {
+function googleDrive({ directory, safeStorage, openExternal, oauthFile = join(directory, 'google-oauth.json') }) {
   const credentials = credentialStore(directory, safeStorage);
   let access;
   function configuration() {
     try {
-      const file = process.env.EASY_SANKEY_GOOGLE_OAUTH_FILE || join(directory, 'google-oauth.json');
+      const override = process.env.EASY_SANKEY_GOOGLE_OAUTH_FILE;
+      if (!override && typeof BUNDLED_DRIVE_OAUTH !== 'undefined' && BUNDLED_DRIVE_OAUTH) {
+        return BUNDLED_DRIVE_OAUTH;
+      }
+      const file = override || oauthFile;
       const client = JSON.parse(readFileSync(file, 'utf8')).installed;
       if (typeof client.client_id !== 'string' || typeof client.client_secret !== 'string' ||
           !client.client_id || !client.client_secret) throw new Error();

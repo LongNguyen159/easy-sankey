@@ -71,7 +71,12 @@ function registerDatabaseApi({ app, ipcMain, getWindow, developmentURL, logSlowO
   });
   drive = createDriveSync({
     database: state.driveSync,
-    drive: googleDrive({ directory, safeStorage, openExternal: url => shell.openExternal(url) }),
+    drive: googleDrive({
+      directory,
+      safeStorage,
+      openExternal: url => shell.openExternal(url),
+      oauthFile: app.isPackaged ? undefined : join(app.getAppPath(), "google-oauth.json"),
+    }),
     async confirmAccount(email) {
       const window = getWindow();
       if (!window || window.isDestroyed()) return false;
