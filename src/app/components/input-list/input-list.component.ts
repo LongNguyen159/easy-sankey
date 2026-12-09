@@ -1353,7 +1353,10 @@ export class InputListComponent extends BasePageComponent implements OnInit, OnD
 
   protected async dropEntries(event: CdkDragDrop<FormGroup[]>): Promise<void> {
     if (event.isPointerOverContainer) {
-      await this.reorderEntries(event.container.data, event.previousIndex, event.currentIndex);
+      const saving = this.reorderEntries(event.container.data, event.previousIndex, event.currentIndex);
+      // Render the new order in the same frame that CDK removes the preview.
+      this.changeDetector.detectChanges();
+      await saving;
     }
   }
 

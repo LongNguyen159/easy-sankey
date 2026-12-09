@@ -1,6 +1,6 @@
 import { LiveAnnouncer } from '@angular/cdk/a11y';
-import { CdkDrag, CdkDragDrop, CdkDragHandle, CdkDropList } from '@angular/cdk/drag-drop';
-import { afterNextRender, Component, inject, Injector, input } from '@angular/core';
+import { CdkDrag, CdkDragDrop, CdkDragHandle, CdkDropList, moveItemInArray } from '@angular/cdk/drag-drop';
+import { afterNextRender, ChangeDetectorRef, Component, computed, inject, Injector, input, signal } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDialog } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
@@ -22,23 +22,36 @@ export class CategoryManagerComponent {
   readonly showHeading = input(true);
 
   private readonly injector = inject(Injector);
+  private readonly changeDetector = inject(ChangeDetectorRef);
   private readonly announcer = inject(LiveAnnouncer);
   private readonly dialog = inject(MatDialog);
   private readonly categoryService = inject(CategoryService);
   private readonly dataService = inject(DataService);
   private readonly uiService = inject(UiService);
   protected readonly colorService = inject(ColorService);
-  protected readonly categories = this.categoryService.categories;
+  protected readonly pendingOrder = signal<ExpenseCategoryDetails[] | null>(null);
+  protected readonly categories = computed(() => this.pendingOrder() ?? this.categoryService.categories());
   protected openEditor(category: ExpenseCategoryDetails | null = null): void {
     this.dialog.open(CategoryEditorDialogComponent, { data: category, ...CATEGORY_EDITOR_DIALOG_SIZE });
   }
 
   protected async drop(event: CdkDragDrop<ExpenseCategoryDetails[], ExpenseCategoryDetails[], ExpenseCategoryDetails>): Promise<void> {
-    if (event.isPointerOverContainer) (await this.moveCategory(event.item.data, event.currentIndex));
+    if (!event.isPointerOverContainer || event.previousIndex === event.currentIndex) return;
+
+    const reordered = [...this.categories()];
+    moveItemInArray(reordered, event.previousIndex, event.currentIndex);
+    this.pendingOrder.set(reordered);
+    this.changeDetector.detectChanges();
+    try {
+      await this.moveCategory(event.item.data, event.currentIndex);
+    } finally {
+      this.pendingOrder.set(null);
+    }
   }
 
   protected async moveWithKeyboard(event: Event, category: ExpenseCategoryDetails, toIndex: number): Promise<void> {
     event.preventDefault();
+    if (this.pendingOrder()) return;
     const handle = event.currentTarget as HTMLButtonElement;
     if ((await this.moveCategory(category, toIndex))) {
       afterNextRender(() => handle.focus(), { injector: this.injector });
