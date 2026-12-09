@@ -57,7 +57,7 @@
     "@types/jasmine": "~5.1.0",
     "@types/node": "^24.19.2",
     "cspell": "^8.16.0",
-    "electron": "^45.4.1",
+    "electron": "^45.6.2",
     "electron-builder": "^26.18.0",
     "esbuild": "0.28.2",
     "istanbul-lib-instrument": "^6.0.3",
