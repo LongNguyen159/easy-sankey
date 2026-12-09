@@ -14,6 +14,8 @@ export interface CategoryTrendSelection {
 
 export type CategoryTrendsView = 'stacked-bars' | 'span-bars' | 'stacked-area';
 
+const CATEGORY_BAR_GAP_PERCENT = 24;
+
 @Component({
     selector: 'app-category-trends-chart',
     imports: [NgxEchartsDirective],
@@ -292,12 +294,12 @@ export class CategoryTrendsChartComponent extends BaseChartComponent implements 
         type: 'bar',
         itemStyle: { color, opacity: 0.9 },
         stack: isSpan ? '' : 'categories',
-        barCategoryGap: isSpan ? '24%' : undefined,
+        barCategoryGap: `${CATEGORY_BAR_GAP_PERCENT}%`,
         data,
       };
     });
 
-    if (!isSpan || !categorySeries.length) return categorySeries;
+    if (this.categoryView === 'stacked-area' || !categorySeries.length) return categorySeries;
 
     const totalSeries: CustomSeriesOption = {
       name: 'Monthly total',
@@ -314,7 +316,7 @@ export class CategoryTrendsChartComponent extends BaseChartComponent implements 
         const [center, top] = api.coord([api.value(0), api.value(1)]);
         const [, baseline] = api.coord([api.value(0), 0]);
         const band = api.size?.([1, 0], [api.value(0), 0]);
-        const width = (Array.isArray(band) ? band[0] : 0) * 0.76;
+        const width = (Array.isArray(band) ? band[0] : 0) * (1 - CATEGORY_BAR_GAP_PERCENT / 100);
         return {
           type: 'rect',
           shape: { x: center - width / 2, y: Math.min(top, baseline), width, height: Math.abs(baseline - top) },
