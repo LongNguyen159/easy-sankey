@@ -4,6 +4,9 @@
   "description": "A finance management tool for tracking expenses and managing budgets. Easy Sankey helps you create clear and simple financial visualisations without the need for Excel or technical skills. Just a few easy inputs, and you can see where your money goes!",
   "author": "Long Nguyen",
   "main": ".electron-dist/main.cjs",
+  "engines": {
+    "node": "^24.15.0"
+  },
   "scripts": {
     "start": "node scripts/start-dev.cjs",
     "update-lockfile": "npm install --package-lock-only",
@@ -52,7 +55,7 @@
     "@cspell/dict-en-gb": "^4.1.51",
     "@tailwindcss/postcss": "^4.3.2",
     "@types/jasmine": "~5.1.0",
-    "@types/node": "^22.7.5",
+    "@types/node": "^24.19.2",
     "cspell": "^8.16.0",
     "electron": "^45.4.1",
     "electron-builder": "^26.18.0",

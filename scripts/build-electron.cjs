@@ -21,5 +21,5 @@ const generated=spawnSync(process.execPath,[require.resolve('prisma/build/index.
 if(generated.error)throw generated.error;
 if(generated.status!==0)process.exit(generated.status??1);
 const {buildSync}=require('esbuild');
-const options={bundle:true,packages:'external',platform:'node',format:'cjs',target:'node20',logLevel:'warning'};
+const options={bundle:true,packages:'external',platform:'node',format:'cjs',target:'node24',logLevel:'warning'};
 buildSync({...options,entryPoints:{main:'main.js',preload:'electron/preload.ts'},outdir:'.electron-dist',outExtension:{'.js':'.cjs'},define:{BUNDLED_DRIVE_OAUTH:JSON.stringify(driveOAuth)}});
