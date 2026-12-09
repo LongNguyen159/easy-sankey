@@ -10,6 +10,7 @@
 :root {
   --app-overlay-opacity: 70%;
   --app-overlay-blur: 12px;
+  --app-snackbar-blur: 6px;
   --app-navbar-opacity: 70%;
   --app-navbar-blur: 0.2rem;
   --app-glass-pill-opacity-light: 24%;
@@ -113,6 +114,8 @@ html, body, h1, h2, h3, h4, h5, h6, p, span, button, input, textarea, select, a,
 
   // Background for grouped content, such as cards and panels, with a tonal step from the page.
   --app-surface-container: #{mat.get-theme-color($theme, surface-container)};
+  $selection-tone: if(sass(mat.get-theme-type($theme) == dark): 40; else: 80);
+  --app-menu-selection-background: #{mat.get-theme-color($theme, secondary, $selection-tone)};
   // The strongest container background tone, suitable for filled inputs and inset controls.
   --app-surface-container-highest: #{mat.get-theme-color($theme, surface-container-highest)};
   // Muted foreground for secondary text and icons on a surface.
@@ -212,7 +215,12 @@ html.dark-theme {
   --app-radius-compact: 12px;
   --app-radius: 16px;
   --app-radius-large: 24px;
-  --app-overlay-background: color-mix(in srgb, var(--app-surface-container) var(--app-overlay-opacity), transparent);
+  --app-overlay-surface-tone: var(--mat-sys-surface-container-high);
+  --app-overlay-background: color-mix(in srgb, var(--app-overlay-surface-tone) var(--app-overlay-opacity), transparent);
+
+  &.dark-theme {
+    --app-overlay-surface-tone: var(--app-surface-container-highest);
+  }
 }
 
 // Material squares off the corners nearest the trigger, depending on panel placement.
@@ -246,10 +254,14 @@ html .cdk-overlay-pane > div:is(.mat-mdc-select-panel, .mat-mdc-autocomplete-pan
   margin-block-end: 4px;
 }
 
+.mat-mdc-select-panel ngx-mat-select-search {
+  --mat-sys-surface-container: var(--app-overlay-surface-tone);
+}
+
 html .mat-mdc-menu-panel .mat-mdc-menu-item:is([aria-checked="true"], [aria-current="true"]),
 html :is(.mat-mdc-select-panel, .mat-mdc-autocomplete-panel)
   .mat-mdc-option[aria-selected="true"]:not(.mdc-list-item--disabled) {
-  background-color: var(--mat-sys-secondary-container);
+  background-color: var(--app-menu-selection-background);
 }
 
 html .mat-mdc-menu-panel .mat-mdc-menu-item:is([aria-checked="true"], [aria-current="true"]) {
@@ -277,10 +289,15 @@ html :is(.mat-mdc-select-panel, .mat-mdc-autocomplete-panel)
   .mat-datepicker-content:not(.mat-datepicker-content-touch),
   .mat-timepicker-panel,
   .mat-bottom-sheet-container,
-  .mat-mdc-snackbar-surface,
   .mat-mdc-tooltip-surface
 ) {
   backdrop-filter: blur(var(--app-overlay-blur));
+}
+
+// Material animates opacity on the container, which bounds blur on its children.
+.mat-mdc-snack-bar-container {
+  border-radius: var(--app-radius);
+  backdrop-filter: blur(var(--app-snackbar-blur));
 }
 
 /* Navbar Styling */
