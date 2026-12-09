@@ -123,8 +123,11 @@
     <div class="finance-summary-position sticky top-0 z-[998] h-0">
       <div class="finance-summary-bar mx-auto w-fit max-w-full translate-y-3 rounded-full
         bg-(--app-summary-card-background)/80 px-5 py-2 shadow-md backdrop-blur-md">
-        <div class="flex flex-wrap items-baseline justify-center gap-x-6 gap-y-1">
-          <ng-container [ngTemplateOutlet]="periodDates"></ng-container>
+        <div class="flex flex-wrap items-center justify-center gap-x-3 gap-y-1">
+          <div class="flex items-center gap-3">
+            <ng-container [ngTemplateOutlet]="periodDates"></ng-container>
+            <span aria-hidden="true" class="h-4 w-px shrink-0 bg-current opacity-25"></span>
+          </div>
           <ng-container [ngTemplateOutlet]="periodSummary"></ng-container>
         </div>
       </div>
