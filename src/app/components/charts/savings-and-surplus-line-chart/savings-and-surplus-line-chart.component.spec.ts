@@ -45,10 +45,17 @@ describe('SavingsAndSurplusLineChartComponent', () => {
 
     const series = component.mergeOptions.series as Array<{ id: string; name: string; data: unknown[] }>;
     expect(series.some(item => item.name === 'Savings rate')).toBeFalse();
-    expect(series.find(item => item.id === 'monthly-savings')?.data).toEqual([[0, -300], [1, null], [2, null]]);
+    expect(series.find(item => item.id === 'monthly-savings')?.data).toEqual([
+      { value: [0, -300], visualMap: false },
+      { value: [1, null], visualMap: false },
+      { value: [2, null], visualMap: false },
+    ]);
     expect(series.find(item => item.id === 'forecast-monthly-savings')).toEqual(jasmine.objectContaining({
       name: 'Monthly savings',
-      data: [[0, -300], [2, 400]],
+      data: [
+        { value: [0, -300], visualMap: false },
+        { value: [2, 400], visualMap: false },
+      ],
       lineStyle: jasmine.objectContaining({ type: 'dashed' }),
     }));
   });
