@@ -1,6 +1,6 @@
 <div class="dialog-header">
     <h2 mat-dialog-title class="font-bold!">Details for <span data-sensitive-data>{{ dialogData.monthData.month }}</span></h2>
-    <div class="flex shrink-0 items-center gap-2">
+    <div class="dialog-header-actions">
         @if (dialogData.categoryId; as categoryId) {
             <button mat-button type="button" (click)="restoreCategoryHighlight()">Highlight {{ categoryService.label(categoryId) }}</button>
         } @else if (dialogData.focusUncategorized) {

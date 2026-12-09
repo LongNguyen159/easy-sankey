@@ -60,6 +60,8 @@ export class SankeyChartComponent extends BaseChartComponent implements OnChange
   readonly highlightDismissed = output<void>();
   private focusedNodeNames = new Set<string>();
   private readonly clicksOnHighlightedNodes = new WeakSet<Event>();
+  private readonly dragThreshold = 4;
+  private nodePress?: { node: SankeyNode; x: number; y: number; dragged: boolean };
 
 
   dataService = inject(DataService)
@@ -120,13 +122,36 @@ export class SankeyChartComponent extends BaseChartComponent implements OnChange
     });
 
     const document = inject(DOCUMENT);
+    fromEvent<MouseEvent>(document, 'mousedown', { capture: true }).pipe(takeUntilDestroyed()).subscribe(() => {
+      this.nodePress = undefined;
+    });
+    fromEvent<MouseEvent>(document.defaultView ?? document, 'mousemove', { capture: true }).pipe(takeUntilDestroyed()).subscribe(event => {
+      const press = this.nodePress;
+      if (!press || press.dragged || !(event.buttons & 1)) return;
+
+      if (Math.hypot(event.clientX - press.x, event.clientY - press.y) > this.dragThreshold) {
+        press.dragged = true;
+      } else {
+        // Keep ZRender from moving the node while the pointer is within the click tolerance.
+        event.stopPropagation();
+      }
+    });
     // Outside the plot, clear in capture phase so controls can set new highlights.
     fromEvent<MouseEvent>(document, 'click', { capture: true }).pipe(takeUntilDestroyed()).subscribe(event => {
       if (!this.isPlotClick(event)) this.dismissHighlight();
     });
     // Inside the plot, wait for ECharts to identify the clicked node.
     fromEvent<MouseEvent>(document, 'click').pipe(takeUntilDestroyed()).subscribe(event => {
-      if (this.isPlotClick(event) && !this.clicksOnHighlightedNodes.has(event)) this.dismissHighlight();
+      const press = this.nodePress;
+      this.nodePress = undefined;
+      if (!this.isPlotClick(event)) return;
+
+      // ZRender can discard a click when the pointer moves or leaves the node.
+      if (press && !press.dragged &&
+          Math.hypot(event.clientX - press.x, event.clientY - press.y) <= this.dragThreshold) {
+        this.activateNode(press.node, event);
+      }
+      if (!this.clicksOnHighlightedNodes.has(event)) this.dismissHighlight();
     });
   }
 
@@ -143,24 +168,41 @@ export class SankeyChartComponent extends BaseChartComponent implements OnChange
 
   override onChartInit(chart: EChartsType): void {
     super.onChartInit(chart);
-    chart.on('click', { seriesType: 'sankey', dataType: 'node' }, params => {
-      const node = params.data as SankeyNode;
-      const event = params.event?.event;
-      if (event && this.focusedNodeNames.has(node.name)) {
-        this.clicksOnHighlightedNodes.add(event);
-      }
+    const nodeQuery = { seriesType: 'sankey', dataType: 'node' };
+    chart.on('mousedown', nodeQuery, ({ data, event }) => {
+      const mouse = event?.event;
+      if (!(mouse instanceof MouseEvent) || mouse.button !== 0) return;
 
-      if (!this.allowInteractiveEdit) return;
-      const entryName = node.entryName ?? node.name;
-      const entry = node.envelopeId || node.categoryId || this.dataService.nonAllowedNames.includes(entryName)
-        ? undefined
-        : this.entries.find(item => item.target === entryName);
-      if (entry) {
-        this.entryClicked.emit(entry.id);
-      } else {
-        this.uiService.showSnackBar('This chart node does not have an editable entry.');
-      }
+      this.nodePress = {
+        node: data as SankeyNode,
+        x: mouse.clientX,
+        y: mouse.clientY,
+        dragged: false,
+      };
     });
+    chart.on('click', nodeQuery, params => {
+      if (this.nodePress?.dragged) return;
+      const node = this.nodePress?.node ?? params.data as SankeyNode;
+      this.nodePress = undefined;
+      this.activateNode(node, params.event?.event);
+    });
+  }
+
+  private activateNode(node: SankeyNode, event?: Event): void {
+    if (event && this.focusedNodeNames.has(node.name)) {
+      this.clicksOnHighlightedNodes.add(event);
+    }
+
+    if (!this.allowInteractiveEdit) return;
+    const entryName = node.entryName ?? node.name;
+    const entry = node.envelopeId || node.categoryId || this.dataService.nonAllowedNames.includes(entryName)
+      ? undefined
+      : this.entries.find(item => item.target === entryName);
+    if (entry) {
+      this.entryClicked.emit(entry.id);
+    } else {
+      this.uiService.showSnackBar('This chart node does not have an editable entry.');
+    }
   }
 
   getBaseChartOptions(): EChartsOption {

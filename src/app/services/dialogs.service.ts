@@ -75,9 +75,9 @@ export class DialogsService {
     const { MainPageDialogComponent } = await import('../components/dialogs/main-page-dialog/main-page-dialog.component');
     this.dialog.open(MainPageDialogComponent, {
       data,
-      width: '95%',
+      width: '75rem',
       height: '90dvh',
-      maxWidth: '100vw',
+      maxWidth: 'calc(100vw - 32px)',
       maxHeight: largeDialogMaxHeight,
     });
   }

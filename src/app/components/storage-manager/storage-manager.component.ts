@@ -23,8 +23,7 @@ import { forkJoin, of, Subscription, takeUntil } from 'rxjs';
 import { BasePageComponent } from '../../base-components/base-page/base-page.component';
 import { MatButtonModule } from '@angular/material/button';
 import { MatButtonToggleModule } from '@angular/material/button-toggle';
-import { largeDialogMaxHeight } from '../../services/dialogs.service';
-import { MainPageDialogComponent, type MainPageDialogData } from '../dialogs/main-page-dialog/main-page-dialog.component';
+import { DialogsService } from '../../services/dialogs.service';
 import { MatSlideToggleModule } from '@angular/material/slide-toggle';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { CurrencyService } from '../../services/currency.service';
@@ -67,6 +66,7 @@ export class StorageManagerComponent extends BasePageComponent implements OnInit
   colorService = inject(ColorService);
   uiService = inject(UiService);
   dialog = inject(MatDialog);
+  private readonly dialogsService = inject(DialogsService);
   currencyPipe = inject(CurrencyPipe);
   currencyService = inject(CurrencyService);
   predictionService = inject(PredictService)
@@ -848,16 +848,9 @@ export class StorageManagerComponent extends BasePageComponent implements OnInit
     if (!monthData) {
       return;
     }
-    this.dialog.open<MainPageDialogComponent, MainPageDialogData>(MainPageDialogComponent, {
-      data: categoryId === this.uncategorizedId
-        ? {monthData, focusUncategorized: true}
-        : {monthData, categoryId},
-      width: '95%',
-      minWidth: '1024px',
-      height: '90dvh',
-      maxWidth: '100vw',
-      maxHeight: largeDialogMaxHeight,
-    })
+    return this.dialogsService.openMainPageDialog(categoryId === this.uncategorizedId
+      ? {monthData, focusUncategorized: true}
+      : {monthData, categoryId});
   }
 
   //#region Getters
