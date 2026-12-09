@@ -12,15 +12,17 @@
         <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">palette</mat-icon>
         Appearance
       </h3>
-      <mat-button-toggle-group class="settings-segments" appGlassSwitchBar aria-labelledby="settings-appearance-label"
-                               [value]="selectedTheme()" (change)="applySelectedTheme($event.value)" hideSingleSelectionIndicator>
-        @for (option of themeOptions; track option.value) {
-          <mat-button-toggle disableRipple [value]="option.value">
-            <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">{{ option.icon }}</mat-icon>
-            {{ option.label }}
-          </mat-button-toggle>
-        }
-      </mat-button-toggle-group>
+      <div class="flex flex-row w-full justify-center">
+        <mat-button-toggle-group class="settings-segments" appGlassSwitchBar aria-labelledby="settings-appearance-label"
+                                 [value]="selectedTheme()" (change)="applySelectedTheme($event.value)" hideSingleSelectionIndicator>
+          @for (option of themeOptions; track option.value) {
+            <mat-button-toggle disableRipple [value]="option.value">
+              <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">{{ option.icon }}</mat-icon>
+              {{ option.label }}
+            </mat-button-toggle>
+          }
+        </mat-button-toggle-group>
+      </div>
     </section>
 
     <section class="settings-card" aria-labelledby="settings-currency-label">
@@ -28,12 +30,14 @@
         <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">payments</mat-icon>
         Currency
       </h3>
-      <mat-select class="settings-currency app-glass" aria-labelledby="settings-currency-label"
-                  [value]="selectedCurrency" (selectionChange)="applySelectedCurrency($event.value)">
-        @for (currency of availableCurrencies; track currency) {
-          <mat-option [value]="currency">{{ currency }}</mat-option>
-        }
-      </mat-select>
+      <div class="flex flex-row w-full justify-center">
+        <mat-select class="settings-currency app-glass" aria-labelledby="settings-currency-label"
+                    [value]="selectedCurrency" (selectionChange)="applySelectedCurrency($event.value)">
+          @for (currency of availableCurrencies; track currency) {
+            <mat-option [value]="currency">{{ currency }}</mat-option>
+          }
+        </mat-select>
+      </div>
     </section>
   </div>
 
@@ -133,13 +137,13 @@
       <p class="settings-description">Save or restore a full JSON backup.</p>
       <div class="settings-actions">
         <button mat-stroked-button (click)="exportData()" aria-label="Export full backup">
-          <mat-icon fontSet="material-symbols-outlined">download</mat-icon>
-          Export
+          <mat-icon fontSet="material-symbols-outlined">upload</mat-icon>
+          Save
         </button>
         <button mat-stroked-button (click)="backupFile.click()" [disabled]="importing"
                 aria-label="Import full backup">
-          <mat-icon fontSet="material-symbols-outlined">upload</mat-icon>
-          Import
+          <mat-icon fontSet="material-symbols-outlined">download</mat-icon>
+          Import Backup
         </button>
         <input #backupFile type="file" accept=".json,application/json" hidden (change)="importData(backupFile)">
       </div>
