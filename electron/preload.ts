@@ -2,57 +2,9 @@ const { contextBridge, ipcRenderer, webFrame } = require('electron');
 
 import {operations} from './api';
 
-if (process.isMainFrame) {
-  let pointerDowns = 0;
-  let keyDowns = 0;
-  let lastState = '';
+const usesMacTitleBar = process.platform === 'darwin';
 
-  window.addEventListener('pointerdown', () => pointerDowns++, { capture: true });
-  window.addEventListener('keydown', () => keyDowns++, { capture: true });
-
-  const reportActivity = () => {
-    const surface = document.querySelector('.mac-title-bar .app-navbar-drag-surface');
-    const style = surface && getComputedStyle(surface);
-    const state = {
-      dragSurface: Boolean(style && style.display !== 'none'
-        && style.getPropertyValue('-webkit-app-region') === 'drag'),
-      searchFocused: Boolean(document.activeElement?.closest('app-navbar-search')),
-      searchExpanded: Boolean(document.querySelector('app-navbar-search [aria-expanded="true"]')),
-      overlayOpen: Boolean(document.querySelector(
-        '.cdk-overlay-backdrop-showing, .cdk-overlay-pane :is([role="dialog"], [role="alertdialog"])',
-      )),
-    };
-    const stateKey = JSON.stringify(state);
-    if (stateKey === lastState) return;
-    lastState = stateKey;
-    ipcRenderer.send('diagnostics:window-state', state);
-  };
-
-  window.addEventListener('DOMContentLoaded', () => {
-    // Sample after focus and overlay changes have been applied to the DOM.
-    let activityFrame: number | undefined;
-    const observer = new MutationObserver(() => {
-      activityFrame ??= requestAnimationFrame(() => {
-        activityFrame = undefined;
-        reportActivity();
-      });
-    });
-    observer.observe(document.body, {
-      subtree: true,
-      childList: true,
-      attributes: true,
-      attributeFilter: ['aria-expanded', 'class', 'role'],
-    });
-    document.addEventListener('focusin', reportActivity);
-    document.addEventListener('focusout', () => queueMicrotask(reportActivity));
-    reportActivity();
-    window.setInterval(() => {
-      ipcRenderer.send('diagnostics:renderer-heartbeat', { pointerDowns, keyDowns });
-    }, 5000);
-  }, { once: true });
-}
-
-if (process.platform === 'darwin' && process.isMainFrame) {
+if (usesMacTitleBar && process.isMainFrame) {
   let lastZoomFactor: number | undefined;
   const syncWindowButtons = () => {
     const zoomFactor = webFrame.getZoomFactor();
@@ -82,7 +34,7 @@ if(smokeSeed) {
 
 // Expose APIs to the renderer process in a controlled way
 contextBridge.exposeInMainWorld('electronAPI', {
-  usesMacTitleBar: process.platform === 'darwin',
+  usesMacTitleBar,
   database: createDatabaseClient(),
   calculateForecast: (payload: { data: number[]; monthsToPredict: number }) =>
     ipcRenderer.invoke('forecast:calculate', payload),

@@ -31,6 +31,8 @@ async function start(){
  }
  if(stopping)return;
  const env={...process.env};delete env.ELECTRON_RUN_AS_NODE;
+ // Temporarily visualize Electron's native drag region and its cutouts.
+//  if(process.platform==='darwin') env.ELECTRON_DEBUG_DRAGGABLE_REGIONS='1';
  desktop=spawn(require('electron'),['.','--dev'],{cwd:root,env,stdio:'inherit'});
  desktop.on('error',error=>{console.error(error);stop(1);});
  desktop.on('exit',(code,signal)=>{

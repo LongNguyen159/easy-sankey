@@ -138,4 +138,26 @@ describe('NavbarComponent', () => {
     expect(navbar.classList.contains('app-navbar-actions-hidden')).toBeFalse();
     expect(scrollTo(416)).toBe(0.25);
   });
+
+  it('expands when a navbar control stops the click from bubbling', () => {
+    const root = document.documentElement;
+    const scrollTop = spyOnProperty(root, 'scrollTop', 'get').and.returnValue(0);
+    window.dispatchEvent(new Event('scroll'));
+    scrollTop.and.returnValue(160);
+    window.dispatchEvent(new Event('scroll'));
+    fixture.detectChanges();
+
+    const navbar: HTMLElement = fixture.nativeElement;
+    expect(navbar.classList.contains('app-navbar-actions-hidden')).toBeTrue();
+    const preference = window.matchMedia('(prefers-reduced-motion: reduce)');
+    spyOn(window, 'matchMedia').and.returnValue({ ...preference, matches: true });
+    const expandButton = navbar.querySelector<HTMLButtonElement>('.app-navbar-expand')!;
+    const controlClick = jasmine.createSpy().and.callFake((event: Event) => event.stopPropagation());
+    expandButton.addEventListener('click', controlClick);
+    expandButton.click();
+    fixture.detectChanges();
+
+    expect(controlClick).toHaveBeenCalledTimes(1);
+    expect(navbar.classList.contains('app-navbar-actions-hidden')).toBeFalse();
+  });
 });

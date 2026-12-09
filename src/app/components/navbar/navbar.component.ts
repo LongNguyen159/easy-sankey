@@ -1,4 +1,4 @@
-import { Component, computed, DestroyRef, inject, Input, ChangeDetectionStrategy, OnDestroy, signal, ElementRef, viewChild, afterNextRender } from '@angular/core';
+import { Component, computed, DestroyRef, inject, Input, ChangeDetectionStrategy, OnDestroy, signal, ElementRef, viewChild, afterNextRender, Renderer2 } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatMenuModule } from '@angular/material/menu';
@@ -58,9 +58,10 @@ export class NavbarComponent implements OnDestroy {
   private resizeObserver?: ResizeObserver;
 
   constructor() {
+    const destroyRef = inject(DestroyRef);
+    const renderer = inject(Renderer2);
     const drive = this.document.defaultView?.electronAPI?.database?.drive;
     if (drive) {
-      const destroyRef = inject(DestroyRef);
       const refresh = async () => {
         const status = await drive.status().catch(() => undefined);
         if (!destroyRef.destroyed) this.driveStatus.set(status);
@@ -73,6 +74,8 @@ export class NavbarComponent implements OnDestroy {
     afterNextRender(() => {
       const surface = this.navbarSurface()?.nativeElement;
       if (!surface) return;
+      // Some Material controls stop click propagation after handling their own action.
+      destroyRef.onDestroy(renderer.listen(surface, 'click', () => this.expandNavbar(), { capture: true }));
       this.resizeObserver = new ResizeObserver(() => {
         this.visibleHeight.set(surface.offsetHeight);
         this.syncScrollRange();
@@ -106,7 +109,7 @@ export class NavbarComponent implements OnDestroy {
     return true;
   }
 
-  protected expandNavbar(): void {
+  private expandNavbar(): void {
     const window = this.document.defaultView;
     if (!this.navbarCollapse() || this.expansionFrame !== undefined || !window) return;
 

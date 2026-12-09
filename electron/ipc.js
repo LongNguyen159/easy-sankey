@@ -1,6 +1,5 @@
 const { join } = require("node:path");
 const { pathToFileURL } = require("node:url");
-const { performance } = require("node:perf_hooks");
 const { openDatabase } = require("./database");
 const { operations } = require("./api");
 const { googleDrive } = require("./google-drive");
@@ -9,7 +8,7 @@ const { randomUUID } = require("node:crypto");
 const { mkdirSync, writeFileSync, renameSync } = require("node:fs");
 
 /** Register a closed set of operations; never expose SQL or arbitrary dispatch. */
-function registerDatabaseApi({ app, ipcMain, getWindow, developmentURL, logSlowOperation }) {
+function registerDatabaseApi({ app, ipcMain, getWindow, developmentURL }) {
   let state;
   let drive;
   let pendingPull;
@@ -149,14 +148,9 @@ function registerDatabaseApi({ app, ipcMain, getWindow, developmentURL, logSlowO
         throw new Error(
           `VALIDATION: Invalid ${channel === "database:months:get" ? "month identifier" : "input for " + channel}.`,
         );
-      const startedAt = performance.now();
-      try {
-        const result = await operation.run(context, payload);
-        if (channel === "database:state:initialize") drive.check();
-        return result;
-      } finally {
-        logSlowOperation?.(channel, startedAt);
-      }
+      const result = await operation.run(context, payload);
+      if (channel === "database:state:initialize") drive.check();
+      return result;
     });
     channels.push(channel);
   }

@@ -17,7 +17,9 @@ declare const SHOW_WHATS_NEW: boolean;
 
 @Component({
     selector: 'app-root',
-    host: { '[class.mac-title-bar]': 'usesMacTitleBar' },
+    host: {
+        '[class.mac-title-bar]': 'usesMacTitleBar',
+    },
     imports: [RouterOutlet, MatMenuModule, MatIconModule, MatButtonModule, RouterModule
     ],
     templateUrl: './app.component.html',

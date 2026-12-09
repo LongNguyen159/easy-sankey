@@ -185,13 +185,9 @@
             cursor: pointer;
         }
 
-        .app-navbar-start:not(:has(.app-navbar-sync-warning)),
-        .app-navbar-end {
+        .app-navbar-start > :not(.app-navbar-sync-warning),
+        .app-navbar-end > * {
             visibility: hidden;
-        }
-
-        .app-navbar-start:has(.app-navbar-sync-warning) > .app-navbar-island {
-            display: none;
         }
     }
 }

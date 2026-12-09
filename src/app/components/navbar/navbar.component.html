@@ -1,10 +1,10 @@
 <!-- Navbar -->
-<div #navbarSurface class="app-navbar relative" (click)="expandNavbar()" [class.app-navbar-dark]="colorService.isDarkMode()">
+<div #navbarSurface class="app-navbar relative" [class.app-navbar-dark]="colorService.isDarkMode()">
     <div class="app-navbar-drag-surface" aria-hidden="true"></div>
     <button mat-icon-button type="button" class="app-navbar-expand" aria-label="Expand toolbar">
         <mat-icon>expand_more</mat-icon>
     </button>
-    <div class="app-navbar-start flex items-center gap-2 [.mac-title-bar_&]:ml-(--navbar-native-controls-width)">
+    <div class="app-navbar-start flex items-center gap-2">
         @if (showBackButton) {
             <button mat-button class="app-navbar-island" (click)="navigateBack()">
                 <mat-icon>arrow_back_ios</mat-icon>
