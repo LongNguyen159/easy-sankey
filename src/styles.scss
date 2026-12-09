@@ -311,8 +311,14 @@ html :is(.mat-mdc-select-panel, .mat-mdc-autocomplete-panel)
   .mat-datepicker-content:not(.mat-datepicker-content-touch),
   .mat-timepicker-panel,
   .mat-bottom-sheet-container,
-  .mat-mdc-tooltip-surface
+  .app-chart-tooltip
 ) {
+  backdrop-filter: blur(var(--app-overlay-blur));
+}
+
+// Material animates the tooltip wrapper, which bounds blur on its surface.
+.mat-mdc-tooltip {
+  border-radius: var(--app-radius-compact);
   backdrop-filter: blur(var(--app-overlay-blur));
 }
 

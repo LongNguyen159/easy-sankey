@@ -60,8 +60,7 @@ export class BaseChartComponent implements OnDestroy {
     return {
       renderMode: 'html',
       className: 'app-chart-tooltip',
-      extraCssText: 'backdrop-filter: blur(8px);',
-      backgroundColor: `color-mix(in srgb, ${background} 80%, transparent)`,
+      backgroundColor: `color-mix(in srgb, ${background} var(--app-overlay-opacity), transparent)`,
       borderColor: dark ? '#484753' : '#E0E6F1',
       borderWidth: 2,
       borderRadius: 16,
