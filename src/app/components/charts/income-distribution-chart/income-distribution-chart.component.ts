@@ -1,3 +1,4 @@
+import { GlassSwitchBarDirective } from '../../../base-components/glass-switch-bar.directive';
 import { Component, effect, ElementRef, inject, Input, OnChanges, SimpleChanges, ViewChild, ChangeDetectionStrategy } from '@angular/core';
 import { BarSeriesOption, EChartsOption, color, format } from 'echarts';
 import { NgxEchartsDirective } from 'ngx-echarts';
@@ -18,7 +19,7 @@ type DistributionView = 'pie' | 'totals' | 'stacked' | 'treemap' | 'sunburst';
 
 @Component({
     selector: 'app-income-distribution-chart',
-    imports: [NgxEchartsDirective, CommonModule, MatButtonModule, MatButtonToggleModule, MatIconModule, MatMenuModule, MatSlideToggleModule, TreemapChartComponent],
+    imports: [NgxEchartsDirective, CommonModule, MatButtonModule, MatButtonToggleModule, GlassSwitchBarDirective, MatIconModule, MatMenuModule, MatSlideToggleModule, TreemapChartComponent],
     providers: [
         provideAppEcharts(),
         CurrencyPipe

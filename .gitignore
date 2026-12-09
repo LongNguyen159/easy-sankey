@@ -45,6 +45,7 @@ Thumbs.db
 
 # Local development database, browser profile, and recovery files
 /.local/
+/google-oauth.json
 
 /generated/
 

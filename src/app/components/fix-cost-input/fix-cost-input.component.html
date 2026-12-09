@@ -177,7 +177,7 @@
           @for (budget of globalBudgets(); track budget.id) {
             <button mat-menu-item type="button" (click)="setBudget(linkGroup, budget.id)"
               [attr.aria-current]="budgetId === budget.id ? 'true' : null">
-              <mat-icon fontSet="material-symbols-outlined">{{ budgetId === budget.id ? 'check' : 'savings' }}</mat-icon>
+              <mat-icon fontSet="material-symbols-outlined">savings</mat-icon>
               <span data-sensitive-data>{{ budget.name }}</span>
             </button>
           } @empty {

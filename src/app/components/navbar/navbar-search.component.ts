@@ -6,6 +6,7 @@ import { MatIconModule } from '@angular/material/icon';
 import { Router } from '@angular/router';
 import { catchError, map, of, startWith, switchMap, timer } from 'rxjs';
 import { DATABASE_CLIENT, EntrySearchResult } from '../../data/database';
+import { CategoryService } from '../../services/category.service';
 import { CurrencyService } from '../../services/currency.service';
 import { DataService } from '../../services/data.service';
 import { DialogsService } from '../../services/dialogs.service';
@@ -68,6 +69,9 @@ import { RoutePath } from '../models';
       <span class="block break-words" data-sensitive-data>{{ entry.name }}</span>
       <span class="block text-xs text-(--mat-sys-on-surface-variant)" data-sensitive-data>
         {{ monthLabel(entry.month) }} · {{ entry.amount | currency: currency.getSelectedCurrency() }}
+        @if (entry.categoryId; as categoryId) {
+          <span> · {{ categories.label(categoryId) }}</span>
+        }
       </span>
     </ng-template>
   `,
@@ -76,6 +80,7 @@ export class NavbarSearchComponent {
   readonly origin = input.required<MatAutocompleteOrigin>();
   readonly preferredMonth = input<string>();
   protected readonly query = signal('');
+  protected readonly categories = inject(CategoryService);
   protected readonly currency = inject(CurrencyService);
   protected readonly monthLabel = formatYearMonthToLongDate;
   protected readonly emptyInput = () => '';
@@ -118,10 +123,19 @@ export class NavbarSearchComponent {
     this.opening = true;
     try {
       if (!await this.data.flushEdits()) return;
-      await this.data.selectMonth(entry.month);
-      if (this.router.url.split(/[?#]/)[0] !== RoutePath.MainPage
-        && !await this.router.navigate([RoutePath.MainPage])) return;
-      this.dialogs.openInputListDialog(entry.id);
+      if (this.router.url.split(/[?#]/)[0] === RoutePath.MainPage) {
+        await this.data.selectMonth(entry.month);
+        this.dialogs.openInputListDialog(entry.id);
+        return;
+      }
+
+      await this.data.ready;
+      const monthData = await this.data.loadSingleMonth(entry.month);
+      if (!monthData || !monthData.rawInput.some(item => item.id === entry.id)) {
+        this.ui.showSnackBar('Entry no longer available');
+        return;
+      }
+      await this.dialogs.openMainPageDialog({ monthData, entryId: entry.id });
     } catch {
       this.ui.showSnackBar('Could not open the entry');
     } finally {

@@ -8,17 +8,21 @@
         </div>
         <app-sankey-chart
             [sankeyData]="chartData.sankeyData"
+            [entries]="chartData.rawInput"
             [remainingBalance]="chartData.remainingBalance"
             [savings]="chartData.savings"
             [surplusAfterBudgets]="chartData.surplusAfterBudgets"
             [surplusAtBudgetLimits]="chartData.surplusAtBudgetLimits"
             [totalBudgetOverspending]="chartData.totalBudgetOverspending"
             [orientation]="isSankeyVertical() ? 'vertical' : 'horizontal'"
+            [highlightedEntryName]="highlightedEntryName"
             [highlightedCategoryId]="highlightedCategoryId"
             [highlightedExpenseNames]="highlightedExpenseNames"
             [showTooltip]="false"
-            [allowInteractiveEdit]="false"
+            [allowInteractiveEdit]="allowInteractiveEdit"
             [showInsights]="false"
+            (highlightDismissed)="highlightDismissed.emit()"
+            (entryClicked)="entryClicked.emit($event)"
         ></app-sankey-chart>
     </section>
     <!-- NETTO CHART -->

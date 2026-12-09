@@ -25,6 +25,9 @@ preferences. Finance entries, categories, fixed-cost templates and history remai
 
 ## Local development
 
+Use Node.js 24. With nvm, run `nvm install` and `nvm use` to select the version
+in `.nvmrc`, then install dependencies with `npm ci`.
+
 Run `npm start` to start Angular with live reload and launch Electron. Closing the
 Electron development window or pressing Ctrl+C stops the development session.
 
@@ -34,13 +37,14 @@ ignored by Git. The installed app keeps its own database in Electron's applicati
 data folder. Development never automatically imports data from the installed app;
 use an explicit backup export/import if you want a copy.
 
-In VS Code, choose **Easy Sankey: development** in Run and Debug, then press F5.
+Open VS Code from a shell running Node.js 24. Choose **Easy Sankey: development**
+in Run and Debug, then press F5.
 This starts the Angular server as a background task and launches Electron under
 the debugger. Stop the background task from the Tasks menu when finished.
 
 ## Build the Mac installer
 
-Use Node.js 22.22 or newer in the Node 22 series on an Apple Silicon Mac.
+Use the Node.js version in `.nvmrc` on an Apple Silicon Mac.
 After installing dependencies with `npm ci`, run:
 
 ```sh

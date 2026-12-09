@@ -1,0 +1,22 @@
+app-month-calendar {
+  line-height: normal;
+  font-family: var(--mat-datepicker-calendar-text-font, var(--mat-sys-body-medium-font));
+  font-size: var(--mat-datepicker-calendar-text-size, var(--mat-sys-body-medium-size));
+
+  .mat-calendar-table {
+    border-collapse: collapse;
+    width: 100%;
+  }
+
+  .mat-calendar-table-header-divider {
+    height: 8px;
+  }
+
+  .mat-calendar-body-cell-content::before {
+    margin: calc(-1 * (var(--mat-focus-indicator-border-width, 3px) + 3px));
+  }
+
+  .mat-calendar-body-cell:focus-visible .mat-focus-indicator::before {
+    content: "";
+  }
+}

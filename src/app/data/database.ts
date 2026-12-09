@@ -36,6 +36,7 @@ export interface EntrySearchResult {
     id: string;
     name: string;
     amount: number;
+    categoryId: string | null;
 }
 export interface TrackingTarget {
     name: string;
@@ -69,6 +70,9 @@ declare global {
             usesMacTitleBar?: boolean;
             onUpdateAvailable?: (callback: () => void) => void;
             onUpdateDownloaded?: (callback: () => void) => void;
+            onDrivePreparePull?: (callback: (id: string) => void) => () => void;
+            onDriveNeedsAttention?: (callback: (phase: string) => void) => () => void;
+            onDriveRestored?: (callback: () => void) => () => void;
             restartApp?: () => Promise<void>;
             database: DatabaseApi;
             calculateForecast?: (payload: { data: number[]; monthsToPredict: number }) =>

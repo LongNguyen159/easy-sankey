@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, OnInit, viewChild
 import { toSignal } from '@angular/core/rxjs-interop';
 import { CdkContextMenuTrigger } from '@angular/cdk/menu';
 import { MatButtonModule } from '@angular/material/button';
-import { MatDialogModule, MatDialogRef, MatDialogState } from '@angular/material/dialog';
+import { MAT_DIALOG_DATA, MatDialogModule, MatDialogRef, MatDialogState } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
 import { firstValueFrom, takeUntil } from 'rxjs';
 import { InputListComponent } from '../../input-list/input-list.component';
@@ -14,6 +14,13 @@ import { UiService } from '../../../services/ui.service';
 
 import { RoutePath } from '../../models';
 
+export interface InputListDialogData {
+  revealInParentChart?: boolean;
+  initialEntryId?: string;
+}
+
+export type InputListDialogResult = true | { revealEntryId: string };
+
 @Component({
     selector: 'app-input-list-dialog',
     imports: [CdkContextMenuTrigger, MatButtonModule, MatDialogModule, MatIconModule, InputListComponent],
@@ -24,14 +31,11 @@ import { RoutePath } from '../../models';
 export class InputListDialogComponent extends BasePageComponent implements OnInit {
   dataService = inject(DataService)
   router = inject(Router)
-  dialogRef = inject(MatDialogRef)
+  dialogRef = inject<MatDialogRef<InputListDialogComponent, InputListDialogResult>>(MatDialogRef)
+  protected readonly dialogData = inject<InputListDialogData | null>(MAT_DIALOG_DATA);
   uiService = inject(UiService)
   private readonly entries = viewChild.required(InputListComponent);
   private revealingInChart = false;
-
-  revealEntry(id: string): void {
-    if (!this.entries().revealEntry(id)) this.uiService.showSnackBar('Entry no longer available');
-  }
 
   protected async revealInChart(id: string): Promise<void> {
     const month = this.entries().dataMonth;
@@ -46,6 +50,11 @@ export class InputListDialogComponent extends BasePageComponent implements OnIni
       const entry = monthData.rawInput.find(item => item.id === id);
       if (monthData.month !== month || !entry) {
         this.uiService.showSnackBar('Entry no longer available');
+        return;
+      }
+
+      if (this.dialogData?.revealInParentChart) {
+        this.dialogRef.close({ revealEntryId: id });
         return;
       }
 

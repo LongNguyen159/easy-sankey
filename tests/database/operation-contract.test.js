@@ -1,3 +1,4 @@
+const {EventEmitter}=require('node:events');
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const vm=require('node:vm');
@@ -22,11 +23,11 @@ test('the contract exposes and registers exactly the same closed operation set',
  const frame={url:pathToFileURL(join(process.cwd(),'dist/easy-sankey/browser/index.html')).href};
  const webContents={mainFrame:frame};const event={sender:webContents,senderFrame:frame};
  try {
-  registered=registerDatabaseApi({app:{getPath:()=>dir,getAppPath:()=>process.cwd()},getWindow:()=>({webContents}),ipcMain:{handle:(channel,handler)=>handlers.set(channel,handler),removeHandler:channel=>handlers.delete(channel)}});
+  registered=registerDatabaseApi({app:Object.assign(new EventEmitter(),{getPath:()=>dir,getAppPath:()=>process.cwd()}),getWindow:()=>({webContents}),ipcMain:{handle:(channel,handler)=>handlers.set(channel,handler),removeHandler:channel=>handlers.delete(channel)}});
   assert.deepEqual([...handlers.keys()].sort(),routes.map(route=>route.operation.channel).sort());
-  assert.throws(()=>handlers.get('database:entries:get')(event,{month:'2025-04',id:123}),/VALIDATION/);
-  assert.throws(()=>handlers.get('database:months:range')(event,null),/VALIDATION/);
-  assert.throws(()=>handlers.get('database:state:restore')(event,{}),/VALIDATION/);
-  assert.throws(()=>handlers.get('database:settings:set')({...event,sender:{}},{key:'selectedCurrency',value:'EUR'}),/Unauthorized/);
+  await assert.rejects(()=>handlers.get('database:entries:get')(event,{month:'2025-04',id:123}),/VALIDATION/);
+  await assert.rejects(()=>handlers.get('database:months:range')(event,null),/VALIDATION/);
+  await assert.rejects(()=>handlers.get('database:state:restore')(event,{}),/VALIDATION/);
+  await assert.rejects(()=>handlers.get('database:settings:set')({...event,sender:{}},{key:'selectedCurrency',value:'EUR'}),/Unauthorized/);
  }finally{await registered?.close();assert.equal(handlers.size,0);rmSync(dir,{recursive:true,force:true});}
 });

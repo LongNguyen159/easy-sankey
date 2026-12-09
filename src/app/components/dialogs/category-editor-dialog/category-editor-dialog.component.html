@@ -1,46 +1,59 @@
 <h2 mat-dialog-title>{{ category ? 'Edit category' : 'Add category' }}</h2>
 <form (ngSubmit)="save()">
-  <mat-dialog-content class="editor" [style.--category-color]="swatch(color)">
-    <div class="preview-section">
+  <mat-dialog-content class="editor" [style.--category-color]="swatch(color)" #content>
+    <div class="details">
       <div class="preview">
         <span class="preview-icon" [style.background-color]="previewBackground()">
           <mat-icon fontSet="material-symbols-outlined">{{ icon }}</mat-icon>
         </span>
         <span class="preview-name"><span data-sensitive-data>{{ label.trim() || 'Category preview' }}</span></span>
       </div>
+
+      <mat-form-field class="name-field" appearance="outline" subscriptSizing="dynamic">
+        <mat-label>Name</mat-label>
+        <input matInput name="label" [(ngModel)]="label" (ngModelChange)="error = ''" required maxlength="60" cdkFocusInitial>
+      </mat-form-field>
+      @if (error) {
+        <p class="name-error" role="alert"><span data-sensitive-data>{{ error }}</span></p>
+      }
+
+      <fieldset>
+        <legend>Colour <span>{{ color.name }}</span></legend>
+        <div class="palette">
+          @for (choice of colors; track choice.name) {
+            <label class="choice colour-choice" [matTooltip]="choice.name">
+              <input type="radio" name="category-color" [checked]="choice === color" (change)="color = choice" [attr.aria-label]="choice.name">
+              <span class="swatch" [style.background-color]="swatch(choice)"></span>
+            </label>
+          }
+        </div>
+      </fieldset>
     </div>
 
-    <mat-form-field class="name-field" appearance="outline" subscriptSizing="dynamic">
-      <mat-label>Name</mat-label>
-      <input matInput name="label" [(ngModel)]="label" (ngModelChange)="error = ''" required maxlength="60" cdkFocusInitial>
-    </mat-form-field>
-    @if (error) {
-      <p class="name-error" role="alert"><span data-sensitive-data>{{ error }}</span></p>
-    }
-
-    <fieldset>
-      <legend>Colour <span>{{ color.name }}</span></legend>
-      <div class="palette">
-        @for (choice of colors; track choice.name) {
-          <label class="choice" [matTooltip]="choice.name">
-            <input type="radio" name="category-color" [checked]="choice === color" (change)="color = choice" [attr.aria-label]="choice.name">
-            <span class="swatch" [style.background-color]="swatch(choice)"></span>
-          </label>
-        }
+    <section class="icon-browser" aria-label="Icons" #browser>
+      <div class="icon-toolbar" #toolbar>
+        <h3>Icon <span>{{ iconLabel(icon) }}</span></h3>
+        <div class="icon-controls">
+          <mat-form-field appearance="outline" subscriptSizing="dynamic">
+            <mat-label>Search icons</mat-label>
+            <input #searchInput matInput type="search" (input)="searchIcons(searchInput.value, content, browser)">
+          </mat-form-field>
+          <mat-form-field appearance="outline" subscriptSizing="dynamic">
+            <mat-label>Jump to group</mat-label>
+            <mat-select #groupSelect [disabled]="searchResults() !== null"
+              (selectionChange)="jumpToGroup($event.value, content, toolbar, groups); groupSelect.value = null">
+              @for (group of searchResults() === null ? iconGroups() : []; track group.name) {
+                <mat-option [value]="$index">{{ group.name }}</mat-option>
+              }
+            </mat-select>
+          </mat-form-field>
+        </div>
       </div>
-    </fieldset>
 
-    <fieldset>
-      <legend>Icon <span>{{ iconLabel(icon) }}</span></legend>
-      <mat-form-field class="icon-search" appearance="outline" subscriptSizing="dynamic">
-        <mat-label>Search icons</mat-label>
-        <input #searchInput matInput type="search" (input)="iconSearch.set(searchInput.value)">
-      </mat-form-field>
-
-      <div class="icon-groups">
+      <div class="icon-groups" #groups>
         @for (group of iconGroups(); track group.name) {
-          <div class="icon-group" role="group" [attr.aria-label]="group.name">
-            <h3>{{ group.name }}</h3>
+          <div class="icon-group" role="group" [attr.aria-label]="group.name" tabindex="-1">
+            <h4>{{ group.name }}</h4>
             <div class="icon-grid">
               @for (choice of group.icons; track choice) {
                 <label class="choice" [matTooltip]="iconLabel(choice)">
@@ -56,7 +69,7 @@
           <p role="status">No matching icons.</p>
         }
       </div>
-    </fieldset>
+    </section>
   </mat-dialog-content>
   <mat-dialog-actions align="end">
     <button mat-button type="button" mat-dialog-close>Cancel</button>

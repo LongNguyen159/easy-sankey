@@ -1,6 +1,6 @@
 import { exportMonth } from '../../utils/data-transfer';
 import { calculateMonth } from '../../utils/month-calculation';
-import { ChangeDetectorRef, NgZone, provideZonelessChangeDetection } from '@angular/core';
+import { ChangeDetectorRef, provideZonelessChangeDetection } from '@angular/core';
 import { defer, of, Subject } from 'rxjs';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { DatePipe } from '@angular/common';
@@ -68,7 +68,7 @@ describe('InputListComponent manual sorting', () => {
       { provide: UiService, useValue: { showSnackBar: jasmine.createSpy('showSnackBar'),
         openConfirmDialog: jasmine.createSpy('openConfirmDialog').and.returnValue(of(true)) } },
       { provide: ColorService, useValue: {} },
-      { provide: LogsService, useValue: {} },
+      { provide: LogsService, useValue: { setLog: jasmine.createSpy('setLog').and.resolveTo() } },
       { provide: Router, useValue: {navigate:jasmine.createSpy('navigate').and.resolveTo(true)} },
       { provide: CategoryService, useValue: {
         get: (id: string) => id === 'category-id' ? { label: 'Food & Drink' } : undefined,
@@ -84,6 +84,19 @@ describe('InputListComponent manual sorting', () => {
 
   afterEach(async () => {
     await component?.ngOnDestroy();
+  });
+
+  it('handles a numeric amount when the amount field blurs on the way to history', async () => {
+    component.populateInputFields({ rawInput: [entry('dinner')] } as SingleMonthData);
+    const row = component.linkArray.at(0);
+    row.get('value')!.setValue(12);
+
+    await component.updateInput(row);
+    component.toggleRowLog('dinner');
+
+    expect(TestBed.inject(LogsService).setLog).toHaveBeenCalledWith('2026-11', 'dinner', 12);
+    expect(component.activeRowId).toBe('dinner');
+    expect(component.isLogShown).toBeTrue();
   });
 
   it('adds new entries above existing variable costs in the list view', () => {
@@ -462,7 +475,8 @@ describe('envelope dialog cancellation rendering', () => {
     await fixture.whenStable();
     expect(open).toHaveBeenCalled();
     expect(actions().disabled).toBeTrue();
-    TestBed.inject(NgZone).runOutsideAngular(()=>{closed.next(undefined);closed.complete();});
+    closed.next(undefined);
+    closed.complete();
     await creation;
     await fixture.whenStable();
     expect(actions().disabled).toBeFalse();

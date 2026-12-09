@@ -34,8 +34,8 @@ describe('NavbarComponent', () => {
 
   it('groups the viewing month and opens the exact month and entry selected from search', async () => {
     const search = spyOn(database.api.entries, 'search').and.resolveTo([
-      { month: '2026-12', id: 'coffee', name: 'Morning Coffee', amount: 5 },
-      { month: '2027-01', id: 'coffee', name: 'Coffee', amount: 4 },
+      { month: '2026-12', id: 'coffee', name: 'Morning Coffee', amount: 5, categoryId: 'Housing@__system/category__' },
+      { month: '2027-01', id: 'coffee', name: 'Coffee', amount: 4, categoryId: null },
     ]);
     const router = TestBed.inject(Router);
     spyOnProperty(router, 'url').and.returnValue(RoutePath.MainPage);
@@ -61,6 +61,7 @@ describe('NavbarComponent', () => {
     expect(groups.map(group => group.querySelector('.mat-mdc-optgroup-label')?.textContent?.trim()))
       .toEqual(['Viewing month · Dec 2026', 'Other months']);
     expect(groups[0]?.textContent).toContain('Morning Coffee');
+    expect(groups[0]?.textContent).toContain('Housing');
     const futureOption = groups[1]?.querySelector<HTMLElement>('mat-option');
     expect(futureOption?.textContent).toContain('Jan 2027');
     futureOption?.click();
@@ -136,5 +137,27 @@ describe('NavbarComponent', () => {
     expect(Number(navbar.style.getPropertyValue('--navbar-collapse'))).toBe(0);
     expect(navbar.classList.contains('app-navbar-actions-hidden')).toBeFalse();
     expect(scrollTo(416)).toBe(0.25);
+  });
+
+  it('expands when a navbar control stops the click from bubbling', () => {
+    const root = document.documentElement;
+    const scrollTop = spyOnProperty(root, 'scrollTop', 'get').and.returnValue(0);
+    window.dispatchEvent(new Event('scroll'));
+    scrollTop.and.returnValue(160);
+    window.dispatchEvent(new Event('scroll'));
+    fixture.detectChanges();
+
+    const navbar: HTMLElement = fixture.nativeElement;
+    expect(navbar.classList.contains('app-navbar-actions-hidden')).toBeTrue();
+    const preference = window.matchMedia('(prefers-reduced-motion: reduce)');
+    spyOn(window, 'matchMedia').and.returnValue({ ...preference, matches: true });
+    const expandButton = navbar.querySelector<HTMLButtonElement>('.app-navbar-expand')!;
+    const controlClick = jasmine.createSpy().and.callFake((event: Event) => event.stopPropagation());
+    expandButton.addEventListener('click', controlClick);
+    expandButton.click();
+    fixture.detectChanges();
+
+    expect(controlClick).toHaveBeenCalledTimes(1);
+    expect(navbar.classList.contains('app-navbar-actions-hidden')).toBeFalse();
   });
 });

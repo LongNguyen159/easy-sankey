@@ -2,6 +2,7 @@ import { inject, Injectable, InjectionToken } from '@angular/core';
 import { BudgetEnvelope, UserDefinedLink } from '../components/models';
 export const SESSION_STORAGE = new InjectionToken<Storage>('Session storage', { providedIn: 'root', factory: () => sessionStorage });
 interface SessionSchema {
+    backupRestored: boolean;
     copiedLinks: UserDefinedLink[];
     copiedEnvelopes: BudgetEnvelope[];
     copiedSourceMonth: string;

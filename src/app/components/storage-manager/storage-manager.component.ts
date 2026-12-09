@@ -1,3 +1,4 @@
+import { GlassSwitchBarDirective } from '../../base-components/glass-switch-bar.directive';
 import { A11yModule } from '@angular/cdk/a11y';
 import { OverlayModule } from '@angular/cdk/overlay';
 import { calculateMonth, savingsRate } from '../../utils/month-calculation';
@@ -22,7 +23,7 @@ import { forkJoin, of, Subscription, takeUntil } from 'rxjs';
 import { BasePageComponent } from '../../base-components/base-page/base-page.component';
 import { MatButtonModule } from '@angular/material/button';
 import { MatButtonToggleModule } from '@angular/material/button-toggle';
-import { MainPageDialogComponent, type MainPageDialogData } from '../dialogs/main-page-dialog/main-page-dialog.component';
+import { DialogsService } from '../../services/dialogs.service';
 import { MatSlideToggleModule } from '@angular/material/slide-toggle';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { CurrencyService } from '../../services/currency.service';
@@ -37,7 +38,7 @@ import { PredictService } from '../../services/predict.service';
 @Component({
     selector: 'app-storage-manager',
     imports: [A11yModule, OverlayModule, FormsModule, MatFormFieldModule, MatIconModule, CommonModule, ReactiveFormsModule, NgxMatSelectSearchModule,
-        MatSelectModule, SavingsAndSurplusLineChartComponent, MatButtonModule, MatButtonToggleModule, MatDialogModule,
+        MatSelectModule, SavingsAndSurplusLineChartComponent, MatButtonModule, MatButtonToggleModule, GlassSwitchBarDirective, MatDialogModule,
         MatSlideToggleModule,
         MatTooltipModule,
         TreemapChartComponent,
@@ -65,6 +66,7 @@ export class StorageManagerComponent extends BasePageComponent implements OnInit
   colorService = inject(ColorService);
   uiService = inject(UiService);
   dialog = inject(MatDialog);
+  private readonly dialogsService = inject(DialogsService);
   currencyPipe = inject(CurrencyPipe);
   currencyService = inject(CurrencyService);
   predictionService = inject(PredictService)
@@ -846,16 +848,9 @@ export class StorageManagerComponent extends BasePageComponent implements OnInit
     if (!monthData) {
       return;
     }
-    this.dialog.open<MainPageDialogComponent, MainPageDialogData>(MainPageDialogComponent, {
-      data: categoryId === this.uncategorizedId
-        ? {monthData, focusUncategorized: true}
-        : {monthData, categoryId},
-      width: '95%',
-      minWidth: '1024px',
-      height: '95vh',
-      maxWidth: '100vw',
-      maxHeight: '95vh',
-    })
+    return this.dialogsService.openMainPageDialog(categoryId === this.uncategorizedId
+      ? {monthData, focusUncategorized: true}
+      : {monthData, categoryId});
   }
 
   //#region Getters

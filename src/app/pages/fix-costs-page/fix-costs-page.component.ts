@@ -9,7 +9,7 @@ import { NavbarComponent } from '../../components/navbar/navbar.component';
   imports: [NavbarComponent, FixCostInputComponent],
   template: `
     <app-navbar #navbar [backLink]="mainPage" backLabel="Main" [showLogo]="false"></app-navbar>
-    <div class="mx-auto max-w-5xl p-4" [style]="{ '--recurring-toolbar-top': navbar.visibleHeight() + 'px' }">
+    <div class="mx-auto max-w-5xl p-4" [style.--recurring-toolbar-top]="navbar.visibleHeight() + 'px'">
       <app-fix-cost-input></app-fix-cost-input>
     </div>
   `,

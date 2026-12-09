@@ -9,7 +9,7 @@ import { MatSelect, MatSelectChange, MatSelectModule } from '@angular/material/s
 import { NgxMatSelectSearchModule } from 'ngx-mat-select-search';
 import { CategoryService } from '../../services/category.service';
 import { ColorService } from '../../services/color.service';
-import { CategoryEditorDialogComponent } from '../dialogs/category-editor-dialog/category-editor-dialog.component';
+import { CATEGORY_EDITOR_DIALOG_SIZE, CategoryEditorDialogComponent } from '../dialogs/category-editor-dialog/category-editor-dialog.component';
 import { ManageCategoriesDialogComponent } from '../dialogs/manage-categories-dialog/manage-categories-dialog.component';
 import { ExpenseCategoryDetails } from '../models';
 
@@ -92,7 +92,7 @@ export class CategorySelectComponent {
 
   private addCategory(control: FormControl<string>): void {
     this.dialog.open<CategoryEditorDialogComponent, null, ExpenseCategoryDetails>(
-      CategoryEditorDialogComponent, { data: null, width: '500px' },
+      CategoryEditorDialogComponent, { data: null, ...CATEGORY_EDITOR_DIALOG_SIZE },
     ).afterClosed().pipe(takeUntilDestroyed(this.destroyRef)).subscribe(saved => {
       if (saved && control === this.control() && control.enabled) {
         control.markAsDirty();

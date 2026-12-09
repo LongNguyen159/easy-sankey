@@ -1,16 +1,24 @@
 import { Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
-import { MAT_DIALOG_DATA, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
+import { MAT_DIALOG_DATA, MatDialogConfig, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
+import { MatSelectModule } from '@angular/material/select';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { CATEGORY_COLORS, CATEGORY_ICON_GROUPS, CategoryService } from '../../../services/category.service';
 import { ColorService } from '../../../services/color.service';
 import { ExpenseCategoryDetails } from '../../models';
+import { createCategoryIconSearch } from './category-icon-search';
 
 // cspell:words fastfood horiz icecream
+
+export const CATEGORY_EDITOR_DIALOG_SIZE = {
+  width: '850px',
+  maxWidth: 'calc(100vw - 24px)',
+  maxHeight: '85dvh',
+} satisfies MatDialogConfig;
 
 const iconLabels: Record<string, string> = {
   ac_unit: 'Air conditioning',
@@ -33,6 +41,16 @@ const iconLabels: Record<string, string> = {
   fitness_center: 'Gym',
   garage_home: 'Home garage',
   grocery: 'Groceries',
+  group: 'Two people',
+  groups: 'Group of friends',
+  diversity_3: 'People together',
+  emoji_people: 'Waving person',
+  emoji_emotions: 'Smiley face',
+  forum: 'Conversation',
+  local_activity: 'Event ticket',
+  nightlife: 'Night out',
+  photo_camera_front: 'Selfie',
+  sentiment_very_satisfied: 'Big smile',
   icecream: 'Ice cream',
   local_cafe: 'Coffee',
   local_car_wash: 'Car wash',
@@ -78,15 +96,26 @@ const iconKeywords: Record<string, string> = {
   favorite_border: 'anniversary valentine wedding',
   featured_seasonal_and_gifts: 'gift box wrapped present birthday christmas holiday',
   flutter_dash: 'birdwatching birding',
+  group: 'friends people hang out hangout meetup meet up social',
+  groups: 'people friends hang out hangout meetup meet up social gathering',
+  diversity_3: 'friends people community together hang out hangout social',
+  emoji_people: 'hello greeting people friends',
+  emoji_emotions: 'fun happy smile laughter',
+  forum: 'chat talk catch up hang out hangout friends',
+  handshake: 'meetup meet up meeting people',
   health_and_safety: 'health insurance',
+  interests: 'fun hobbies leisure recreation',
   home: 'rent mortgage housing',
   hotel: 'accommodation hostel lodging',
-  local_cafe: 'café cafe coffee shop',
+  local_activity: 'fun outing event tickets activities',
+  local_cafe: 'café cafe coffee shop coffee with friends hang out hangout',
+  local_bar: 'drinks night out hang out hangout',
   local_gas_station: 'petrol gasoline diesel',
   mail: 'greeting card invitation',
   medication: 'pharmacy prescriptions',
   mic_external_on: 'singing karaoke',
   music_note: 'music lessons instruments',
+  nightlife: 'fun party dancing drinks club hang out hangout',
   outdoor_grill: 'bbq grilling cooking',
   pets: 'vet veterinary animals',
   planet: 'astronomy stargazing',
@@ -94,16 +123,21 @@ const iconKeywords: Record<string, string> = {
   potted_plant: 'gardening houseplants',
   receipt_long: 'bills invoices taxes',
   school: 'tuition courses',
+  shopping_basket: 'groceries supermarket shopping',
   self_improvement: 'yoga mindfulness',
+  sentiment_very_satisfied: 'fun happy smile laughing laughter comedy',
+  sports_esports: 'fun video games gaming with friends',
   subscriptions: 'streaming membership',
   thermostat: 'heating',
   visibility: 'optician eye exam',
   wifi: 'internet broadband',
 };
 
+const findIcons = createCategoryIconSearch(CATEGORY_ICON_GROUPS, iconLabels, iconKeywords);
+
 @Component({
   selector: 'app-category-editor-dialog',
-  imports: [FormsModule, MatButtonModule, MatDialogModule, MatFormFieldModule, MatIconModule, MatInputModule, MatTooltipModule],
+  imports: [FormsModule, MatButtonModule, MatDialogModule, MatFormFieldModule, MatIconModule, MatInputModule, MatSelectModule, MatTooltipModule],
   templateUrl: './category-editor-dialog.component.html',
   styleUrl: './category-editor-dialog.component.scss',
 })
@@ -114,18 +148,24 @@ export class CategoryEditorDialogComponent {
   private readonly theme = inject(ColorService);
 
   protected readonly iconSearch = signal('');
-  protected readonly iconGroups = computed(() => {
-    const query = this.iconSearch().trim().toLowerCase();
-    if (!query) return CATEGORY_ICON_GROUPS;
+  protected searchIcons(query: string, content: HTMLElement, browser: HTMLElement): void {
+    this.iconSearch.set(query);
+    content.scrollTop = browser.offsetTop;
+  }
 
-    return CATEGORY_ICON_GROUPS.map(group => ({
-      ...group,
-      icons: group.name.toLowerCase().includes(query) ? group.icons : group.icons.filter(icon =>
-        this.iconLabel(icon).toLowerCase().includes(query) ||
-        icon.replaceAll('_', ' ').includes(query) ||
-        iconKeywords[icon]?.includes(query)
-      ),
-    })).filter(group => group.icons.length);
+  protected jumpToGroup(index: number, content: HTMLElement, toolbar: HTMLElement, groups: HTMLElement): void {
+    const group = groups.children.item(index);
+    if (!(group instanceof HTMLElement)) return;
+
+    content.scrollTop += group.getBoundingClientRect().top - content.getBoundingClientRect().top - toolbar.offsetHeight - 8;
+    group.focus({ preventScroll: true });
+  }
+
+  protected readonly searchResults = computed(() => findIcons(this.iconSearch()));
+  protected readonly iconGroups = computed(() => {
+    const results = this.searchResults();
+    if (results === null) return CATEGORY_ICON_GROUPS;
+    return results.length ? [{ name: 'Search results', icons: results }] : [];
   });
   protected label = this.category?.label ?? '';
   protected icon = this.category?.icon ?? 'category';

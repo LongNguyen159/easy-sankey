@@ -1,9 +1,11 @@
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { fromEvent } from 'rxjs';
 import { MatSlideToggleModule } from '@angular/material/slide-toggle';
-import { Component, effect, inject, Input, OnChanges, SimpleChanges, ChangeDetectionStrategy } from '@angular/core';
+import { Component, DOCUMENT, effect, inject, Input, output, OnChanges, SimpleChanges, ChangeDetectionStrategy } from '@angular/core';
 import { EChartsOption, EChartsType, format } from 'echarts';
 import { NgxEchartsDirective } from 'ngx-echarts';
 import { provideAppEcharts } from '../../../base-components/base-chart/echarts.provider';
-import { EntryType, DifferenceItem, SankeyData, SankeyNode, SavingsMetrics } from '../../models';
+import { EntryType, DifferenceItem, SankeyData, SankeyNode, SavingsMetrics, UserDefinedLink } from '../../models';
 import { DataService } from '../../../services/data.service';
 import { ColorService } from '../../../services/color.service';
 import { CommonModule, CurrencyPipe } from '@angular/common';
@@ -36,6 +38,7 @@ export class SankeyChartComponent extends BaseChartComponent implements OnChange
 
   /** Chart data input */
   @Input() sankeyData: SankeyData
+  @Input() entries: readonly UserDefinedLink[] = [];
   @Input() remainingBalance: string = '-'
   @Input() savings?: SavingsMetrics;
   @Input() surplusAfterBudgets?: number;
@@ -53,6 +56,12 @@ export class SankeyChartComponent extends BaseChartComponent implements OnChange
   @Input() highlightedCategoryId?: string;
   @Input() highlightedExpenseNames: readonly string[] = [];
   @Input() highlightedEntryName?: string;
+  readonly entryClicked = output<string>();
+  readonly highlightDismissed = output<void>();
+  private focusedNodeNames = new Set<string>();
+  private readonly clicksOnHighlightedNodes = new WeakSet<Event>();
+  private readonly dragThreshold = 4;
+  private nodePress?: { node: SankeyNode; x: number; y: number; dragged: boolean };
 
 
   dataService = inject(DataService)
@@ -68,7 +77,6 @@ export class SankeyChartComponent extends BaseChartComponent implements OnChange
   manualChartHeight?: number;
   private chartResize?: { pointerId: number; startY: number; startHeight: number };
   private readonly nodeGap = 28;
-  private highlightedOptions?: EChartsOption;
   showEnvelopes = true;
   get displayedData(): SankeyData {
     const budgetData = this.sankeyData;
@@ -107,83 +115,95 @@ export class SankeyChartComponent extends BaseChartComponent implements OnChange
     return node.displayName ?? this.categoryService.label(node.categoryId ?? node.name);
   }
 
-  /** Drag threshold.
-   * If the mouse movement under this threshold, it will be considered as a click event.
-   * 
-   * Purpose: 
-   * To add some 'forgiveness' to the click event. If the threshold is 0, the mouse must be perfectly still to trigger a click event,
-   * which is sometimes hard to trigger the click event.
-   * 
-   * Set threshold higher means if user wants to drag, they must drag more than this threshold in order to register
-   * a drag event. Or else it'll be considered as a click event.
-   */
-  dragThreshold: number = 5;
-
   constructor() {
     super();
     effect(() => {
       this.updateSankeyChart();
     });
+
+    const document = inject(DOCUMENT);
+    fromEvent<MouseEvent>(document, 'mousedown', { capture: true }).pipe(takeUntilDestroyed()).subscribe(() => {
+      this.nodePress = undefined;
+    });
+    fromEvent<MouseEvent>(document.defaultView ?? document, 'mousemove', { capture: true }).pipe(takeUntilDestroyed()).subscribe(event => {
+      const press = this.nodePress;
+      if (!press || press.dragged || !(event.buttons & 1)) return;
+
+      if (Math.hypot(event.clientX - press.x, event.clientY - press.y) > this.dragThreshold) {
+        press.dragged = true;
+      } else {
+        // Keep ZRender from moving the node while the pointer is within the click tolerance.
+        event.stopPropagation();
+      }
+    });
+    // Outside the plot, clear in capture phase so controls can set new highlights.
+    fromEvent<MouseEvent>(document, 'click', { capture: true }).pipe(takeUntilDestroyed()).subscribe(event => {
+      if (!this.isPlotClick(event)) this.dismissHighlight();
+    });
+    // Inside the plot, wait for ECharts to identify the clicked node.
+    fromEvent<MouseEvent>(document, 'click').pipe(takeUntilDestroyed()).subscribe(event => {
+      const press = this.nodePress;
+      this.nodePress = undefined;
+      if (!this.isPlotClick(event)) return;
+
+      // ZRender can discard a click when the pointer moves or leaves the node.
+      if (press && !press.dragged &&
+          Math.hypot(event.clientX - press.x, event.clientY - press.y) <= this.dragThreshold) {
+        this.activateNode(press.node, event);
+      }
+      if (!this.clicksOnHighlightedNodes.has(event)) this.dismissHighlight();
+    });
   }
 
+  private isPlotClick(event: Event): boolean {
+    const plot = this._chartInstance?.getDom();
+    return !!plot && event.composedPath().includes(plot);
+  }
+
+  private dismissHighlight(): void {
+    if (this.highlightedEntryName || this.highlightedCategoryId || this.highlightedExpenseNames.length) {
+      this.highlightDismissed.emit();
+    }
+  }
 
   override onChartInit(chart: EChartsType): void {
     super.onChartInit(chart);
-    this.highlightedOptions = undefined;
+    const nodeQuery = { seriesType: 'sankey', dataType: 'node' };
+    chart.on('mousedown', nodeQuery, ({ data, event }) => {
+      const mouse = event?.event;
+      if (!(mouse instanceof MouseEvent) || mouse.button !== 0) return;
 
-    if (!this.allowInteractiveEdit) {
-      return
-    }
-  
-    let isDragging = false;
-    let startX = 0;
-    let startY = 0;
-  
-    chart.on('mousedown', (params: any) => {
-      if (params.componentType === 'series' && params.seriesType === 'sankey' && params.dataType === 'node') {
-        // Capture starting mouse position
-        const event = params.event.event;
-        startX = event.clientX;
-        startY = event.clientY;
-        isDragging = false;
-      }
+      this.nodePress = {
+        node: data as SankeyNode,
+        x: mouse.clientX,
+        y: mouse.clientY,
+        dragged: false,
+      };
     });
-  
-    chart.on('mousemove', (params: any) => {
-      if (params.componentType === 'series' && params.seriesType === 'sankey' && params.dataType === 'node') {
-        // Check if mouse movement exceeds a threshold
-        const event = params.event.event;
-        const dx = Math.abs(event.clientX - startX);
-        const dy = Math.abs(event.clientY - startY);
-        if (dx > this.dragThreshold || dy > this.dragThreshold) {
-          isDragging = true;
-        }
-      }
-    });
-  
-    chart.on('mouseup', (params: any) => {
-      if (
-        params.componentType === 'series' &&
-        params.seriesType === 'sankey' &&
-        params.dataType === 'node' &&
-        !isDragging
-      ) {
-        const node = params.data as SankeyNode;
-        const entryName = node.entryName ?? node.name;
-        if (!node.envelopeId && !node.categoryId && !this.dataService.nonAllowedNames.includes(entryName)) {
-          const entry = this.dataService.getEntryForChart(entryName);
-          this.dialogService.openInsertIntoDialog({name: entryName, value: entry?.value ?? node.value});
-        } else {
-          this.uiService.showSnackBar(
-            `You are not allowed to modify this entry, since it's generated by the system.`,
-            'Close',
-            5000
-          );
-        }
-      }
+    chart.on('click', nodeQuery, params => {
+      if (this.nodePress?.dragged) return;
+      const node = this.nodePress?.node ?? params.data as SankeyNode;
+      this.nodePress = undefined;
+      this.activateNode(node, params.event?.event);
     });
   }
 
+  private activateNode(node: SankeyNode, event?: Event): void {
+    if (event && this.focusedNodeNames.has(node.name)) {
+      this.clicksOnHighlightedNodes.add(event);
+    }
+
+    if (!this.allowInteractiveEdit) return;
+    const entryName = node.entryName ?? node.name;
+    const entry = node.envelopeId || node.categoryId || this.dataService.nonAllowedNames.includes(entryName)
+      ? undefined
+      : this.entries.find(item => item.target === entryName);
+    if (entry) {
+      this.entryClicked.emit(entry.id);
+    } else {
+      this.uiService.showSnackBar('This chart node does not have an editable entry.');
+    }
+  }
 
   getBaseChartOptions(): EChartsOption {
     return {
@@ -238,24 +258,6 @@ export class SankeyChartComponent extends BaseChartComponent implements OnChange
     }
   }
 
-  applyCategoryEmphasis(): void {
-    const chart = this._chartInstance;
-    if (!chart || chart.isDisposed() || !this.highlightedCategoryId || this.highlightedOptions === this.sankeyMerge) {
-      return;
-    }
-
-    // Read the rendered series because the base options may finish before the data is merged.
-    const series = chart.getOption()['series'] as {data?: SankeyNode[]}[] | undefined;
-    const dataIndex = series?.[0]?.data?.findIndex(node =>
-      (node.categoryId ?? node.name) === this.highlightedCategoryId) ?? -1;
-    if (dataIndex < 0) {
-      return;
-    }
-
-    this.highlightedOptions = this.sankeyMerge;
-    chart.dispatchAction({type: 'highlight', seriesIndex: 0, dataType: 'node', dataIndex});
-  }
-
   updateSankeyChart() {
     const isDarkMode = this.colorService.isDarkMode();
     const textColor = isDarkMode ? this.colorService.darkTextPrimary : this.colorService.lightTextPrimary;
@@ -285,22 +287,23 @@ export class SankeyChartComponent extends BaseChartComponent implements OnChange
     }
 
     const expenseNames = new Set(this.highlightedExpenseNames);
-    const expenseBranches = new Set(displayedNodes
-      .filter(node => expenseNames.has(node.entryName ?? node.name))
+    const focusedBranches = new Set(displayedNodes
+      .filter(node => (node.categoryId ?? node.name) === this.highlightedCategoryId
+        || expenseNames.has(node.entryName ?? node.name))
       .map(node => node.name));
-    for (const name of expenseBranches) {
+    for (const name of focusedBranches) {
       for (const target of targetsBySource.get(name) ?? []) {
-        expenseBranches.add(target);
+        focusedBranches.add(target);
       }
     }
     const selectedNodes = new Set(displayedNodes
       .filter(node => (node.entryName ?? node.name) === this.highlightedEntryName)
       .map(node => node.name));
-    const focusedNodes = new Set(selectedNodes.size ? selectedNodes : expenseBranches);
+    const focusedNodes = new Set(selectedNodes.size ? selectedNodes : focusedBranches);
     const hasFocusedEntries = focusedNodes.size > 0;
     const isFocusedLink = ({ source, target }: SankeyData['links'][number]) => selectedNodes.size
       ? selectedNodes.has(source) || selectedNodes.has(target)
-      : expenseBranches.has(target);
+      : focusedBranches.has(target);
     for (const link of links) {
       if (isFocusedLink(link)) {
         const { source, target } = link;
@@ -309,6 +312,8 @@ export class SankeyChartComponent extends BaseChartComponent implements OnChange
       }
     }
 
+    this.focusedNodeNames = focusedNodes;
+
     const nodes = displayedNodes.map(node => {
       if (hasFocusedEntries && !focusedNodes.has(node.name)) {
         return { ...node, itemStyle: { color: colorsByNode.get(node.name), opacity: 0.12 }, label: { show: false } };
@@ -316,9 +321,6 @@ export class SankeyChartComponent extends BaseChartComponent implements OnChange
       const color = colorsByNode.get(node.name);
       return color ? { ...node, itemStyle: { color } } : node;
     });
-
-    const hasSelectedCategory = nodes.some(node =>
-      (node.categoryId ?? node.name) === this.highlightedCategoryId);
 
     this.sankeyMerge = {
       ...this.getBaseChartOptions(),
@@ -332,8 +334,8 @@ export class SankeyChartComponent extends BaseChartComponent implements OnChange
           links: hasFocusedEntries
             ? links.map(link => isFocusedLink(link) ? link : { ...link, lineStyle: { opacity: 0.06 } })
             : links,
-          silent: hasSelectedCategory || hasFocusedEntries,
-          emphasis: { focus: 'adjacency' },
+          silent: !this.allowInteractiveEdit && hasFocusedEntries,
+          emphasis: { focus: 'adjacency', disabled: hasFocusedEntries },
           orient: this.orientation,
           label: {
             position: this.orientation === 'horizontal' ? 'right' : 'top',

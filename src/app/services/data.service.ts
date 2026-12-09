@@ -6,9 +6,9 @@ import {FixedCostService} from './fixed-cost.service';
 import { SessionStore } from '../services/session.service';
 import {StoredMonth,HistoryItem} from '../data/database';
 
-import { inject, Injectable, signal, EventEmitter } from '@angular/core';
+import { DestroyRef, inject, Injectable, signal, EventEmitter } from '@angular/core';
 import { BudgetEnvelope, EntryType, isCashOutflow, ExpenseCategory, SankeyData, TreeNode, UserDefinedLink } from '../components/models';
-import { BehaviorSubject } from 'rxjs';
+import { BehaviorSubject, Subject } from 'rxjs';
 import { UiService } from './ui.service';
 import { formatDateToYYYYMM, formatYYYYMMtoDate } from '../utils/utils';
 import { ConfirmDialogData } from '../components/dialogs/confirm-dialog/confirm-dialog.component';
@@ -90,6 +90,8 @@ export class DataService {
     private processedSingleMonthEntries$ = new BehaviorSubject<SingleMonthData>(this.defaultEmptySingleMonthEntries)
     private multiMonthEntries$ = new BehaviorSubject<MonthlyData>(this.monthlyData)
     private dataSaved$ = new BehaviorSubject<boolean>(false)
+    private readonly driveRefresh = new Subject<void>();
+    readonly driveRefreshed$ = this.driveRefresh.asObservable();
     //#endregion
 
 
@@ -131,6 +133,51 @@ export class DataService {
 
     constructor() {
         this.ready=this.initializeData().catch(error => {this.loadError.set(error.message);this.UiService.showSnackBar(`Could not load data: ${error.message}`);}).finally(()=>this.loading.set(false));
+        const destroyRef = inject(DestroyRef);
+        const disposePrepare = window.electronAPI?.onDrivePreparePull?.(id => {
+            void this.prepareDrivePull(id).catch(() => {});
+        });
+        const disposeRestore = window.electronAPI?.onDriveRestored?.(() => {
+            void this.refreshFromDrive().catch(() => {
+                this.UiService.showSnackBar('Drive changes were saved locally but the view could not refresh.');
+            });
+        });
+        destroyRef.onDestroy(() => {
+            disposePrepare?.();
+            disposeRestore?.();
+        });
+    }
+
+    private async prepareDrivePull(id: string): Promise<void> {
+        let ready = false;
+        try {
+            await this.ready;
+            ready = await this.flushEdits();
+            await this.inputSaveQueue;
+            ready = ready && this.failedDrafts.size === 0;
+        } finally {
+            await this.database.api.drive.acknowledgePull({ id, ready }).catch(() => {});
+        }
+    }
+
+    private refreshFromDrive(): Promise<void> {
+        const operation = this.inputSaveQueue.then(async () => {
+            await this.ready;
+            await Promise.all([
+                this.categories.reload(), this.tracking.reload(), this.fixedCosts.reload(),
+                this.preferences.reload(), this.logService.reload(),
+            ]);
+            this.monthlyData = await this.loadData();
+            this.multiMonthEntries$.next(this.monthlyData);
+            const month = formatDateToYYYYMM(this.selectedActiveDate);
+            ++this.selection;
+            this.isDemo.set(false);
+            this.processedSingleMonthEntries$.next(this.monthlyData[month] ?? this.calculateMonth([], month, '-'));
+            this.dataSaved$.next(true);
+            this.driveRefresh.next();
+        });
+        this.inputSaveQueue = operation.catch(() => {});
+        return operation;
     }
 
     //#region: Initialise Data
@@ -317,11 +364,6 @@ export class DataService {
 
 
         return data;
-    }
-
-    getEntryForChart(name: string): UserDefinedLink | undefined {
-      const active = this.processedSingleMonthEntries$.value;
-      return (this.sources.get(active.month)?.entries ?? active.rawInput).find(entry => entry.target === name);
     }
 
     async updateEntryAmount(month:string,entry:UserDefinedLink,value:number,expression:string|number):Promise<void> {

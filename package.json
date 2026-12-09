@@ -1,13 +1,17 @@
 {
   "name": "easy-sankey",
-  "version": "3.1.0",
+  "version": "3.2.0-beta",
   "description": "A finance management tool for tracking expenses and managing budgets. Easy Sankey helps you create clear and simple financial visualisations without the need for Excel or technical skills. Just a few easy inputs, and you can see where your money goes!",
   "author": "Long Nguyen",
   "main": ".electron-dist/main.cjs",
+  "engines": {
+    "node": "^24.15.0"
+  },
   "scripts": {
     "start": "node scripts/start-dev.cjs",
     "update-lockfile": "npm install --package-lock-only",
     "deploy-mac": "node scripts/deploy-mac.js",
+    "clean:releases": "node -e \"require('node:fs').rmSync('releases', { recursive: true, force: true })\"",
     "release:notes": "node --experimental-strip-types scripts/release-notes.cjs",
     "orm:migrate": "prisma migrate dev",
     "test": "node scripts/verify.cjs test",
@@ -42,8 +46,7 @@
     "ngx-mat-select-search": "^9.0.0",
     "rxjs": "~7.8.0",
     "tslib": "^2.3.0",
-    "uuid": "^11.0.3",
-    "zone.js": "~0.15.1"
+    "uuid": "^11.0.3"
   },
   "devDependencies": {
     "@angular/build": "^22.3.0",
@@ -52,9 +55,9 @@
     "@cspell/dict-en-gb": "^4.1.51",
     "@tailwindcss/postcss": "^4.3.2",
     "@types/jasmine": "~5.1.0",
-    "@types/node": "^22.7.5",
+    "@types/node": "^24.19.2",
     "cspell": "^8.16.0",
-    "electron": "^45.4.1",
+    "electron": "^45.6.2",
     "electron-builder": "^26.18.0",
     "esbuild": "0.28.2",
     "istanbul-lib-instrument": "^6.0.3",

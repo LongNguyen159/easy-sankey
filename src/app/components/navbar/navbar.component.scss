@@ -1,4 +1,5 @@
 @use '@angular/material' as mat;
+@use '../../../glass-controls' as glass;
 
 .app-navbar,
 .app-toolbar {
@@ -10,8 +11,8 @@
         inset: 0;
         z-index: -1;
         pointer-events: none;
-        background-color: color-mix(in srgb, var(--app-page-background) 70%, transparent);
-        backdrop-filter: blur(4px);
+        background-color: color-mix(in srgb, var(--app-page-background) var(--app-navbar-opacity), transparent);
+        backdrop-filter: blur(var(--app-navbar-blur));
     }
 }
 
@@ -24,23 +25,13 @@
 }
 
 .app-navbar .app-navbar-island:not(.app-navbar-center:empty, :has(.app-navbar-center-switch)) {
-    --navbar-island-background: rgb(222 222 222 / 24%);
-    --navbar-island-sheen: rgb(255 255 255 / 14%);
-    --navbar-island-shadow:
-        inset 0 1px 0 rgb(245 245 245 / 42%),
-        inset 0 -1px 0 rgb(0 0 0 / 9%),
-        0 0 0 1px rgb(0 0 0 / 5%),
-        0 1px 2px rgb(0 0 0 / 12%);
+    @include glass.light-palette;
 
     .app-navbar-dark & {
-        --navbar-island-background: rgb(183 183 183 / 24%);
-        --navbar-island-sheen: rgb(255 255 255 / 11%);
-        --navbar-island-shadow:
-            inset 0 1px 0 rgb(255 255 255 / 20%),
-            inset 0 -1px 0 rgb(255 255 255 / 6%),
-            0 0 0 1px rgb(0 0 0 / 28%),
-            0 1px 2px rgb(0 0 0 / 30%);
+        @include glass.dark-palette;
     }
+
+    @include glass.pill-surface;
 
     @include mat.button-overrides((
         text-container-shape: 9999px,
@@ -49,12 +40,6 @@
     display: flex;
     align-items: center;
     min-height: 3rem;
-    border-radius: 9999px;
-    background-color: var(--navbar-island-background);
-    background-image: linear-gradient(165deg, var(--navbar-island-sheen), transparent 55%);
-    backdrop-filter: blur(6px) saturate(165%);
-    box-shadow: var(--navbar-island-shadow);
-
     &[mat-icon-button] {
         display: inline-flex;
         inline-size: 3rem;
@@ -67,6 +52,23 @@
 .app-navbar-start {
     grid-area: start;
     justify-self: start;
+}
+
+.app-navbar-sync-warning {
+    cursor: pointer;
+    flex-shrink: 0;
+    border-radius: 9999px;
+    padding: 0.25rem 0.5rem;
+    font-size: 0.75rem;
+    font-weight: 600;
+    line-height: 1.25;
+    background: #fef0b3;
+    color: #594000;
+
+    .app-navbar-dark & {
+        background: #594400;
+        color: #ffeda5;
+    }
 }
 
 .app-navbar-center {
@@ -99,6 +101,10 @@
         grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
         grid-template-areas: "start end" "center center";
         row-gap: 0;
+
+        &:has(.app-navbar-sync-warning) {
+            grid-template-columns: minmax(max-content, 1fr) minmax(0, 1fr);
+        }
     }
 
     .app-navbar-center:not(:empty) {
@@ -157,7 +163,8 @@
         min-height: calc(3rem - 0.75rem * var(--navbar-progress));
     }
 
-    .app-navbar-start,
+    .app-navbar-start:not(:has(.app-navbar-sync-warning)),
+    .app-navbar-start:has(.app-navbar-sync-warning) > .app-navbar-island,
     .app-navbar-end {
         // Shrink the control rows as they fade, while their buttons retain their hit areas.
         max-height: calc(3rem - 1rem * var(--navbar-progress));
@@ -178,8 +185,8 @@
             cursor: pointer;
         }
 
-        .app-navbar-start,
-        .app-navbar-end {
+        .app-navbar-start > :not(.app-navbar-sync-warning),
+        .app-navbar-end > * {
             visibility: hidden;
         }
     }
@@ -194,7 +201,7 @@
         }
     }
 
-    .app-navbar-host .app-navbar-start,
+    .app-navbar-host .app-navbar-start:not(:has(.app-navbar-sync-warning)),
     .app-navbar-host .app-navbar-end {
         max-height: calc(3rem * max(0, 1 - 2 * var(--navbar-progress)));
     }

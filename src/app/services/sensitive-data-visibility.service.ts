@@ -1,5 +1,5 @@
 import { DOCUMENT } from '@angular/common';
-import { inject, Injectable, NgZone, signal } from '@angular/core';
+import { inject, Injectable, signal } from '@angular/core';
 
 const sensitiveText = [
   '[data-sensitive-data]',
@@ -23,7 +23,6 @@ function redactNumbers(text: string): string {
 @Injectable({ providedIn: 'root' })
 export class SensitiveDataVisibilityService {
   private readonly document = inject(DOCUMENT);
-  private readonly zone = inject(NgZone);
   private readonly hidden = signal(false);
   private readonly originals = new Map<Text, string>();
   private observer?: MutationObserver;
@@ -32,13 +31,11 @@ export class SensitiveDataVisibilityService {
   toggle(): void {
     const hidden = !this.hidden();
     this.document.documentElement.classList.toggle('app-hide-sensitive-data', hidden);
-    this.zone.runOutsideAngular(() => {
-      if (hidden) {
-        this.startRedacting();
-      } else {
-        this.restoreText();
-      }
-    });
+    if (hidden) {
+      this.startRedacting();
+    } else {
+      this.restoreText();
+    }
     this.hidden.set(hidden);
   }
 

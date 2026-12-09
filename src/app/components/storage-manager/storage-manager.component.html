@@ -27,7 +27,7 @@
     cdkConnectedOverlayBackdropClass="cdk-overlay-transparent-backdrop"
     (backdropClick)="closeCustomRange()" (detach)="customRangeOpen.set(false)">
     <div role="dialog" aria-label="Custom timeframe" cdkTrapFocus [cdkTrapFocusAutoCapture]="true"
-      class="app-overlay-surface mt-2 grid gap-2 rounded-2xl p-4 shadow-lg">
+      class="app-overlay-surface mt-2 grid gap-2 p-4 shadow-lg">
       <div class="grid grid-cols-2 gap-3 text-center">
         <div>
           <span>From</span>
@@ -68,7 +68,7 @@
 <div [class]="navbarTemplate() ? 'p-8' : 'p-4'">
   @if (!navbarTemplate()) {
     <div class="flex flex-wrap items-baseline gap-x-4">
-      <mat-slide-toggle [checked]="showPredictions()" (change)="setShowPredictions($event.checked)">
+      <mat-slide-toggle disableRipple hideIcon [checked]="showPredictions()" (change)="setShowPredictions($event.checked)">
         Show predictions
       </mat-slide-toggle>
       <ng-container [ngTemplateOutlet]="timeframeSelector"></ng-container>
@@ -81,7 +81,7 @@
     <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
       <h2 id="finance-overview-title" class="m-0! text-2xl font-bold">Overview</h2>
       @if (navbarTemplate()) {
-        <mat-slide-toggle class="ml-auto" [hideIcon]="true"
+        <mat-slide-toggle disableRipple hideIcon class="ml-auto"
           [checked]="showPredictions()" (change)="setShowPredictions($event.checked)">
           Show forecasts
         </mat-slide-toggle>
@@ -123,8 +123,11 @@
     <div class="finance-summary-position sticky top-0 z-[998] h-0">
       <div class="finance-summary-bar mx-auto w-fit max-w-full translate-y-3 rounded-full
         bg-(--app-summary-card-background)/80 px-5 py-2 shadow-md backdrop-blur-md">
-        <div class="flex flex-wrap items-baseline justify-center gap-x-6 gap-y-1">
-          <ng-container [ngTemplateOutlet]="periodDates"></ng-container>
+        <div class="flex flex-wrap items-center justify-center gap-x-3 gap-y-1">
+          <div class="flex items-center gap-3">
+            <ng-container [ngTemplateOutlet]="periodDates"></ng-container>
+            <span aria-hidden="true" class="h-4 w-px shrink-0 bg-current opacity-25"></span>
+          </div>
           <ng-container [ngTemplateOutlet]="periodSummary"></ng-container>
         </div>
       </div>
@@ -150,11 +153,12 @@
       <div class="w-full min-w-0">
         <h2 class="mb-4 text-center text-2xl font-bold">Category Trends</h2>
         <div class="mb-4 flex justify-center">
-          <mat-button-toggle-group aria-label="Category trend chart type" hideSingleSelectionIndicator
+          <mat-button-toggle-group appGlassSwitchBar
+            aria-label="Category trend chart type" hideSingleSelectionIndicator
             [(value)]="categoryTrendView">
-            <mat-button-toggle value="stacked-bars">Stacked bars</mat-button-toggle>
-            <mat-button-toggle value="span-bars">Spanned bars</mat-button-toggle>
-            <mat-button-toggle value="stacked-area">Stacked area</mat-button-toggle>
+            <mat-button-toggle disableRipple value="stacked-bars">Stacked bars</mat-button-toggle>
+            <mat-button-toggle disableRipple value="span-bars">Spanned bars</mat-button-toggle>
+            <mat-button-toggle disableRipple value="stacked-area">Stacked area</mat-button-toggle>
           </mat-button-toggle-group>
         </div>
         <app-category-trends-chart class="block w-full" [chartData]="monthlyTrendChartData()"

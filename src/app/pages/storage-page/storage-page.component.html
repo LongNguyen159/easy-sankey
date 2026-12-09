@@ -6,8 +6,9 @@
       </div>
       @if (hasPeriod) {
         <div class="app-navbar-center-collapsed app-navbar-island flex flex-wrap items-center justify-center gap-2 px-4 py-1">
-          <div class="whitespace-nowrap">
+          <div class="flex items-center gap-2 whitespace-nowrap">
             <ng-container [ngTemplateOutlet]="periodDates"></ng-container>
+            <span aria-hidden="true" class="h-4 w-px shrink-0 bg-current opacity-25"></span>
           </div>
           <div>
             <ng-container [ngTemplateOutlet]="summary"></ng-container>

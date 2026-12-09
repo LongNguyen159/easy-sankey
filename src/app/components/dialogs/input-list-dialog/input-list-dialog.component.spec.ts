@@ -4,7 +4,6 @@ import { provideRouter } from '@angular/router';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { testDatabase } from '../../../testing/database';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { NgZone } from '@angular/core';
 import { DataService } from '../../../services/data.service';
 import { EntryType } from '../../models';
 
@@ -30,6 +29,29 @@ describe('InputListDialogComponent', () => {
 
   it('should create', () => {
     expect(component).toBeTruthy();
+  });
+
+  it('renders the requested entry highlighted on the first frame and focuses its name', async () => {
+    const data = TestBed.inject(DataService);
+    await data.ready;
+    const month = '2026-03';
+    fake.months.set(month, {
+      month, lastUpdated: '2026-03-01T00:00:00.000Z', revision: 1,
+      entries: [{ id: 'coffee', type: EntryType.Expense, target: 'Coffee', value: 5 }],
+    });
+    await data.selectMonth(month);
+
+    fixture.destroy();
+    TestBed.inject(MAT_DIALOG_DATA).initialEntryId = 'coffee';
+    fixture = TestBed.createComponent(InputListDialogComponent);
+    fixture.detectChanges();
+
+    const input = fixture.nativeElement.querySelector('[data-entry-id="coffee"]') as HTMLInputElement;
+    const row = input.closest<HTMLElement>('.entry-editor-row')!;
+    expect(row.style.backgroundColor).toContain('color-mix');
+
+    await fixture.whenStable();
+    expect(document.activeElement).toBe(input);
   });
 
   it('focuses search with Command+F and consumes Escape only in the search field', async () => {
@@ -98,11 +120,9 @@ describe('InputListDialogComponent', () => {
       ['2026-03', 'Mar 2026', 'March salary', '1000'],
       ['2026-04', 'Apr 2026', 'April salary', '2000'],
     ]) {
-      // Match an Electron response outside Angular; do not click or force detection.
-      await TestBed.inject(NgZone).runOutsideAngular(async () => {
-        await Promise.resolve();
-        await data.selectMonth(month);
-      });
+      // Update the service asynchronously without a template event.
+      await Promise.resolve();
+      await data.selectMonth(month);
       await fixture.whenStable();
       const element: HTMLElement = fixture.nativeElement;
       expect(element.querySelector('[mat-dialog-title]')?.textContent).toContain(title);

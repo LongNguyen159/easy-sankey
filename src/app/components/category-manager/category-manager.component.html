@@ -9,7 +9,7 @@
     </button>
   </header>
 
-  <ul class="category-list" cdkDropList [cdkDropListData]="categories()" (cdkDropListDropped)="drop($event)">
+  <ul class="category-list" cdkDropList [cdkDropListData]="categories()" [cdkDropListDisabled]="!!pendingOrder()" (cdkDropListDropped)="drop($event)">
     @for (category of categories(); track category.value; let index = $index) {
       <li class="category-row" cdkDrag [cdkDragData]="category">
         <button mat-icon-button type="button" class="reorder-handle" cdkDragHandle

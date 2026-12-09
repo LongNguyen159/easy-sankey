@@ -51,7 +51,7 @@ export class SavingsAndSurplusLineChartComponent extends BaseChartComponent impl
     }, month => this.monthSelected.emit(month));
   }
 
-  getBaseOption(): EChartsOption {
+  getBaseOption(months: string[] = []): EChartsOption {
     return {
       tooltip: {
         ...this.getTooltipStyle(),
@@ -81,11 +81,11 @@ export class SavingsAndSurplusLineChartComponent extends BaseChartComponent impl
       grid: { top: 84, containLabel: true },
       xAxis: {
         type: 'category',
-        data: [],
+        data: months,
         axisLine: {
           lineStyle: {
-            color: this.colorService.isDarkMode() ? '#B0B0B0' : this.colorService.lightTextSecondary,
-            width: 1.5,
+            color: this.colorService.isDarkMode() ? '#B0B0B0' : '#9CA3AF',
+            width: 2,
           },
         },
       },
@@ -240,23 +240,18 @@ export class SavingsAndSurplusLineChartComponent extends BaseChartComponent impl
     }
 
     this.mergeOptions = {
-      ...this.getBaseOption(),
-      xAxis: {
-        type: 'category',
-        data: months,
-        axisLine: {
-          lineStyle: {
-            color: this.colorService.isDarkMode() ? '#B0B0B0' : this.colorService.lightTextSecondary,
-            width: 1.5,
-          },
-        },
-      },
+      ...this.getBaseOption(months),
+      visualMap: [
+        this.getNegativeAreaMap(['cash-surplus', 'forecast-cash-surplus'], colors.cashSurplus),
+        this.getNegativeAreaMap(['monthly-savings', 'forecast-monthly-savings'], colors.totalSavings),
+      ],
       series: [
         {
           id: 'cash-surplus',
           name: 'Cash surplus',
           type: 'line',
-          data: actualSurplusValues.map(([x, y]) => [x, Math.round(y * 100) / 100]),
+          data: this.getAreaLineData(actualSurplusValues.map(([x, y]) => [x, Math.round(y * 100) / 100])),
+          areaStyle: { origin: 0, opacity: 0.16 },
           showSymbol: false,
           itemStyle: {
             color: colors.cashSurplus,
@@ -315,7 +310,8 @@ export class SavingsAndSurplusLineChartComponent extends BaseChartComponent impl
           id: 'forecast-cash-surplus',
           name: 'Cash surplus',
           type: 'line',
-          data: predictedSurplusValues.map(([x, y]) => [x, Math.round(y * 100) / 100]),
+          data: this.getAreaLineData(predictedSurplusValues.map(([x, y]) => [x, Math.round(y * 100) / 100])),
+          areaStyle: { origin: 0, opacity: 0.16 },
           showSymbol: false,
           itemStyle: {
             color: colors.cashSurplus,
@@ -337,14 +333,19 @@ export class SavingsAndSurplusLineChartComponent extends BaseChartComponent impl
           z: key === 'totalSavings' ? 3 : 2,
           type: 'line' as const,
           showSymbol: false,
-          data: this.chartData.map((month, index): [number, number | null] =>
-            [index, month.isMissing || month.isPrediction ? null : month.savings?.[key] ?? null]),
+          areaStyle: key === 'totalSavings' ? { origin: 0, opacity: 0.16 } : undefined,
+          data: this.chartData.map((month, index) => {
+            const value: [number, number | null] =
+              [index, month.isMissing || month.isPrediction ? null : month.savings?.[key] ?? null];
+            return key === 'totalSavings' ? this.getAreaLinePoint(value) : value;
+          }),
         })),
         {
           id: 'forecast-monthly-savings',
           name: 'Monthly savings',
           type: 'line',
-          data: predictedSavingsValues,
+          data: this.getAreaLineData(predictedSavingsValues),
+          areaStyle: { origin: 0, opacity: 0.16 },
           showSymbol: false,
           itemStyle: { color: colors.totalSavings },
           lineStyle: { color: colors.totalSavings, width: 3, type: 'dashed' },
@@ -357,5 +358,30 @@ export class SavingsAndSurplusLineChartComponent extends BaseChartComponent impl
         ),
       ],
     };
+  }
+
+  private getNegativeAreaMap(seriesId: string[], color: string) {
+    return {
+      type: 'piecewise' as const,
+      show: false,
+      seriesId,
+      dimension: 1,
+      pieces: [
+        // A finite interval gives ECharts distinct stops to orient the gradient on the y-axis.
+        { lt: -1, color },
+        { gte: -1, lt: 0, color },
+        { value: 0, color: 'rgba(0,0,0,0)' },
+        { gt: 0, color: 'rgba(0,0,0,0)' },
+      ],
+    };
+  }
+
+  private getAreaLineData(values: [number, number][]) {
+    return values.map(value => this.getAreaLinePoint(value));
+  }
+
+  private getAreaLinePoint(value: [number, number | null]) {
+    // Use the visual map for the area gradient, while keeping tooltip markers in the series color.
+    return { value, visualMap: false };
   }
 }

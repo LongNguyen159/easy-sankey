@@ -101,17 +101,17 @@
         <mat-menu #entryViewMenu="matMenu">
           <button mat-menu-item type="button" role="menuitemradio" [attr.aria-checked]="entryView === 'costType'"
             (click)="setEntryView('costType')">
-            <mat-icon fontSet="material-symbols-outlined">{{ entryView === 'costType' ? 'check' : 'view_list' }}</mat-icon>
+            <mat-icon fontSet="material-symbols-outlined">view_list</mat-icon>
             Cost type
           </button>
           <button mat-menu-item type="button" role="menuitemradio" [attr.aria-checked]="entryView === 'category'"
             (click)="setEntryView('category')">
-            <mat-icon fontSet="material-symbols-outlined">{{ entryView === 'category' ? 'check' : 'category' }}</mat-icon>
+            <mat-icon fontSet="material-symbols-outlined">category</mat-icon>
             Category
           </button>
           <button mat-menu-item type="button" role="menuitemradio" [attr.aria-checked]="entryView === 'budget'"
             (click)="setEntryView('budget')">
-            <mat-icon fontSet="material-symbols-outlined">{{ entryView === 'budget' ? 'check' : 'account_balance_wallet' }}</mat-icon>
+            <mat-icon fontSet="material-symbols-outlined">account_balance_wallet</mat-icon>
             Budget
           </button>
         </mat-menu>
@@ -253,7 +253,8 @@
 <ng-template #entryList let-rows>
   <div cdkDropList [cdkDropListData]="rows" (cdkDropListDropped)="dropEntries($event)">
     @for (linkGroup of rows; track linkGroup.get('id').value; let index = $index) {
-      <div [formGroup]="linkGroup" class="link-row entry-editor-row rounded-[16px]"
+      <div [formGroup]="linkGroup" class="link-row entry-editor-row rounded-[16px] motion-safe:transition-[background-color,box-shadow] motion-safe:duration-200 motion-safe:ease-out"
+        [style]="revealedEntry()?.id === linkGroup.get('id').value && revealedEntry()?.month === dataMonth ? revealedEntryStyle() : null"
         [cdkContextMenuTriggerFor]="entryClipboardMenu" [cdkContextMenuTriggerData]="{ entry: linkGroup }"
         cdkDrag cdkDragLockAxis="y" [cdkDragDisabled]="editMode() || bulkBusy() || rows.length < 2">
         @if (editMode()) {
@@ -423,10 +424,9 @@
       </div>
       @for (envelope of section.budgets; track envelope.id) {
         <button mat-menu-item type="button" [disabled]="!row && !selectedExpenseCount" (click)="assignSelectedEnvelope(envelope.id, row)"
-          [class.entry-budget-selected]="assignedId === envelope.id"
           [attr.aria-current]="assignedId === envelope.id ? 'true' : null">
           @if (row) {
-            <mat-icon fontSet="material-symbols-outlined">{{ assignedId === envelope.id ? 'check' : 'savings' }}</mat-icon>
+            <mat-icon fontSet="material-symbols-outlined">savings</mat-icon>
           }
           <span data-sensitive-data>{{ envelope.name }}</span> · <span data-sensitive-data>{{ envelope.budget | currency: currencyService.getSelectedCurrency() }}</span>
           @if (envelope.isGlobal && menu.adjusted.has(envelope.id)) {

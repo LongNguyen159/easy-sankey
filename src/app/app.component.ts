@@ -1,5 +1,5 @@
 import {SettingsService} from './services/settings.service';
-import { Component, inject, OnInit, Renderer2, ChangeDetectionStrategy } from '@angular/core';
+import { Component, DestroyRef, inject, OnInit, Renderer2, ChangeDetectionStrategy } from '@angular/core';
 import { Router, RouterModule, RouterOutlet } from '@angular/router';
 import { MatMenuModule } from '@angular/material/menu';
 import { MatIconModule } from '@angular/material/icon';
@@ -8,12 +8,18 @@ import {version} from '../../package.json';
 import { ColorService } from './services/color.service';
 import { DataService } from './services/data.service';
 import { RoutePath } from './components/models';
+import { SessionStore } from './services/session.service';
+import { MatDialog } from '@angular/material/dialog';
+import { DriveAttentionDialogComponent } from './components/dialogs/drive-attention-dialog/drive-attention-dialog.component';
+import { UiService } from './services/ui.service';
 
 declare const SHOW_WHATS_NEW: boolean;
 
 @Component({
     selector: 'app-root',
-    host: { '[class.mac-title-bar]': 'usesMacTitleBar' },
+    host: {
+        '[class.mac-title-bar]': 'usesMacTitleBar',
+    },
     imports: [RouterOutlet, MatMenuModule, MatIconModule, MatButtonModule, RouterModule
     ],
     templateUrl: './app.component.html',
@@ -23,6 +29,8 @@ declare const SHOW_WHATS_NEW: boolean;
 export class AppComponent implements OnInit {
   protected readonly usesMacTitleBar = window.electronAPI?.usesMacTitleBar === true;
   private readonly preferences = inject(SettingsService);
+  private readonly sessionStore = inject(SessionStore);
+  private readonly uiService = inject(UiService);
   title = 'Easy Sankey';
   appVersion = ''
   colorService = inject(ColorService)
@@ -33,9 +41,24 @@ export class AppComponent implements OnInit {
     this.colorService.renderer = renderer;
     /** Retrieve theme from service to apply */
     this.colorService.applyStoredThemeSettings()
+    const electron = window.electronAPI;
+    if (electron?.onDriveNeedsAttention) {
+      const dialog = inject(MatDialog);
+      const review = () => {
+        void DriveAttentionDialogComponent.open(dialog).catch(() => {});
+      };
+      const dispose = electron.onDriveNeedsAttention(review);
+      void this.dataService.ready.then(review);
+      inject(DestroyRef).onDestroy(dispose);
+    }
   }
 
   async ngOnInit(): Promise<void> {
+    if (this.sessionStore.read('backupRestored')) {
+      this.sessionStore.delete('backupRestored');
+      this.uiService.showSnackBar('Backup restored.');
+    }
+
     const electron = window.electronAPI;
     if (electron) {
       electron.onUpdateAvailable?.(() => {

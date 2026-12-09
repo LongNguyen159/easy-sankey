@@ -1,8 +1,9 @@
+import { GlassSwitchBarDirective } from '../../base-components/glass-switch-bar.directive';
 import { formatDateToYYYYMM } from '../../utils/utils';
 import { changeRecurringLimit, recurringLimit } from '../../utils/budget-limits';
 import {SettingsService} from '../../services/settings.service';
 import { CategoryService } from '../../services/category.service';
-import { Component, inject, OnInit, signal, ViewChild, ViewEncapsulation, ChangeDetectionStrategy } from '@angular/core';
+import { Component, inject, OnInit, signal, ViewChild, ViewEncapsulation, ChangeDetectionStrategy, ChangeDetectorRef } from '@angular/core';
 import { BasePageComponent } from '../../base-components/base-page/base-page.component';
 import { DataService } from '../../services/data.service';
 import { debounceTime, takeUntil } from 'rxjs';
@@ -51,7 +52,7 @@ import { v4 as uuid } from 'uuid';
         MatExpansionModule,
         MatProgressSpinnerModule,
         MatCardModule,
-        MatButtonToggleModule
+        MatButtonToggleModule, GlassSwitchBarDirective
     ],
     templateUrl: './budget-slider.component.html',
     styleUrl: './budget-slider.component.scss',
@@ -75,6 +76,7 @@ export class BudgetSliderComponent extends BasePageComponent implements OnInit {
   private retryCount: number = 0;
   private maxRetries: number = 3;
   
+  private readonly changeDetector = inject(ChangeDetectorRef);
   allMonthsData: MonthlyData
   currentDate: Date = new Date();
   /** Last N months */
@@ -176,20 +178,22 @@ export class BudgetSliderComponent extends BasePageComponent implements OnInit {
       this.allMonthsData = allMonthsData;
       this.getMetricsFromLastNMonths(this.MONTHS_TO_CALCULATE_AVG);
       this.getCurrentYearMetrics()
+      this.changeDetector.markForCheck();
     })
 
     /** Input changes */
     this.form.get('averageIncome')?.valueChanges
-    .pipe(debounceTime(300)) // Add debounce to reduce frequent updates
+    .pipe(debounceTime(300), takeUntil(this.componentDestroyed$))
     .subscribe((value) => {
       const newValue = value ?? 0;
       if (this.averageIncome !== newValue) {
         this.averageIncome = newValue; // Update the displayed value
         this.form.get('averageIncome')?.setValue(this.averageIncome, { emitEvent: false }); // Update the form control value without emitting an event
+        this.changeDetector.markForCheck();
       }
     });
 
-    this.form.valueChanges.pipe(debounceTime(300)).subscribe(() => {
+    this.form.valueChanges.pipe(debounceTime(300), takeUntil(this.componentDestroyed$)).subscribe(() => {
       const { averageIncome, targetSavings, savingsType } = this.form.value;
   
       if (savingsType === 'relative') {
@@ -199,6 +203,7 @@ export class BudgetSliderComponent extends BasePageComponent implements OnInit {
         // Directly use absolute value
         this.targetSurplus = targetSavings ?? 1;
       }
+      this.changeDetector.markForCheck();
     });
 
     /** Retrieve Essential Categories selection from Local Storage */
@@ -220,7 +225,8 @@ export class BudgetSliderComponent extends BasePageComponent implements OnInit {
     }
 
     this.trackingService.trackingCategories$.pipe(takeUntil(this.componentDestroyed$)).subscribe(trackingData => {
-      this.trackedCategories = trackingData
+      this.trackedCategories = trackingData;
+      this.changeDetector.markForCheck();
     })
   }
 

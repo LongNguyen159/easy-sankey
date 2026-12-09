@@ -1,38 +1,37 @@
+import { GlassSwitchBarDirective } from '../../../base-components/glass-switch-bar.directive';
 import {DATABASE_CLIENT} from '../../../data/database';
 import { SessionStore } from '../../../services/session.service';
-import { Component, inject, OnInit, ViewEncapsulation, ChangeDetectionStrategy } from '@angular/core';
+import { Component, computed, DestroyRef, ElementRef, inject, OnInit, signal, viewChild, ChangeDetectionStrategy } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
-import { MatDialog, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
-import {MatCardModule} from '@angular/material/card';
-import {MatRadioModule} from '@angular/material/radio';
+import { MAT_DIALOG_DATA, MatDialog, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
+import { MatButtonToggleModule } from '@angular/material/button-toggle';
+import { MatSelectModule } from '@angular/material/select';
 import { CommonModule } from '@angular/common';
-import { FormsModule } from '@angular/forms';
 import { ColorService, Theme } from '../../../services/color.service';
+import { MatMenuModule } from '@angular/material/menu';
 import { MatIconModule } from '@angular/material/icon';
 import { Router, RouterModule } from '@angular/router';
 import { UiService } from '../../../services/ui.service';
 import { ConfirmDialogData } from '../confirm-dialog/confirm-dialog.component';
-import { MatFormFieldModule } from '@angular/material/form-field';
-import { MatSelectModule } from '@angular/material/select';
 import { RestartDialogComponent } from '../restart-dialog/restart-dialog.component';
 import { CurrencyService } from '../../../services/currency.service';
 import { RoutePath } from '../../models';
 import { firstValueFrom } from 'rxjs';
+import type { DriveStatus } from '../../../../../electron/api';
+import { DriveAttentionDialogComponent } from '../drive-attention-dialog/drive-attention-dialog.component';
 import { readBackup } from '../../../utils/data-transfer';
 
 
 @Component({
     selector: 'app-settings-dialog',
-    imports: [MatButtonModule, MatDialogModule, MatCardModule,
-        MatRadioModule, CommonModule, FormsModule, MatIconModule,
-        RouterModule,
-        MatFormFieldModule,
-        MatSelectModule
+    imports: [MatButtonModule, MatDialogModule, MatButtonToggleModule, GlassSwitchBarDirective, MatSelectModule,
+        CommonModule, MatIconModule, MatMenuModule,
+        RouterModule
     ],
     templateUrl: './settings-dialog.component.html',
     styleUrl: './settings-dialog.component.scss',
-    changeDetection: ChangeDetectionStrategy.Eager,
-    encapsulation: ViewEncapsulation.None
+    changeDetection: ChangeDetectionStrategy.Eager
 })
 export class SettingsDialogComponent implements OnInit{
   private readonly database = inject(DATABASE_CLIENT);
@@ -42,28 +41,80 @@ export class SettingsDialogComponent implements OnInit{
   readonly router = inject(Router)
   dialogRef = inject(MatDialogRef);
   readonly dialog = inject(MatDialog)
-  /** 'system', 'light' or 'dark' */
-  selectedTheme: Theme = Theme.System;
-  theme = Theme
+  readonly selectedTheme = computed(() => {
+    if (!this.colorService.isManualThemeSet()) return Theme.System;
+    return this.colorService.isDarkMode() ? Theme.Dark : Theme.Light;
+  });
+  readonly themeOptions = [
+    { value: Theme.Light, label: 'Light', icon: 'light_mode' },
+    { value: Theme.Dark, label: 'Dark', icon: 'dark_mode' },
+    { value: Theme.System, label: 'System', icon: 'routine' },
+  ];
   uiService = inject(UiService)
 
   selectedCurrency = ''
   availableCurrencies: string[] = ['USD', 'EUR', 'VND'];
   importing = false;
+  readonly drive = window.electronAPI?.database?.drive;
+  readonly driveStatus = signal<DriveStatus | undefined>(undefined);
+  readonly driveBusy = signal(false);
+  private readonly destroyRef = inject(DestroyRef);
+  private readonly data = inject<{ section?: 'drive' }>(MAT_DIALOG_DATA, { optional: true });
+  private readonly driveSection = viewChild('driveSection', { read: ElementRef<HTMLElement> });
 
-  async ngOnInit(): Promise<void> {
-    this.selectedTheme = this.colorService.isManualThemeSet() ? (this.colorService.isDarkMode() ? Theme.Dark : Theme.Light) : Theme.System
-    await this.applySelectedTheme(this.selectedTheme);
+  private async refreshDriveStatus(): Promise<void> {
+    try {
+      if (this.drive) this.driveStatus.set(await this.drive.status());
+    } catch {
+      this.driveStatus.set(undefined);
+    }
+  }
 
+  async driveAction(action: 'connect' | 'disconnect' | 'now' | 'review' | 'recreate' | 'export', id?: string): Promise<void> {
+    if (!this.drive || this.driveBusy()) return;
+    this.driveBusy.set(true);
+    try {
+      if (action === 'review' || action === 'recreate') {
+        await DriveAttentionDialogComponent.open(this.dialog);
+      } else if (action === 'disconnect') {
+        const confirmed = await firstValueFrom(this.uiService.openConfirmDialog({
+          title: 'Disconnect Google Drive?',
+          message: 'This device will stop syncing. Its data and the Drive backup will still be available.',
+          confirmLabel: 'Disconnect',
+          cancelLabel: 'Cancel',
+        }, 'min(30rem, 90vw)', 'auto'));
+        if (confirmed) await this.drive.disconnect();
+      } else if (action === 'export' && id) {
+        await this.drive.export({ id });
+      } else if (action === 'connect' || action === 'now') {
+        await this.drive[action]();
+      }
+    } catch {
+      this.uiService.showSnackBar('Could not complete the Google Drive action.');
+    } finally {
+      this.driveBusy.set(false);
+      await this.refreshDriveStatus();
+    }
+  }
 
+  ngOnInit(): void {
+    if (this.data?.section === 'drive') {
+      this.dialogRef.afterOpened().pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => {
+        this.driveSection()?.nativeElement.scrollIntoView({ block: 'start', inline: 'nearest' });
+      });
+    }
+
+    if (this.drive) {
+      void this.refreshDriveStatus();
+      const timer = setInterval(() => void this.refreshDriveStatus(), 1000);
+      this.destroyRef.onDestroy(() => clearInterval(timer));
+    }
     this.selectedCurrency = this.currencyService.getSelectedCurrency();
-    await this.applySelectedCurrency(this.selectedCurrency);
   }
 
   /** On selection change, call apply theme */
   async applySelectedTheme(theme: Theme) {
     await this.colorService.applyTheme(theme);
-    this.selectedTheme = theme;
   }
 
 
@@ -84,7 +135,11 @@ export class SettingsDialogComponent implements OnInit{
   async exportData(): Promise<void> {
     const desktop=window.electronAPI?.database?.state;
     if(desktop?.exportFile) {
-      try { await desktop.exportFile(); }
+      try {
+        if (await desktop.exportFile()) {
+          this.uiService.showSnackBar('Backup saved.');
+        }
+      }
       catch { this.uiService.showSnackBar('Could not export the backup.'); }
       return;
     }
@@ -103,6 +158,7 @@ export class SettingsDialogComponent implements OnInit{
     link.download = `easy-sankey-backup-${timestamp}.json`;
     link.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
+    this.uiService.showSnackBar('Backup download started.');
   }
 
   async importData(input: HTMLInputElement): Promise<void> {
@@ -138,6 +194,7 @@ export class SettingsDialogComponent implements OnInit{
       }
 
       this.sessionStore.delete('copiedLinks');
+      this.sessionStore.write('backupRestored', true);
       if (location.protocol === 'file:') {
         location.replace(new URL('index.html', document.baseURI));
       } else {

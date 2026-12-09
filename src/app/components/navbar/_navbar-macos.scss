@@ -3,52 +3,57 @@
 }
 
 .mac-title-bar {
-    // The native buttons retain their size when the web contents zoom out.
+    // The native controls keep their size at smaller web zoom levels.
     --navbar-native-controls-width: calc(var(--spacing) * 22 / min(1, var(--app-page-zoom, 1)));
     --navbar-extra-padding: calc(var(--spacing) * 0.75);
 
-    &:not(:has(app-navbar))::before {
-        content: '';
-        display: block;
-        height: 68px;
+    &:not(:has(app-navbar)) {
+        padding-top: calc(36px / min(1, var(--app-page-zoom, 1)));
     }
 
     .app-navbar-drag-surface {
         display: block;
         position: absolute;
-        inset: 0;
-        z-index: 0;
-        // Temporary visual aid for checking the native drag region.
-        // background-color: rgb(255 60 120 / 30%);
-        -webkit-app-region: drag;
+        inset-block-start: 0;
+        inset-inline: 0;
+        // Decouple drag height from navbar collapse while respecting page zoom.
+        height: 3.5rem;
+        user-select: none;
+        app-region: drag;
     }
 
-    // Grid items sit above the drag surface. Only their own bounds intercept mouse input.
+    .app-navbar-start {
+        margin-inline-start: var(--navbar-native-controls-width);
+    }
+
     .app-navbar-start,
     .app-navbar-end,
-    .app-navbar-center:not(:has(.app-navbar-center-switch)),
-    .app-navbar-center-switch > *,
+    .app-navbar-center,
     .app-navbar-expand {
+        position: relative;
         z-index: 1;
-        -webkit-app-region: no-drag;
+        app-region: no-drag;
     }
 
-    .app-navbar-center:has(.app-navbar-center-switch) {
-        pointer-events: none;
-
-        .app-navbar-center-switch > * {
-            pointer-events: auto;
-        }
-    }
-
-    // Let a click on the background dismiss search while it has focus or results open.
-    .app-navbar:has(app-navbar-search :is(:focus-within, [aria-expanded='true'])) .app-navbar-drag-surface {
-        display: none;
+    // Keep the full button-row hit area while the grid rows shrink on scroll.
+    :is(.app-navbar-start, .app-navbar-end)::before {
+        content: '';
+        position: absolute;
+        inset-inline: 0;
+        top: 50%;
+        height: 3rem;
+        translate: 0 -50%;
+        z-index: -1;
+        app-region: no-drag;
     }
 }
 
-// Native drag hit testing can reach through web overlays. Remove the region while a modal is active.
-body:has(.cdk-overlay-backdrop.cdk-overlay-backdrop-showing, .cdk-overlay-pane :is([role='dialog'], [role='alertdialog']))
-    .mac-title-bar .app-navbar-drag-surface {
+// CDK backdrops and dialogs take pointer input above the navbar.
+body:has(.cdk-overlay-backdrop-showing, .cdk-overlay-pane :is([role='dialog'], [role='alertdialog']))
+    .app-navbar-drag-surface {
     display: none;
+}
+
+body:has(.mac-title-bar) {
+    --app-dialog-vertical-inset: calc(24px + 24px / min(1, var(--app-page-zoom, 1)));
 }

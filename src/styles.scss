@@ -3,7 +3,20 @@
 @use 'app/components/input-list/entry-list';
 @use 'app/components/navbar/navbar.component';
 @use 'app/components/navbar/navbar-macos';
+@use 'glass-controls';
 @import 'material-symbols/outlined.css';
+
+/* Glass opacity and blur */
+:root {
+  --app-overlay-opacity: 70%;
+  --app-overlay-blur: 12px;
+  --app-snackbar-blur: 6px;
+  --app-navbar-opacity: 70%;
+  --app-navbar-blur: 0.2rem;
+  --app-glass-pill-opacity-light: 24%;
+  --app-glass-pill-opacity-dark: 24%;
+  --app-glass-pill-blur: 6px;
+}
 
 /* Material Theme Definitions */
 @include mat.elevation-classes();
@@ -37,6 +50,11 @@ html, body {
 
   /* Background and Color Transitions */
   transition: background-color 0.5s ease, color 0.3s ease;
+}
+
+// Keep the entry editor opaque while Material animates its scale.
+.app-entry-editor-panel .mdc-dialog--opening .mat-mdc-dialog-inner-container {
+  transition: none;
 }
 
 /* Typography */
@@ -96,6 +114,8 @@ html, body, h1, h2, h3, h4, h5, h6, p, span, button, input, textarea, select, a,
 
   // Background for grouped content, such as cards and panels, with a tonal step from the page.
   --app-surface-container: #{mat.get-theme-color($theme, surface-container)};
+  $selection-tone: if(sass(mat.get-theme-type($theme) == dark): 40; else: 80);
+  --app-menu-selection-background: #{mat.get-theme-color($theme, secondary, $selection-tone)};
   // The strongest container background tone, suitable for filled inputs and inset controls.
   --app-surface-container-highest: #{mat.get-theme-color($theme, surface-container-highest)};
   // Muted foreground for secondary text and icons on a surface.
@@ -107,23 +127,40 @@ html, body, h1, h2, h3, h4, h5, h6, p, span, button, input, textarea, select, a,
   --app-budget-progress-green-pill-strength: #{if(sass(mat.get-theme-type($theme) == dark): 38%; else: 22%)};
   --app-budget-progress-over-fill: #{if(sass(mat.get-theme-type($theme) == light): rgb(198, 115, 120); else: mat.get-theme-color($theme, error))};
 
-  ngx-mat-select-search {
-    --mat-sys-surface-container: var(--app-surface-container);
-  }
-
-  @include mat.menu-overrides((container-color: var(--app-overlay-background)));
+  @include mat.menu-overrides((
+    container-color: var(--app-overlay-background),
+    container-shape: var(--app-radius),
+  ));
   @include mat.select-overrides((panel-background-color: var(--app-overlay-background)));
   @include mat.autocomplete-overrides((background-color: var(--app-overlay-background)));
-  @include mat.timepicker-overrides((container-background-color: var(--app-overlay-background)));
+  @include mat.timepicker-overrides((
+    container-background-color: var(--app-overlay-background),
+    container-shape: var(--app-radius),
+  ));
   @include mat.bottom-sheet-overrides((container-background-color: var(--app-overlay-background)));
   @include mat.snack-bar-overrides((
     container-color: color-mix(in srgb, #{mat.get-theme-color($theme, inverse-surface)} var(--app-overlay-opacity), transparent),
+    container-shape: var(--app-radius),
   ));
-
   @include mat.tooltip-overrides((
-    container-shape: 16px,
     container-color: var(--app-overlay-background),
+    container-shape: var(--app-radius-compact),
     supporting-text-color: mat.get-theme-color($theme, on-surface),
+  ));
+  @include mat.datepicker-overrides((
+    calendar-container-shape: var(--app-radius),
+    calendar-container-touch-shape: var(--app-radius-large),
+  ));
+  @include mat.dialog-overrides((container-shape: var(--app-radius-large)));
+  @include mat.card-overrides((
+    elevated-container-shape: var(--app-radius),
+    filled-container-shape: var(--app-radius),
+    outlined-container-shape: var(--app-radius),
+  ));
+  @include mat.form-field-overrides((
+    outlined-outline-width: 0px,
+    outlined-container-shape: var(--app-radius-compact),
+    filled-container-shape: var(--app-radius-compact),
   ));
 
   @each $class, $role in (primary: primary, accent: tertiary, warn: error) {
@@ -152,47 +189,71 @@ html, body, h1, h2, h3, h4, h5, h6, p, span, button, input, textarea, select, a,
 }
 
 /* Light Theme */
-html.light-theme {
+html:not(.dark-theme) {
   @include apply-theme($light-theme, white, rgb(38, 38, 38), rgb(64, 64, 64));
+  color-scheme: light;
   scrollbar-color: auto;
-}
-
-html {
-  @media (prefers-color-scheme: light) {
-    @include apply-theme($light-theme, white, rgb(38, 38, 38), rgb(64, 64, 64));
-
-    scrollbar-color: auto;
-  }
 }
 
 /* Dark Theme */
 html.dark-theme {
   @include apply-theme($dark-theme, rgb(34, 34, 34), rgb(204, 204, 204), rgb(199, 199, 199));
+  color-scheme: dark;
 
   /* Scrollbar Customization */
   scrollbar-color: rgb(70, 70, 70) rgb(34, 34, 34);
 }
 
-html {
-  @media (prefers-color-scheme: dark) {
-    @include apply-theme($dark-theme, rgb(34, 34, 34), rgb(204, 204, 204), rgb(199, 199, 199));
-
-    /* Scrollbar Customization */
-    scrollbar-color: rgb(70, 70, 70) rgb(34, 34, 34);
-  }
-}
-
-
 .cdk-drag-preview {
   background-color: var(--app-surface-container);
-  border-radius: 0.5rem;
+  border-radius: var(--app-radius-compact);
   box-shadow: var(--mat-sys-level2);
 }
 
-/* Overlay surfaces */
+@media (prefers-reduced-motion: no-preference) {
+  .cdk-drag-preview {
+    scale: 1.015;
+    transition: scale 120ms ease-out, box-shadow 120ms ease-out;
+
+    @starting-style {
+      scale: 1;
+      box-shadow: none;
+    }
+  }
+
+  .cdk-drag-preview.cdk-drag-animating {
+    scale: 1;
+    box-shadow: none;
+    transition: transform 120ms ease-out, scale 120ms ease-out, box-shadow 120ms ease-out;
+  }
+
+  .cdk-drop-list-dragging > .cdk-drag:not(.cdk-drag-placeholder) {
+    transition: transform 120ms ease-out, background-color 200ms ease-out, box-shadow 200ms ease-out;
+  }
+}
+
+/* Surface shapes */
 :root {
-  --app-overlay-opacity: 85%;
-  --app-overlay-background: color-mix(in srgb, var(--app-surface-container) var(--app-overlay-opacity), transparent);
+  --app-radius-compact: 12px;
+  --app-radius: 16px;
+  --app-radius-large: 24px;
+  --app-overlay-surface-tone: var(--mat-sys-surface-container-high);
+  --app-overlay-background: color-mix(in srgb, var(--app-overlay-surface-tone) var(--app-overlay-opacity), transparent);
+
+  &.dark-theme {
+    --app-overlay-surface-tone: var(--app-surface-container-highest);
+  }
+}
+
+// Material squares off the corners nearest the trigger, depending on panel placement.
+html .cdk-overlay-pane > div:is(.mat-mdc-select-panel, .mat-mdc-autocomplete-panel) {
+  border-radius: var(--app-radius);
+  scrollbar-color: color-mix(in srgb, var(--mat-sys-on-surface) 35%, transparent) transparent;
+}
+
+.cdk-overlay-pane .mat-bottom-sheet-container {
+  border-start-start-radius: var(--app-radius-large);
+  border-start-end-radius: var(--app-radius-large);
 }
 
 .mat-datepicker-content:not(.mat-datepicker-content-touch) {
@@ -201,20 +262,70 @@ html {
 
 .app-overlay-surface {
   background-color: var(--app-overlay-background);
+  border-radius: var(--app-radius);
+}
+
+:is(.mat-mdc-menu-panel, .entry-clipboard-menu) .mat-mdc-menu-item,
+:is(.mat-mdc-select-panel, .mat-mdc-autocomplete-panel) .mat-mdc-option:not(:has(ngx-mat-select-search)) {
+  margin-inline: 6px;
+  width: calc(100% - 12px);
+  border-radius: var(--app-radius-compact);
+}
+
+.mat-mdc-select-panel .mat-mdc-option:has(ngx-mat-select-search) {
+  margin-block-end: 4px;
+}
+
+.mat-mdc-select-panel ngx-mat-select-search {
+  --mat-sys-surface-container: var(--app-overlay-surface-tone);
+}
+
+html .mat-mdc-menu-panel .mat-mdc-menu-item:is([aria-checked="true"], [aria-current="true"]),
+html :is(.mat-mdc-select-panel, .mat-mdc-autocomplete-panel)
+  .mat-mdc-option[aria-selected="true"]:not(.mdc-list-item--disabled) {
+  background-color: var(--app-menu-selection-background);
+}
+
+html .mat-mdc-menu-panel .mat-mdc-menu-item:is([aria-checked="true"], [aria-current="true"]) {
+  color: var(--mat-sys-on-secondary-container);
+
+  mat-icon {
+    color: inherit;
+  }
+}
+
+html :is(.mat-mdc-select-panel, .mat-mdc-autocomplete-panel)
+  .mat-mdc-option[aria-selected="true"]:not(.mdc-list-item--disabled) {
+  > .mat-mdc-option-pseudo-checkbox,
+  &::after {
+    display: none;
+  }
 }
 
 :is(
   .app-overlay-surface,
   .mat-mdc-menu-panel,
+  .entry-clipboard-menu,
   .mat-mdc-select-panel,
   .mat-mdc-autocomplete-panel,
   .mat-datepicker-content:not(.mat-datepicker-content-touch),
   .mat-timepicker-panel,
   .mat-bottom-sheet-container,
-  .mat-mdc-snackbar-surface,
-  .mat-mdc-tooltip-surface
+  .app-chart-tooltip
 ) {
-  backdrop-filter: blur(12px);
+  backdrop-filter: blur(var(--app-overlay-blur));
+}
+
+// Material animates the tooltip wrapper, which bounds blur on its surface.
+.mat-mdc-tooltip {
+  border-radius: var(--app-radius-compact);
+  backdrop-filter: blur(var(--app-overlay-blur));
+}
+
+// Material animates opacity on the container, which bounds blur on its children.
+.mat-mdc-snack-bar-container {
+  border-radius: var(--app-radius);
+  backdrop-filter: blur(var(--app-snackbar-blur));
 }
 
 /* Navbar Styling */
@@ -271,21 +382,9 @@ html {
 
 
 
-.mdc-switch__icons {
-  display: none !important;
-}
-
-/** Form field global style overrides */
-:root {
-  @include mat.form-field-overrides((
-    outlined-outline-width: 0px,
-    outlined-container-shape: 12px
-  ));
-}
-
 .mat-mdc-form-field .mat-mdc-text-field-wrapper {
   background-color: var(--app-surface-container-highest);
-  border-radius: 12px;
+  border-radius: var(--app-radius-compact);
 }
 
 // Keep sensitive values in their form controls while masking their displayed value.

@@ -1,6 +1,6 @@
 <div class="flex flex-col">
   <app-navbar [showBackButton]="false" [searchPreferredMonth]="entriesOfOneMonth?.month">
-    <app-month-picker (monthSelected)="onMonthChanges($event)" [highlightedMonths]="highlightMonths"></app-month-picker>
+    <app-month-picker (monthSelected)="onMonthChanges($event)" [highlightedMonths]="highlightMonths()"></app-month-picker>
   </app-navbar>
   <div class="p-4 pt-0">
     <div [ngClass]="isVerticalLayout ? 'flex flex-col p-4' : 'grid grid-cols-2 gap-8 p-4'">
@@ -12,7 +12,7 @@
             <div class="flex flex-row items-center gap-1">
               <!-- <div class="text-sm">Vertical View</div>
               <div>
-                <mat-slide-toggle [(ngModel)]="isSankeyVertical" color="primary" labelPosition="before"></mat-slide-toggle>
+                <mat-slide-toggle disableRipple hideIcon [(ngModel)]="isSankeyVertical" color="primary" labelPosition="before"></mat-slide-toggle>
               </div> -->
               <button mat-button (click)="isSankeyVertical = !isSankeyVertical">
                 <mat-icon fontSet="material-symbols-outlined">{{ isSankeyVertical ? 'swap_horiz' : 'swap_vert' }}</mat-icon>
@@ -23,7 +23,7 @@
             <div class="flex flex-row items-center gap-1">
               <!-- <div class="text-sm">Show Trends</div>
               <div>
-                <mat-slide-toggle matTooltip="Show trends compared to last month" [matTooltipShowDelay]="800" [(ngModel)]="isShowInsights" color="primary" labelPosition="before"></mat-slide-toggle>
+                <mat-slide-toggle disableRipple hideIcon matTooltip="Show trends compared to last month" [matTooltipShowDelay]="800" [(ngModel)]="isShowInsights" color="primary" labelPosition="before"></mat-slide-toggle>
               </div> -->
 
               <button mat-button (click)="isShowInsights = !isShowInsights">
@@ -34,6 +34,8 @@
           </div>
           <app-sankey-chart
             [sankeyData]="entriesOfOneMonth.sankeyData"
+            [entries]="entriesOfOneMonth.rawInput"
+            (entryClicked)="dialogService.openInputListDialog($event)"
             [remainingBalance]="entriesOfOneMonth.remainingBalance"
             [savings]="entriesOfOneMonth.savings"
             [surplusAfterBudgets]="entriesOfOneMonth.surplusAfterBudgets"
@@ -43,6 +45,7 @@
             [showInsights]="isShowInsights"
             [monthInsights]="monthInsights"
             [highlightedEntryName]="revealedEntryName()"
+            (highlightDismissed)="dataService.chartEntryReveal.set(null)"
           ></app-sankey-chart>
         </section>
 

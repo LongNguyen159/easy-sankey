@@ -2,7 +2,9 @@ const { contextBridge, ipcRenderer, webFrame } = require('electron');
 
 import {operations} from './api';
 
-if (process.platform === 'darwin' && process.isMainFrame) {
+const usesMacTitleBar = process.platform === 'darwin';
+
+if (usesMacTitleBar && process.isMainFrame) {
   let lastZoomFactor: number | undefined;
   const syncWindowButtons = () => {
     const zoomFactor = webFrame.getZoomFactor();
@@ -32,13 +34,28 @@ if(smokeSeed) {
 
 // Expose APIs to the renderer process in a controlled way
 contextBridge.exposeInMainWorld('electronAPI', {
-  usesMacTitleBar: process.platform === 'darwin',
+  usesMacTitleBar,
   database: createDatabaseClient(),
   calculateForecast: (payload: { data: number[]; monthsToPredict: number }) =>
     ipcRenderer.invoke('forecast:calculate', payload),
   restartApp: () => ipcRenderer.invoke('application:restart'),
   readMonthClipboard: () => ipcRenderer.invoke('month-clipboard:read'),
   writeMonthClipboard: text => ipcRenderer.invoke('month-clipboard:write', text),
+  onDrivePreparePull: (callback: (id: string) => void) => {
+    const listener = (_event: unknown, id: string) => callback(id);
+    ipcRenderer.on('drive:prepare-pull', listener);
+    return () => { ipcRenderer.removeListener('drive:prepare-pull', listener); };
+  },
+  onDriveNeedsAttention: (callback: (phase: string) => void) => {
+    const listener = (_event: unknown, phase: string) => callback(phase);
+    ipcRenderer.on('drive:needs-attention', listener);
+    return () => { ipcRenderer.removeListener('drive:needs-attention', listener); };
+  },
+  onDriveRestored: (callback: () => void) => {
+    const listener = () => callback();
+    ipcRenderer.on('drive:restored', listener);
+    return () => { ipcRenderer.removeListener('drive:restored', listener); };
+  },
   onUpdateAvailable: (callback) => ipcRenderer.on('update_available', callback),
   onUpdateDownloaded: (callback) => ipcRenderer.on('update_downloaded', callback),
 });

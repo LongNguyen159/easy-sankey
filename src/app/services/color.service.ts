@@ -81,14 +81,11 @@ export class ColorService {
     const settings = this.preferences.read('themeSettings');
     if (settings) {
       const { isDarkMode, isManualThemeSet, selectedTheme } = settings;
-      /** Set signals */
-      this.isDarkMode.set(isDarkMode);
       this.isManualThemeSet.set(isManualThemeSet);
       this.selectedTheme = selectedTheme;
 
       // Apply the loaded theme settings
       if (isManualThemeSet) {
-        this.isDarkMode.set(isDarkMode); // Set dark mode based on saved settings
         await this.applyTheme(isDarkMode ? Theme.Dark : Theme.Light);
       } else {
         this.detectAndApplySystemTheme(); // Determine the dark mode based on system preference
@@ -105,35 +102,24 @@ export class ColorService {
    * - 'system': System theme
    */
   async applyTheme(theme: Theme) {
-    const htmlElement = document.documentElement;
-
-    // Remove existing theme classes
-    this.renderer.removeClass(htmlElement, 'light-theme');
-    this.renderer.removeClass(htmlElement, 'dark-theme');
-
-    if (theme === Theme.Light) {
-        this.renderer.addClass(htmlElement, 'light-theme');
-        await this._setManualTheme(false);
-    } else if (theme === Theme.Dark) {
-        this.renderer.addClass(htmlElement, 'dark-theme');
-        await this._setManualTheme(true);
+    if (theme === Theme.System) {
+      await this._setSystemTheme();
     } else {
-        // For 'system', rely on media query behavior
-        await this._setSystemTheme();
+      await this._setManualTheme(theme === Theme.Dark);
     }
   }
 
 
   private async _setManualTheme(isDark: boolean) {
-    this.isDarkMode.set(isDark);
+    this.applyResolvedTheme(isDark);
     this.isManualThemeSet.set(true); // Mark that a manual theme is set
-    this.selectedTheme = 'manual'; // Track manual theme
+    this.selectedTheme = isDark ? Theme.Dark : Theme.Light;
     await this._saveThemeSettings(); // Save to LocalStorage
   }
 
   private async _setSystemTheme() {
     this.isManualThemeSet.set(false); // Reset manual theme state
-    this.selectedTheme = 'system'; // Track system theme
+    this.selectedTheme = Theme.System;
     this.detectAndApplySystemTheme(); // Check the system's color scheme
     await this._saveThemeSettings(); // Save to LocalStorage
   }
@@ -152,7 +138,7 @@ export class ColorService {
     // Only detect the color scheme if no manual theme is set
     if (!this.isManualThemeSet()) {
       const isDarkMode = window.matchMedia('(prefers-color-scheme: dark)').matches;
-      this.isDarkMode.set(isDarkMode);
+      this.applyResolvedTheme(isDarkMode);
     }
   }
 
@@ -160,8 +146,15 @@ export class ColorService {
     const darkModeMediaQuery = window.matchMedia('(prefers-color-scheme: dark)');
     darkModeMediaQuery.addEventListener('change', (event) => {
       if (!this.isManualThemeSet()) {
-        this.isDarkMode.set(event.matches);
+        this.applyResolvedTheme(event.matches);
       }
     });
+  }
+
+  private applyResolvedTheme(isDark: boolean): void {
+    const root = this.document.documentElement;
+    this.renderer.removeClass(root, isDark ? 'light-theme' : 'dark-theme');
+    this.renderer.addClass(root, isDark ? 'dark-theme' : 'light-theme');
+    this.isDarkMode.set(isDark);
   }
 }

@@ -19,11 +19,16 @@
     </mat-option>
     @for (row of rows(); track row && (typeof row === 'symbol' ? row : row.value)) {
       @if (typeof row === 'symbol') {
-        <mat-option class="category-action" [class.category-action-first]="query() && row === addAction"
-          [class.category-action-last]="!query() && row === manageAction" [value]="row">
+        @if (query() && row === addAction) {
+          <div class="category-divider" role="separator"></div>
+        }
+        <mat-option class="category-action" [value]="row">
           <mat-icon fontSet="material-symbols-outlined">{{ row === addAction ? 'add' : 'tune' }}</mat-icon>
           {{ row === addAction ? 'Add category' : 'Manage categories' }}
         </mat-option>
+        @if (!query() && row === manageAction) {
+          <div class="category-divider" role="separator"></div>
+        }
       } @else if (row) {
         <mat-option [value]="row.value">
           <mat-icon fontSet="material-symbols-outlined" [style.color]="theme.isDarkMode() ? row.colorDark : row.colorLight">{{ row.icon }}</mat-icon>
