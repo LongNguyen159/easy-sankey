@@ -11,8 +11,8 @@
         inset: 0;
         z-index: -1;
         pointer-events: none;
-        background-color: color-mix(in srgb, var(--app-page-background) 70%, transparent);
-        backdrop-filter: blur(4px);
+        background-color: color-mix(in srgb, var(--app-page-background) var(--app-navbar-opacity), transparent);
+        backdrop-filter: blur(var(--app-navbar-blur));
     }
 }
 

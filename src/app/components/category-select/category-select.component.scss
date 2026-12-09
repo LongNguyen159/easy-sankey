@@ -6,5 +6,7 @@ mat-select { display: flex; }
 .category-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .empty-option-icon { display: inline-block; width: 2.5rem; }
 .category-action { font-weight: 500; }
-.category-action-first { border-top: 1px solid var(--mat-sys-outline-variant); }
-.category-action-last { border-bottom: 1px solid var(--mat-sys-outline-variant); }
+.category-divider {
+  margin-block: 4px;
+  border-top: 1px solid var(--mat-sys-outline-variant);
+}

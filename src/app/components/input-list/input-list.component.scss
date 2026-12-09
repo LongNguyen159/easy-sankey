@@ -125,15 +125,6 @@ mat-card {
 .entry-bulk-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
 .entry-selection { flex: none; margin-top: .5rem; }
 
-.entry-budget-selected {
-  background-color: var(--mat-sys-secondary-container);
-  color: var(--mat-sys-on-secondary-container);
-
-  mat-icon {
-    color: inherit;
-  }
-}
-
 .entry-editor-row { margin-bottom: .5rem; }
 
 app-input-list .entry-sticky-header {
@@ -196,7 +187,7 @@ app-input-list .entry-sticky-header {
 .entry-clipboard-menu {
   min-width: 10rem;
   padding-block: .5rem;
-  border-radius: var(--mat-menu-container-shape, 4px);
+  border-radius: var(--app-radius);
   background-color: var(--mat-menu-container-color, var(--mat-sys-surface-container, Canvas));
   color: var(--mat-menu-item-label-text-color, var(--mat-sys-on-surface, CanvasText));
   box-shadow: var(--mat-menu-container-elevation-shadow, var(--mat-sys-level2));
