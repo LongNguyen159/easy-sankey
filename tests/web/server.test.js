@@ -3,7 +3,7 @@ const { createServer: httpServer, request: httpRequest, Agent } = require('node:
 const { Duplex } = require('node:stream');
 const { test } = require('node:test');
 const { createHash, randomUUID } = require('node:crypto');
-const { mkdtemp, mkdir, readdir, rm } = require('node:fs/promises');
+const { mkdtemp, mkdir, readFile, readdir, rm, stat, writeFile } = require('node:fs/promises');
 const { tmpdir } = require('node:os');
 const { join } = require('node:path');
 const { setTimeout: delay } = require('node:timers/promises');
@@ -24,14 +24,19 @@ function fakeDrive() {
   const uploads = [];
   let listError;
   let uploadFailure;
+  let beforeList;
+  let beforeDownload;
   const key = (account, file) => account + ':' + file;
   const redact = ({ text, ...metadata }) => metadata;
   return {
     uploads, lists, downloads,
+    beforeList(callback) { beforeList = callback; },
+    beforeDownload(callback) { beforeDownload = callback; },
     failList(error) { listError = error; },
     failUpload(callback) { uploadFailure = callback; },
     async list({ accountId }) {
       lists.set(accountId, (lists.get(accountId) ?? 0) + 1);
+      await beforeList?.();
       if (listError) throw listError;
       return [...files].filter(([id]) => id.startsWith(accountId + ':')).map(([, file]) => redact(file));
     },
@@ -41,6 +46,7 @@ function fakeDrive() {
     },
     async reserveId() { return randomUUID(); },
     async download({ accountId }, fileId) {
+      await beforeDownload?.();
       downloads.set(accountId, (downloads.get(accountId) ?? 0) + 1);
       return files.get(key(accountId, fileId)).text;
     },
@@ -237,12 +243,45 @@ test('preserves local edits when a desktop upload advances Drive and rejects sta
   assert.equal(conflict.phase, 'conflict');
   assert.equal(conflict.pending, true);
   assert.equal(conflict.conflictSnapshot, candidate.id);
+  let releaseCheck;
+  let startCheck;
+  const gate = new Promise(resolve => { releaseCheck = resolve; });
+  const checking = new Promise(resolve => { startCheck = resolve; });
+  f.drive.beforeList(async () => { startCheck(); await gate; });
+  try {
+    await browser.activity('focus');
+    await checking;
+    const duringCheck = await browser.activity('heartbeat');
+    assert.equal(duringCheck.busy, true);
+    assert.equal(duringCheck.phase, 'conflict');
+    assert.equal(duringCheck.conflictSnapshot, candidate.id);
+  } finally {
+    f.drive.beforeList(undefined);
+    releaseCheck();
+  }
+
   assert.equal(f.drive.uploads.length, 2);
   assert.equal((await browser.op('settings:set', { key: 'selectedCurrency', value: 'EUR' }, snapshot)).status, 409);
   assert.equal((await json(await browser.op('months:get', month))).value.entries[0].target, 'Coffee');
+  const exactBackup = (await json(await browser.op('state:export'))).value;
   const resolved = await json(await browser.post('sync', { mode: 'download', snapshot: candidate.id, expected: saved.snapshot }));
   assert.equal(resolved.pending, false);
   assert.equal((await json(await browser.op('settings:list'))).value.value.selectedCurrency, 'EUR');
+  const accountDirectory = createHash('sha256').update('alice').digest('hex');
+  const path = join(f.journal, 'workspaces', accountDirectory, 'recovery', resolved.recovery + '.json');
+  assert.equal(await readFile(path, 'utf8'), exactBackup);
+  assert.equal((await stat(path)).mode & 0o777, 0o600);
+
+  await f.restart();
+  const owner = f.browser(await f.signIn('alice'));
+  const [backup] = await json(await owner.post('recovery', {}));
+  assert.equal(backup.id, resolved.recovery);
+  assert.ok(Number.isFinite(Date.parse(backup.createdAt)));
+  assert.equal((await json(await owner.post('recovery', { id: backup.id }))).text, exactBackup);
+  assert.equal((await owner.post('recovery', { id: '../' + backup.id })).status, 400);
+  const other = f.browser(await f.signIn('bob'));
+  assert.deepEqual(await json(await other.post('recovery', {})), []);
+  assert.equal((await other.post('recovery', { id: backup.id })).status, 404);
 });
 
 test('opening a new tab checks Drive before returning an already-open workspace', async t => {
@@ -401,6 +440,13 @@ test('acknowledges local writes before Drive, keeps saving during upload, and re
   assert.equal((await json(await sync)).phase, 'retry');
 
   await f.restart();
+  // Older web restores stored this marker alongside the pending upload state.
+  const accountDirectory = createHash('sha256').update('alice').digest('hex');
+  const persisted = openDatabase(join(f.journal, 'workspaces', accountDirectory, 'finance.sqlite'));
+  try {
+    await persisted.driveSync.update(undefined, current => ({ ...current, onlineOnly: true }));
+  } finally { await persisted.close(); }
+
   const reopened = f.browser(await f.signIn('alice'));
   const pending = await reopened.activity();
   assert.equal(pending.ready, true);
@@ -450,6 +496,7 @@ test('opens a legacy desktop backup with writes disabled and runs shared forecas
   const seed = openDatabase(join(f.temporary, 'legacy-reference.sqlite'));
   await seed.initialize({ selectedCurrency: 'EUR' });
   await seed.crud.months.save(newMonth);
+  await seed.crud.settings.set({ key: 'entryView', value: 'category' });
   const legacy = JSON.parse(await seed.exportBackup());
   await seed.close();
   legacy.version = 1;
@@ -463,6 +510,7 @@ test('opens a legacy desktop backup with writes disabled and runs shared forecas
   const backup = JSON.parse((await json(await tab.op('state:export'))).value);
   assert.equal(backup.version, 2);
   assert.equal(backup.data.selectedCurrency, 'EUR');
+  assert.equal(backup.data.entryView, 'category');
   assert.equal((await tab.op('months:remove', { month }, opened.snapshot)).status, 403);
   const forecast = await json(await tab.post('forecast', { data: [1, 2, 4, 8, 9, 15, 17, 18, 19, 20, 22, 23, 24, 27, 29, 33], monthsToPredict: 2 }));
   assert.equal(forecast.forecast[0].length, 2);
@@ -512,4 +560,123 @@ test('web OAuth uses a single-use verifier and resolves identity from Google use
   assert.deepEqual(await oauth.complete('one-time-code', flow.verifier), {
     accountId: 'verified-subject', email: 'account@example.test', refreshToken: 'refresh', clientId: 'web-client',
   });
+});
+
+
+test('focus exposes a delayed Drive check and leaves an initialized workspace usable if it fails', async t => {
+  const f = await fixture(t);
+  const browser = f.browser(await f.signIn('alice'));
+  const initial = await browser.activity();
+  const downloads = f.drive.downloads.get('alice');
+  let release;
+  let start;
+  const gate = new Promise(resolve => { release = resolve; });
+  const checking = new Promise(resolve => { start = resolve; });
+  f.drive.beforeList(async () => { start(); await gate; });
+  f.drive.failList(new DriveError('Drive unavailable.', 'retry'));
+  try {
+    assert.equal((await browser.activity('focus')).phase, 'checking');
+    await checking;
+    const heartbeat = await browser.activity('heartbeat');
+    assert.equal(heartbeat.phase, 'checking');
+    assert.equal(heartbeat.snapshot, initial.snapshot);
+    assert.equal((await browser.op('settings:list')).status, 200);
+  } finally { release(); }
+  for (let attempt = 0; attempt < 100; attempt++) {
+    const status = await browser.activity('heartbeat');
+    if (status.phase === 'retry') {
+      assert.equal(status.ready, true);
+      assert.match(status.message, /displayed copy may be stale/);
+      assert.equal(f.drive.downloads.get('alice'), downloads);
+      return;
+    }
+    await delay(10);
+  }
+  assert.fail('Heartbeat did not deliver the check failure');
+});
+
+test('restore rejects a save made during download and aborts if the recovery file cannot be written', async t => {
+  const f = await fixture(t);
+  const browser = f.browser(await f.signIn('alice'));
+  const { snapshot } = await browser.activity();
+  const saved = await json(await browser.op('months:save', newMonth, snapshot));
+  const initial = f.drive.uploads[0];
+  const change = { ...initial, id: randomUUID(), parent: initial.id };
+  assert.equal((await f.desktop('alice', change, true)).status, 204);
+  const conflict = await json(await browser.post('sync', { mode: 'retry' }));
+  assert.equal(conflict.phase, 'conflict');
+
+  let release;
+  let start;
+  const gate = new Promise(resolve => { release = resolve; });
+  const downloading = new Promise(resolve => { start = resolve; });
+  f.drive.beforeDownload(async () => { start(); await gate; });
+  const restoring = browser.post('sync', { mode: 'download', snapshot: change.id, expected: saved.snapshot });
+  let later;
+  try {
+    await downloading;
+    later = await json(await browser.op('settings:set', { key: 'selectedCurrency', value: 'EUR' }, saved.snapshot));
+  } finally { release(); }
+  const rejected = await json(await restoring);
+  assert.equal(rejected.snapshot, later.snapshot);
+  assert.equal(rejected.pending, true);
+  assert.equal(rejected.recovery, undefined);
+  const exactBackup = (await json(await browser.op('state:export'))).value;
+
+  const accountDirectory = createHash('sha256').update('alice').digest('hex');
+  const recovery = join(f.journal, 'workspaces', accountDirectory, 'recovery');
+  await rm(recovery, { recursive: true, force: true });
+  await writeFile(recovery, '');
+  const failed = await json(await browser.post('sync', { mode: 'download', snapshot: change.id, expected: later.snapshot }));
+  assert.equal(failed.phase, 'error');
+  assert.match(failed.message, /Could not save a recovery backup/);
+  assert.equal(failed.recovery, undefined);
+  assert.equal((await json(await browser.op('state:export'))).value, exactBackup);
+});
+
+test('the writer journal blocks competing replacements until an uncertain request is confirmed', async t => {
+  const f = await fixture(t);
+  const browser = f.browser(await f.signIn('alice'));
+  await browser.activity();
+  const original = f.drive.uploads[0];
+  const first = { ...original, parent: original.id, id: randomUUID() };
+  const second = { ...original, parent: original.id, id: randomUUID() };
+  let commit;
+  f.drive.failUpload(store => {
+    commit = store;
+    throw new DriveError('Lost response.', 'retry');
+  });
+  const outcomes = await Promise.all([f.desktop('alice', first, true), f.desktop('alice', second, true)]);
+  assert.deepEqual(outcomes.map(result => result.status), [503, 503]);
+  assert.equal(f.drive.uploads.length, 2);
+  const submitted = f.drive.uploads[1].id === first.id ? first : second;
+  const competing = submitted === first ? second : first;
+
+  await f.restart();
+  assert.equal((await f.desktop('alice', competing, true)).status, 503);
+  commit();
+  assert.equal((await f.desktop('alice', submitted, true)).status, 204);
+  assert.equal((await f.desktop('alice', competing, true)).status, 409);
+  assert.equal(f.drive.uploads.length, 2);
+});
+
+test('web settles a stale writer response when Drive already has the workspace data', async t => {
+  const f = await fixture(t);
+  const browser = f.browser(await f.signIn('alice'));
+  const { snapshot } = await browser.activity();
+  const original = f.drive.uploads[0];
+  const saved = await json(await browser.op('months:save', newMonth, snapshot));
+  const text = (await json(await browser.op('state:export'))).value;
+  let checks = 0;
+  f.drive.beforeList(async () => {
+    if (++checks !== 2) return;
+    await f.drive.upload({ accountId: 'alice' }, {
+      ...original, id: randomUUID(), parent: original.id, text,
+    }, true);
+  });
+  const result = await json(await browser.post('sync', { mode: 'retry' }));
+  assert.equal(result.phase, 'synced');
+  assert.equal(result.snapshot, saved.snapshot);
+  assert.equal(result.pending, false);
+  assert.equal(f.drive.uploads.length, 2);
 });

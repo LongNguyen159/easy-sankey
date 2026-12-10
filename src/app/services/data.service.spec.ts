@@ -1,3 +1,5 @@
+import {MatDialog} from '@angular/material/dialog';
+import {WebRuntime, webRuntime} from '../data/web-runtime';
 import {TestBed} from '@angular/core/testing';
 import {DatePipe} from '@angular/common';
 import {testDatabase} from '../testing/database';
@@ -194,6 +196,56 @@ describe('global envelope spending', () => {
     expect(data.monthlyData['2027-01'].envelopes?.[0].budget).toBe(650);
     await data.selectMonth('2027-02');
     expect(active.envelopes?.[0].budget).toBe(700);
+    subscription.unsubscribe();
+  });
+});
+
+describe('web Drive refresh with an open editor', () => {
+  afterEach(() => webRuntime.set(undefined));
+
+  it('updates a clean Entries dialog and defers when the editor has changes', async () => {
+    const fake = testDatabase();
+    const dialogs = [{id: 'entries'}];
+    let refresh!: () => Promise<boolean>;
+    const runtime = new WebRuntime();
+    spyOn(runtime, 'onRefresh').and.callFake(callback => {
+      refresh = callback;
+      return () => {};
+    });
+    webRuntime.set(runtime);
+    TestBed.configureTestingModule({providers: [
+      ...fake.providers, DatePipe,
+      {provide: MatDialog, useValue: {openDialogs: dialogs}},
+      {provide: UiService, useValue: {showSnackBar: () => {}}},
+    ]});
+    const data = TestBed.inject(DataService);
+    await data.ready;
+    const month = '2026-03';
+    await data.selectMonth(month);
+    const unregisterDialog = data.allowDriveRefreshInDialog('entries');
+    let dirty = false;
+    data.registerEditor(async () => true, () => !dirty);
+
+    fake.months.set(month, {
+      month, lastUpdated: '2026-03-01T00:00:00.000Z', revision: 1,
+      entries: [{id: 'desktop', type: EntryType.Expense, target: 'From desktop', value: 5}],
+    });
+    let visible!: SingleMonthData;
+    const subscription = data.getSingleMonthData().subscribe(value => visible = value);
+    expect(await refresh()).toBeTrue();
+    expect(visible.rawInput.map(entry => entry.id)).toEqual(['desktop']);
+
+    dirty = true;
+    fake.months.delete(month);
+    expect(await refresh()).toBeFalse();
+    expect(visible.rawInput.map(entry => entry.id)).toEqual(['desktop']);
+
+    dirty = false;
+    dialogs.push({id: 'other-editor'});
+    expect(await refresh()).toBeFalse();
+    dialogs.length = 0;
+    unregisterDialog();
+    expect(await refresh()).toBeTrue();
     subscription.unsubscribe();
   });
 });

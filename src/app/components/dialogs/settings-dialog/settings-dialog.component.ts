@@ -1,3 +1,4 @@
+import { webRuntime } from '../../../data/web-runtime';
 import { GlassSwitchBarDirective } from '../../../base-components/glass-switch-bar.directive';
 import {DATABASE_CLIENT} from '../../../data/database';
 import { SessionStore } from '../../../services/session.service';
@@ -55,6 +56,13 @@ export class SettingsDialogComponent implements OnInit{
   selectedCurrency = ''
   availableCurrencies: string[] = ['USD', 'EUR', 'VND'];
   importing = false;
+  readonly web = webRuntime();
+  readonly recoveryError = signal('');
+  async downloadRecovery(id: string) {
+    this.recoveryError.set('');
+    try { await this.web?.downloadRecovery(id); }
+    catch (error) { this.recoveryError.set((error as Error).message); }
+  }
   readonly drive = window.electronAPI?.database?.drive;
   readonly driveStatus = signal<DriveStatus | undefined>(undefined);
   readonly driveBusy = signal(false);
@@ -98,6 +106,7 @@ export class SettingsDialogComponent implements OnInit{
   }
 
   ngOnInit(): void {
+    void this.web?.loadRecoveryBackups().catch(error => this.recoveryError.set(error.message));
     if (this.data?.section === 'drive') {
       this.dialogRef.afterOpened().pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => {
         this.driveSection()?.nativeElement.scrollIntoView({ block: 'start', inline: 'nearest' });

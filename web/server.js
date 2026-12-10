@@ -8,7 +8,7 @@ const predict = require('../features/forecast/predict');
 const { createWriter } = require('../features/drive-sync/upload-coordinator');
 const { createWorkspaces, validateBackup } = require('./account-workspaces');
 const { createWebOAuth, secret } = require('./oauth');
-const { webOperations } = require('./operations');
+const { webOperations } = require('../features/database/operations');
 
 const ttl = 7 * 24 * 60 * 60 * 1000;
 const uuid = value => typeof value === 'string' && /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(value);
@@ -136,8 +136,15 @@ function createServer({ origin, oauth, driveFor, desktopIdentity, desktopDrive, 
   server.post('/api/sync', sameOrigin, json, asyncRoute(async (req, res) => {
     const session = authenticate(req);
     const { mode, snapshot, expected } = req.body ?? {};
-    if (!['retry', 'recreate', 'download'].includes(mode) || (mode === 'download' && (!driveId(snapshot) || !localVersion(expected)))) throw invalid();
+    if (!['retry', 'recreate', 'download', 'keep'].includes(mode) ||
+        (['download', 'keep'].includes(mode) && (!driveId(snapshot) || !localVersion(expected)))) throw invalid();
     res.json(await workspaces.withWorkspace(session.credential, workspace => workspace.syncNow(session, mode, snapshot, expected)));
+  }));
+  server.post('/api/recovery', sameOrigin, json, asyncRoute(async (req, res) => {
+    const session = authenticate(req);
+    const { id } = req.body ?? {};
+    if (id !== undefined && !uuid(id)) throw invalid();
+    res.json(await workspaces.withWorkspace(session.credential, workspace => workspace.recoveryBackups(session, id)));
   }));
   server.post('/api/forecast', sameOrigin, json, asyncRoute((req, res) => {
     authenticate(req);
@@ -151,9 +158,9 @@ function createServer({ origin, oauth, driveFor, desktopIdentity, desktopDrive, 
     const route = webOperations.get(req.params.name);
     if (!route) return res.sendStatus(404);
     const { input, expected, writeId } = req.body ?? {};
-    if (!route.operation.validate(input) || (route.write && (!uuid(writeId) || !localVersion(expected)))) throw invalid();
-    const action = state => route.operation.run({ state }, input);
-    if (route.write) {
+    if (!route.validate(input) || (route.web === 'write' && (!uuid(writeId) || !localVersion(expected)))) throw invalid();
+    const action = state => route.run({ state }, input);
+    if (route.web === 'write') {
       const commandHash = createHash('sha256').update(JSON.stringify([req.params.name, input])).digest('hex');
       return res.json(await workspaces.withWorkspace(session.credential, workspace =>
         workspace.save(session, expected, writeId, commandHash, action)));

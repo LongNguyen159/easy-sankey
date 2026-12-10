@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, inject, OnInit, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, DestroyRef, inject, OnInit, viewChild } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { CdkContextMenuTrigger } from '@angular/cdk/menu';
 import { MatButtonModule } from '@angular/material/button';
@@ -79,6 +79,11 @@ export class InputListDialogComponent extends BasePageComponent implements OnIni
     return month ? formatYearMonthToLongDate(month) : '';
   });
 
+
+  constructor() {
+    super();
+    inject(DestroyRef).onDestroy(this.dataService.allowDriveRefreshInDialog(this.dialogRef.id));
+  }
 
   ngOnInit(): void {
     this.router.events.pipe(takeUntil(this.componentDestroyed$)).subscribe(event => {

@@ -18,9 +18,13 @@ import type {
 export interface Context {
   state: ReturnType<typeof openDatabase>;
 }
+export const databaseChannelPrefix = 'database:';
+type WebAccess = 'read' | 'write';
+
 export interface Operation<C, I, O> {
   channel: string;
   description: string;
+  web?: WebAccess;
   validate: (input: unknown) => boolean;
   run: (context: C, input: I) => O | Promise<O>;
 }
@@ -51,8 +55,9 @@ export function operationFor<C>() {
     description: string,
     validate: (input: unknown) => boolean,
     run: (context: C, input: I) => O | Promise<O>,
+    web?: WebAccess,
   ): Operation<C, I, O> {
-    return { channel: `database:${channel}`, description, validate, run };
+    return { channel: databaseChannelPrefix + channel, description, validate, run, web };
   };
 }
 type Revision = { revision?: number };
@@ -65,18 +70,21 @@ function modelApi<T>(name: "categories" | "fixedCosts" | "tracking") {
       'List ordered records.',
       none,
       ({ state }) => state.crud[name].list(),
+      'read',
     ),
     get: databaseOperation<{ id: string }, T | null>(
       `${name}:get`,
       'Read one record by ID.',
       id,
       ({ state }, input) => state.crud[name].get(input),
+      'read',
     ),
     create: databaseOperation<{ item: T } & Revision, CommandResult<T>>(
       `${name}:create`,
       'Insert one record.',
       (input) => record(input) && object(input['item']),
       ({ state }, input) => state.crud[name].create(input),
+      'write',
     ),
     update: databaseOperation<
       { id: string; changes: Partial<T> } & Revision,
@@ -86,18 +94,21 @@ function modelApi<T>(name: "categories" | "fixedCosts" | "tracking") {
       'Update selected attributes of one record.',
       (input) => id(input) && object(input['changes']),
       ({ state }, input) => state.crud[name].update(input),
+      'write',
     ),
     delete: databaseOperation<{ id: string } & Revision, CommandResult<null>>(
       `${name}:delete`,
       'Delete a record; category deletion clears dependent references.',
       id,
       ({ state }, input) => state.crud[name].delete(input),
+      'write',
     ),
     reorder: databaseOperation<{ ids: string[] } & Revision, CommandResult<null>>(
       `${name}:reorder`,
       'Set the complete record order.',
       (input) => record(input) && Array.isArray(input['ids']),
       ({ state }, input) => state.crud[name].reorder(input),
+      'write',
     ),
     replace: databaseOperation<
       { items: T[]; base?: T[]; metadata?: TrackingMetadata } & Revision,
@@ -107,6 +118,7 @@ function modelApi<T>(name: "categories" | "fixedCosts" | "tracking") {
       'Explicit transactional collection replacement for bulk editing.',
       (input) => record(input) && Array.isArray(input['items']),
       ({ state }, input) => state.crud[name].replace(input),
+      'write',
     ),
   };
 }
@@ -115,8 +127,12 @@ export const operations = {
   status: databaseOperation<
     void,
     { revision: number; initialized: boolean; recoveryRequired?: boolean }
-  >('status', 'Read startup and migration status.', none, ({ state }) =>
-    state.crud.status(),
+  >(
+    'status',
+    'Read startup and migration status.',
+    none,
+    ({ state }) => state.crud.status(),
+    'read',
   ),
   settings: {
     list: databaseOperation<void, CommandResult<Record<string, unknown>>>(
@@ -124,6 +140,7 @@ export const operations = {
       'Read preferences.',
       none,
       ({ state }) => state.crud.settings.list(),
+      'read',
     ),
     set: databaseOperation<{ key: string; value: unknown }, CommandResult<unknown>>(
       'settings:set',
@@ -133,6 +150,7 @@ export const operations = {
         typeof input['key'] === 'string' &&
         Object.hasOwn(input, 'value'),
       ({ state }, input) => state.crud.settings.set(input),
+      'write',
     ),
   },
   history: {
@@ -144,6 +162,7 @@ export const operations = {
       'Read ordered history for one entry.',
       scopedId,
       ({ state }, input) => state.crud.history.list(input),
+      'read',
     ),
     append: databaseOperation<
       { month: string; id: string; item: HistoryItem },
@@ -153,6 +172,7 @@ export const operations = {
       'Append history and retain five items.',
       (input) => scopedId(input) && object(input['item']),
       ({ state }, input) => state.crud.history.append(input),
+      'write',
     ),
     cleanup: databaseOperation<{ now?: number }, CommandResult<null>>(
       'history:cleanup',
@@ -161,6 +181,7 @@ export const operations = {
         record(input) &&
         (input['now'] === undefined || typeof input['now'] === 'number'),
       ({ state }, input) => state.crud.history.cleanup(input),
+      'write',
     ),
   },
   trackingMetadata: databaseOperation<void, TrackingMetadata>(
@@ -168,12 +189,14 @@ export const operations = {
     'Read tracking configuration metadata.',
     none,
     ({ state }) => state.crud.trackingMetadata(),
+    'read',
   ),
   deleteCategory: databaseOperation<{ id: string }, CommandResult<null>>(
     'category:remove',
     'Delete a category and clear dependent references atomically.',
     id,
     ({ state }, input) => state.crud.deleteCategory(input),
+    'write',
   ),
   state: {
     exportBackup: databaseOperation<void, string>(
@@ -181,6 +204,7 @@ export const operations = {
       'Export full JSON backup.',
       none,
       ({ state }) => state.exportBackup(),
+      'read',
     ),
     restore: databaseOperation<{ text: string; revision: number }, DatabaseSnapshot>(
       'state:restore',
@@ -190,12 +214,14 @@ export const operations = {
         typeof input['text'] === 'string' &&
         Number.isSafeInteger(input['revision']),
       ({ state }, input) => state.restore(input.text, input.revision),
+      'write',
     ),
     reset: databaseOperation<number, DatabaseSnapshot>(
       'state:reset',
       'Clear user data while retaining migration completion.',
       (input) => Number.isSafeInteger(input) && Number(input) >= 0,
       ({ state }, input) => state.reset(input),
+      'write',
     ),
   },
   months: {
@@ -204,12 +230,14 @@ export const operations = {
       'List saved month identifiers.',
       none,
       ({ state }) => state.crud.months.list(),
+      'read',
     ),
     get: databaseOperation<string, StoredMonth | null>(
       'months:get',
       'Read a month and its ordered entries.',
       month,
       ({ state }, input) => state.crud.months.get(input),
+      'read',
     ),
     range: databaseOperation<
       { from?: string; to?: string } | undefined,
@@ -223,6 +251,7 @@ export const operations = {
           (input['from'] === undefined || month(input['from'])) &&
           (input['to'] === undefined || month(input['to']))),
       ({ state }, input) => state.crud.months.range(input),
+      'read',
     ),
     save: databaseOperation<MonthSave, CommandResult<StoredMonth>>(
       'months:save',
@@ -232,12 +261,14 @@ export const operations = {
         Array.isArray(input['entries']) &&
         typeof input['lastUpdated'] === 'string',
       ({ state }, input) => state.crud.months.save(input),
+      'write',
     ),
     remove: databaseOperation<{ month: string }, CommandResult<boolean>>(
       'months:remove',
       'Delete one month and its history.',
       scope,
       ({ state }, input) => state.crud.months.delete(input),
+      'write',
     ),
   },
   entries: {
@@ -247,12 +278,14 @@ export const operations = {
       (input) => object(input) && typeof input['query'] === 'string'
         && (input['preferredMonth'] === undefined || month(input['preferredMonth'])),
       ({ state }, input) => state.crud.entries.search(input),
+      'read',
     ),
     suggestNames: databaseOperation<{ month: string; prefix: string }, { name: string; type: UserDefinedLink['type'] }[]>(
       'entries:suggestNames',
       'Suggest distinct entry names and their latest types from earlier months by matching text.',
       (input) => scope(input) && typeof input['prefix'] === 'string',
       ({ state }, input) => state.crud.entries.suggestNames(input),
+      'read',
     ),
     list: databaseOperation<
       { month: string },
@@ -262,12 +295,14 @@ export const operations = {
       'Read ordered entries for a month.',
       scope,
       ({ state }, input) => state.crud.entries.list(input),
+      'read',
     ),
     get: databaseOperation<{ month: string; id: string }, UserDefinedLink | null>(
       'entries:get',
       'Read one entry by its scoped ID.',
       scopedId,
       ({ state }, input) => state.crud.entries.get(input),
+      'read',
     ),
     create: databaseOperation<
       { month: string; entry: UserDefinedLink } & Revision,
@@ -277,6 +312,7 @@ export const operations = {
       'Insert one entry.',
       (input) => scope(input) && object(input['entry']),
       ({ state }, input) => state.crud.entries.create(input),
+      'write',
     ),
     update: databaseOperation<
       {
@@ -292,6 +328,7 @@ export const operations = {
       'Update selected entry attributes and optional history atomically.',
       (input) => scopedId(input) && object(input['changes']),
       ({ state }, input) => state.crud.entries.update(input),
+      'write',
     ),
     delete: databaseOperation<
       { month: string; id: string } & Revision,
@@ -301,6 +338,7 @@ export const operations = {
       'Delete one entry/history and reparent its children.',
       scopedId,
       ({ state }, input) => state.crud.entries.delete(input),
+      'write',
     ),
     reorder: databaseOperation<
       { month: string; ids: string[] } & Revision,
@@ -310,17 +348,20 @@ export const operations = {
       'Update entry positions.',
       (input) => scope(input) && Array.isArray(input['ids']),
       ({ state }, input) => state.crud.entries.reorder(input),
+      'write',
     ),
   },
   envelopes: {
     listGlobal: databaseOperation<void, BudgetEnvelope[]>(
       'envelopes:global', 'List reusable envelopes available in every month.', none,
       ({state}) => state.crud.envelopes.listGlobal(),
+      'read',
     ),
     replaceGlobal: databaseOperation<{items: BudgetEnvelope[]; base: BudgetEnvelope[]}, CommandResult<BudgetEnvelope[]>>(
       'envelopes:replace-global', 'Save global allowances independently of any month.',
       input => record(input) && Array.isArray(input['items']) && Array.isArray(input['base']),
       ({state}, input) => state.crud.envelopes.replaceGlobal(input),
+      'write',
     ),
   },
   categories: modelApi<ExpenseCategoryDetails>('categories'),
@@ -328,4 +369,20 @@ export const operations = {
   tracking: modelApi<TrackingTarget>('tracking'),
 };
 
+type DatabaseOperation = Operation<Context, never, unknown>;
+export type OperationTree = { [key: string]: DatabaseOperation | OperationTree };
+
+export function isOperation(value: OperationTree | DatabaseOperation): value is DatabaseOperation {
+  return typeof value.run === 'function';
+}
+
+function indexWebOperations(tree: OperationTree, index: Map<string, DatabaseOperation>) {
+  for (const value of Object.values(tree)) {
+    if (!isOperation(value)) indexWebOperations(value, index);
+    else if (value.web) index.set(value.channel.slice(databaseChannelPrefix.length), value);
+  }
+  return index;
+}
+
+export const webOperations: ReadonlyMap<string, DatabaseOperation> = indexWebOperations(operations, new Map());
 export type DatabaseApi = ClientOf<typeof operations>;

@@ -41,6 +41,22 @@
     </section>
   </div>
 
+  @if (web; as runtime) {
+    <section class="settings-card" aria-labelledby="settings-recovery-title">
+      <h3 id="settings-recovery-title" class="settings-card-title">Recovery backups</h3>
+      @if (recoveryError()) {
+        <p role="alert">{{ recoveryError() }}</p>
+      } @else if (!runtime.recoveryBackups().length) {
+        <p class="settings-description">Recovery backups appear here after you replace the workspace with a Drive backup.</p>
+      }
+      @for (backup of runtime.recoveryBackups(); track backup.id) {
+        <button mat-stroked-button type="button" (click)="downloadRecovery(backup.id)">
+          Download backup from {{ backup.createdAt | date:'medium' }}
+        </button>
+      }
+    </section>
+  }
+
   @if (drive) {
     <section #driveSection id="settings-drive" class="settings-card" tabindex="-1"
              aria-labelledby="settings-drive-title">
@@ -58,6 +74,7 @@
             <p class="settings-label">
               @switch (status.phase) {
                 @case ('disconnected') { Google Drive disconnected }
+                @case ('checking') { Checking Drive }
                 @case ('synced') {
                   <img class="settings-drive-logo" src="./assets/google-drive-logo.png" width="20" height="20" alt="">
                   Synced automatically
@@ -73,7 +90,7 @@
             }
             @if (status.lastTransfer; as transfer) {
               <p class="settings-description">
-                Last synced: {{ transfer.at | date:'medium' }} ({{ transfer.direction }})
+                Last synced: {{ transfer.at | date:'medium' }} ({{ transfer.directFallback ? 'direct upload while writer was unreachable' : transfer.direction }})
               </p>
             }
           </div>

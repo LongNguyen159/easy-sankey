@@ -353,12 +353,16 @@ export class InputListComponent extends BasePageComponent implements OnInit, OnD
 
       /** Populate links with predefined data */
       const draft = this.web()?.draft<UserDefinedLink>(data.month);
-      this.populateInputFields(draft ? { ...data, rawInput: draft } : data);
-      this.savedFormValues = this.linkArray.getRawValue() as UserDefinedLink[];
-      this.hasChanges = !!draft;
-      if (draft) this.web()?.storeDraft(data.month, this.linkArray.value);
-      this.linkForm.markAsPristine();
+      this.populateInputFields(data);
       this.entrySaveStatus.set(data.lastUpdated && data.lastUpdated !== '-' ? 'Saved' : '');
+      if (draft) {
+        this.populateInputFields({ ...data, rawInput: draft }, false);
+        this.updateSavedFormValuesOnFormChanges();
+      } else {
+        this.savedFormValues = this.linkArray.getRawValue() as UserDefinedLink[];
+        this.hasChanges = false;
+        this.linkForm.markAsPristine();
+      }
       // IPC completion can happen outside Angular's event handlers. Publish only
       // after rebuilding the form so its rows and month metadata render together.
       this.singleMonthData.set(data);
@@ -375,23 +379,34 @@ export class InputListComponent extends BasePageComponent implements OnInit, OnD
     })
   }
 
-  /** This function is used to hold the current form values. If there are changes in the form,
-   * either by adding more links or remove links (via copy-paste also), or form values changes
-   * call this function.
-   * 
-   * Main purpose of holding the saved form values is to track whether there are changes in the form.
-   * If yes, process the form values before switching to another month. If no, do nothing.
-   * If we don't have this functionality of saving current form values, we can't track whether there are changes in the form,
-   * so every onMonthChanges, we will process the form values, which is inefficient.
-   */
-  protected updateSavedFormValuesOnFormChanges() {
-    this.savedFormValues = this.linkArray.getRawValue() as UserDefinedLink[];
-    this.hasChanges = true;
-    if (this.dataMonth) this.web()?.storeDraft(this.dataMonth, this.linkArray.value);
-    this.entrySaveStatus.set('');
+  private hasEntryChanges(entries: UserDefinedLink[]): boolean {
+    const content = (rows: UserDefinedLink[]) => JSON.stringify(rows.map(({lastEditedAt, value, ...entry}) => ({
+      ...entry,
+      // Text inputs emit strings even when the amount is restored exactly.
+      value: typeof value === 'string' && /^\s*(?:\d+(?:\.\d*)?|\.\d+)\s*$/.test(value) ? Number(value) : value,
+    })));
+    return content(entries) !== content(this.initialFormState);
   }
 
-
+  protected updateSavedFormValuesOnFormChanges() {
+    this.savedFormValues = this.linkArray.getRawValue() as UserDefinedLink[];
+    const wasChanged = this.hasChanges;
+    this.hasChanges = this.hasEntryChanges(this.savedFormValues);
+    if (this.hasChanges) {
+      if (this.dataMonth) this.web()?.storeDraft(this.dataMonth, this.linkArray.value);
+      this.entrySaveStatus.set('');
+      return;
+    }
+    this.linkArray.controls.forEach((row, index) => {
+      row.get('lastEditedAt')?.setValue(this.initialFormState[index]?.lastEditedAt, { emitEvent: false });
+    });
+    this.savedFormValues = this.linkArray.getRawValue() as UserDefinedLink[];
+    this.linkForm.markAsPristine();
+    if (this.dataMonth) this.web()?.revertDraft(this.dataMonth);
+    if (wasChanged && this.dataMonth) this.dataService.clearRevertedMonthDraft(this.dataMonth);
+    this.entrySaveStatus.set(this.singleMonthData()?.lastUpdated &&
+      this.singleMonthData()?.lastUpdated !== '-' ? 'Saved' : '');
+  }
 
   //#region Form Initialisation
   /** Function to create form input.
@@ -617,7 +632,7 @@ export class InputListComponent extends BasePageComponent implements OnInit, OnD
 
 
   /** Initialise/Populate the form with predefined data */
-  populateInputFields(selectedMonthData: SingleMonthData): void {
+  populateInputFields(selectedMonthData: SingleMonthData, saved = true): void {
     /** clear the form and repopulate it with new data. */
     this.newEntries.clear();
     this.linkArray.clear({ emitEvent: false });
@@ -638,8 +653,7 @@ export class InputListComponent extends BasePageComponent implements OnInit, OnD
 
     this.hasDuplicates = this._checkDuplicateName()
 
-    // Shallow copy to avoid mutations
-    this.initialFormState = [...links];
+    if (saved) this.initialFormState = this.linkArray.getRawValue() as UserDefinedLink[];
   }
 
 
@@ -731,7 +745,7 @@ export class InputListComponent extends BasePageComponent implements OnInit, OnD
     }
   
     // Early exit if there are no changes compared to the initial form state
-    if (JSON.stringify(formDataOld) === JSON.stringify(this.initialFormState)) {
+    if (!this.hasEntryChanges(this.linkArray.getRawValue() as UserDefinedLink[])) {
       return; // No changes, don't proceed
     }
 
@@ -787,9 +801,6 @@ export class InputListComponent extends BasePageComponent implements OnInit, OnD
     if (!this.linkForm.valid || this.updateFromService) return; // Exit function here, don't process input if not valid.
 
     await this.dataService.saveMonthDraft(updatedFormData, this.dataMonth);
-  
-    // After processing, update the initial form state to the new one
-    this.initialFormState = [...updatedFormData]; // Update the stored form state
   }
 
   //#region Inline Calculator
@@ -1059,12 +1070,11 @@ export class InputListComponent extends BasePageComponent implements OnInit, OnD
       const newLinkArray = [...updatedLinks, ...newFixedLinks];
       this.hasDuplicates = this._checkDuplicateName();
       // Update the form with the new link array
-      this.populateInputFields({ rawInput: newLinkArray } as SingleMonthData);
+      this.populateInputFields({ rawInput: newLinkArray } as SingleMonthData, false);
       /** Update saved form values. */
       this.updateSavedFormValuesOnFormChanges();
   
       await this.dataService.saveMonthDraft(this.linkForm.value.links, this.dataMonth);
-      this.hasChanges = true;
       this.uiService.showSnackBar('Recurring amounts updated!', 'Ok');
     }
   }
@@ -1272,9 +1282,15 @@ export class InputListComponent extends BasePageComponent implements OnInit, OnD
     this.updateSavedFormValuesOnFormChanges();
     if (!this.linkForm.valid) return;
     // Persist without rebuilding the editor, preserving focus and draft row state.
+    if (!this.hasChanges) return;
+    const month = this.dataMonth;
     const entries = this.savedFormValues;
     const saved = await this.dataService.saveMonthDraft(this.web() ? this.linkArray.value : entries, this.dataMonth, { emitObservable: false });
-    if (saved && entries === this.savedFormValues) this.entrySaveStatus.set('Saved');
+    if (saved && month === this.dataMonth) {
+      this.initialFormState = entries;
+      this.updateSavedFormValuesOnFormChanges();
+      if (!this.hasChanges) this.entrySaveStatus.set('Saved');
+    }
   }
 
   protected visibleEntries(isFixCost?: boolean): FormGroup[] {

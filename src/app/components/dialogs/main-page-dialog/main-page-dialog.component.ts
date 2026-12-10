@@ -1,6 +1,6 @@
 import { filter, firstValueFrom, skip } from 'rxjs';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { Component, ChangeDetectionStrategy, computed, inject, signal } from '@angular/core';
+import { Component, ChangeDetectionStrategy, computed, DestroyRef, inject, signal } from '@angular/core';
 import { CurrencyPipe, formatDate } from '@angular/common';
 import { MatButtonModule } from '@angular/material/button';
 import { MAT_DIALOG_DATA, MatDialogModule, MatDialogRef, MatDialogState } from '@angular/material/dialog';
@@ -52,6 +52,7 @@ export class MainPageDialogComponent {
   protected readonly uncategorizedSpending = computed(() => this.uncategorizedRoots().reduce((total, node) => total + node.value, 0));
 
   constructor() {
+    inject(DestroyRef).onDestroy(this.dataService.allowDriveRefreshInDialog(this.dialogRef.id));
     this.dataService.getSingleMonthData().pipe(
       skip(1),
       filter(data => data.month === this.dialogData.monthData.month),

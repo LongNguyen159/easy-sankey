@@ -33,7 +33,7 @@ const saveStatusTones: Readonly<Record<string, SyncTone | undefined>> = {
   'Save failed': 'error',
 };
 
-const syncLabels = { syncing: 'Syncing…', synced: 'Synced' };
+const syncLabels = { checking: 'Checking Drive', syncing: 'Syncing…', synced: 'Synced' };
 
 @Injectable({ providedIn: 'root' })
 export class SyncStatusService {
@@ -61,6 +61,7 @@ export class SyncStatusService {
       if (tone === 'error') return { label, tone };
 
       const status = runtime.status();
+      if (status?.phase === 'checking' && status.writable && !runtime.reviewRequired()) return { label: syncLabels.checking, message: status.message };
       if (status && (!status.ready || !status.writable || syncWarnings[status.phase])) {
         return {
           label: syncWarnings[status.phase] ?? (status.ready ? pausedSyncLabel : 'Sync needs attention'),
@@ -71,6 +72,7 @@ export class SyncStatusService {
       if (label === 'Saving…') return { label };
       if (runtime.reviewRequired()) return { label: 'Review Drive changes', tone: 'warning' };
       if (status?.busy || runtime.hasNewerSnapshot()) return { label: syncLabels.syncing };
+      if (label === 'Draft saved locally') return { label, tone };
       if (status?.pending) return { label: 'Saved locally' };
       if (status?.phase === 'synced') return { label: syncLabels.synced, tone: 'success' };
       return label ? { label, tone } : undefined;
@@ -78,6 +80,7 @@ export class SyncStatusService {
 
     const status = this.driveStatus();
     if (!status) return undefined;
+    if (status.phase === 'checking') return { label: syncLabels.checking, message: status.message };
     const warning = syncWarnings[status.phase];
     if (warning) {
       return {
@@ -87,6 +90,7 @@ export class SyncStatusService {
         opensSettings: true,
       };
     }
+    if (status.phase === 'saved-local') return { label: 'Saved locally', message: status.message };
     if (status.phase === 'waiting' || (status.phase === 'synced' && status.busy)) {
       return { label: syncLabels.syncing, message: status.message };
     }
@@ -104,6 +108,7 @@ export class SyncStatusService {
       if (cloud?.tone === 'warning' || cloud?.tone === 'error') {
         return cloud.label === save || save === 'Saved' ? cloud.label : [save, cloud.label].filter(Boolean).join(' · ');
       }
+      if (save === 'Draft saved locally' && cloud?.label === syncLabels.checking) return save + ' · ' + cloud.label;
       if (save && save !== 'Saved locally') return save;
       return cloud?.label ?? save;
     }
@@ -112,6 +117,6 @@ export class SyncStatusService {
     const syncEnabled = !!drive && drive.phase !== 'disconnected' &&
       (drive.phase !== 'connecting' || !!drive.email);
     const local = localStatus === 'Saved' && syncEnabled ? 'Saved locally' : localStatus;
-    return [local, cloud?.label].filter(Boolean).join(' · ');
+    return [local, cloud?.label === local ? undefined : cloud?.label].filter(Boolean).join(' · ');
   }
 }

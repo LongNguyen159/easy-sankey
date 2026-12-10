@@ -88,7 +88,10 @@ async function fixture(t, pollInterval) {
         sync = createDriveSync({
           database: db.driveSync, drive: transport,
           confirmAccount: () => client.confirmSwitch ?? false,
-          saveRecovery: text => recovery.push(text),
+          async saveRecovery(text) {
+            recovery.push(text);
+            await client.afterRecovery?.();
+          },
           exportRemote: text => exports.push(text),
           restored: () => refreshes++,
           preparePull: async () => client.editorReady ?? true,
@@ -532,5 +535,214 @@ test('a configured desktop writer sends every upload to the shared coordinator',
     assert.deepEqual(body, { snapshot: upload, replace: false, accountId: account.accountId });
     return new Response(null, { status: 204 });
   });
-  await googleDrive({ directory }).upload(account, upload, false);
+  const drive = googleDrive({ directory });
+  await drive.upload(account, upload, false);
+  for (const [cause, kind] of [
+    [{ code: 'ECONNREFUSED' }, 'writer-unreachable'],
+    [{ code: 'UND_ERR_SOCKET' }, 'retry'],
+    [undefined, 'retry'],
+  ]) {
+    t.mock.method(globalThis, 'fetch', async () => { throw new TypeError('Fetch failed', { cause }); });
+    await assert.rejects(drive.upload(account, upload, false), { kind });
+  }
+});
+
+test('opening and refocusing share a metadata check and show stale status when Drive fails', async t => {
+  const { a } = await fixture(t);
+  await a.sync.connect();
+  await until(() => a.sync.status().phase === 'synced');
+  let checks = 0;
+  let release;
+  let started;
+  const gate = new Promise(resolve => { release = resolve; });
+  const checking = new Promise(resolve => { started = resolve; });
+  a.transport.onList = async () => {
+    checks++;
+    started();
+    await gate;
+    throw new DriveError('Drive unavailable.', 'retry');
+  };
+  a.transport.beforeDownload = () => assert.fail('Unexpected backup download');
+  const opening = a.sync.checkOnOpen();
+  await checking;
+  try {
+    assert.equal(a.sync.status().phase, 'checking');
+    assert.equal(a.sync.status().busy, true);
+    a.sync.focused();
+  } finally { release(); }
+  const status = await opening;
+  assert.equal(checks, 1);
+  assert.equal(status.phase, 'retry');
+  assert.match(status.message, /displayed copy may be stale/);
+});
+
+test('a stale upload reconciles identical data and safely reassesses old writer-conflict states', async t => {
+  const { a, b, server } = await fixture(t);
+  await a.sync.connect();
+  await adopt(b);
+  await a.add('shared');
+  a.transport.beforeUpload = async () => {
+    const { pending } = (await a.db.driveSync.capture()).sync;
+    server.seed('same', { ...pending, id: 'writer-tip', version: '2', name: 'writer backup' });
+    throw new DriveError('Stale parent.', 'conflict', 409);
+  };
+  assert.equal((await a.sync.now()).phase, 'synced');
+  assert.equal(server.uploads.length, 1);
+  assert.equal((await a.db.driveSync.baseline()).pending, undefined);
+  assert.equal((await a.db.driveSync.baseline()).id, 'writer-tip');
+
+  await b.add('own edit');
+  await b.db.driveSync.update(undefined, sync => ({ ...sync, blocked: 'writer-conflict' }));
+  const conflict = await b.sync.now();
+  assert.equal(conflict.phase, 'conflict');
+  await b.add('later edit');
+  const reviewed = await b.sync.download('writer-tip', conflict.revision);
+  assert.equal(reviewed.phase, 'conflict');
+  assert.deepEqual(await b.ids(), ['later edit', 'own edit']);
+  assert.deepEqual(await a.ids(), ['shared']);
+  assert.equal(b.recovery.length, 0);
+  assert.equal(server.uploads.length, 1);
+});
+
+test('desktop falls back after a connection refusal and uses the writer on the next change', async t => {
+  const { a, server } = await fixture(t);
+  const writerAttempts = [];
+  a.transport.uploadRoute = () => 'writer';
+  a.transport.uploadDirect = a.transport.upload.bind(a.transport);
+  a.transport.upload = (...args) => {
+    writerAttempts.push(args[1]);
+    if (writerAttempts.length === 1) throw new DriveError('Refused.', 'writer-unreachable');
+    return a.transport.uploadDirect(...args);
+  };
+  await a.sync.connect();
+  await until(() => a.sync.status().phase === 'synced');
+  assert.equal(a.sync.status().lastTransfer.directFallback, true);
+  assert.equal(server.uploads[0].id, writerAttempts[0].id);
+
+  await a.add('via writer');
+  await a.sync.now();
+  await until(() => a.sync.status().phase === 'synced');
+  assert.equal(a.sync.status().lastTransfer.directFallback, false);
+  assert.equal(writerAttempts.length, 2);
+  assert.equal(writerAttempts[1].parent, writerAttempts[0].id);
+  assert.equal(server.uploads.length, 2);
+});
+
+test('desktop preserves an uncertain writer upload across restart and never falls back for it', async t => {
+  const { a, server } = await fixture(t);
+  await a.sync.connect();
+  const originalUpload = a.transport.upload.bind(a.transport);
+  a.transport.uploadRoute = () => 'writer';
+  a.transport.uploadDirect = () => assert.fail('Unsafe direct fallback');
+  let attempt;
+  a.transport.upload = (_account, snapshot) => {
+    attempt = snapshot;
+    throw new DriveError('Response lost after dispatch.', 'retry');
+  };
+  await a.add('submitted');
+  assert.equal((await a.sync.now()).phase, 'retry');
+  await a.close();
+  await a.start();
+  a.transport.upload = (_account, snapshot) => {
+    assert.equal(snapshot.id, attempt.id);
+    throw new DriveError('Refused.', 'writer-unreachable');
+  };
+  assert.equal((await a.sync.checkOnOpen()).phase, 'retry');
+  assert.equal((await a.db.driveSync.baseline()).pending.route, 'writer');
+  await originalUpload({ accountId: 'same' }, attempt, true);
+  await a.sync.checkOnOpen();
+  await until(() => a.sync.status().phase === 'synced');
+  assert.equal(server.uploads.length, 2);
+});
+
+test('desktop rechecks the Drive parent before fallback and never falls back on auth', async t => {
+  const { a, server } = await fixture(t);
+  await a.sync.connect();
+  const initial = server.uploads[0];
+  a.transport.uploadRoute = () => 'writer';
+  a.transport.uploadDirect = () => assert.fail('Unexpected direct upload');
+  a.transport.upload = () => { throw new DriveError('Reconnect.', 'auth', 401); };
+  await a.add('local');
+  assert.equal((await a.sync.now()).phase, 'auth');
+  assert.equal(server.uploads.length, 1);
+
+  // Simulate a fresh writer request and a competing Drive write before fallback.
+  await a.db.driveSync.update(undefined, sync => ({ ...sync, pending: null }));
+  a.transport.upload = () => {
+    server.seed('same', {
+      ...initial, id: 'advanced', parent: initial.id, version: '2', name: 'Drive backup',
+    });
+    throw new DriveError('Refused.', 'writer-unreachable');
+  };
+  assert.equal((await a.sync.now()).phase, 'conflict');
+  assert.deepEqual(await a.ids(), ['local']);
+  assert.equal(server.uploads.length, 1);
+});
+
+
+test('a stale response cannot automatically retry against the same parent', async t => {
+  const { a, server } = await fixture(t);
+  await a.sync.connect();
+  let requests = 0;
+  a.transport.beforeUpload = () => {
+    requests++;
+    throw new DriveError('Stale parent.', 'conflict', 409);
+  };
+  await a.add('local');
+  assert.equal((await a.sync.now()).phase, 'conflict');
+  await a.close();
+  await a.start();
+  assert.equal((await a.sync.checkOnOpen()).phase, 'conflict');
+  assert.equal(requests, 1);
+  assert.equal(server.uploads.length, 1);
+});
+
+test('restore checks the revision again after writing the recovery copy', async t => {
+  const { a, b } = await fixture(t);
+  await a.sync.connect();
+  await adopt(b);
+  await a.add('remote');
+  await a.sync.now();
+  await b.add('local');
+  const conflict = await b.sync.now();
+  b.afterRecovery = () => b.add('saved during recovery');
+  const result = await b.sync.download(conflict.snapshots[0].id, conflict.revision);
+  assert.equal(result.phase, 'waiting');
+  assert.deepEqual(await b.ids(), ['local', 'saved during recovery']);
+  assert.equal(b.recovery.length, 1);
+  assert.deepEqual(await a.ids(), ['remote']);
+});
+
+test('lagging Drive metadata after a confirmed upload preserves follow-up desktop edits', async t => {
+  const { a, b, server } = await fixture(t);
+  await a.sync.connect();
+  await adopt(b);
+  const old = (await a.transport.list({ accountId: 'same' }))[0];
+  const list = a.transport.list.bind(a.transport);
+  const find = a.transport.find.bind(a.transport);
+  let lag = false;
+  a.transport.list = account => lag ? [old] : list(account);
+  a.transport.find = (account, fileId) => lag ? old : find(account, fileId);
+  a.transport.beforeDownload = () => assert.fail('Desktop should not read its superseded backup');
+  a.transport.afterUpload = () => { lag = true; };
+
+  await a.add('uploaded from desktop');
+  await a.sync.now();
+  delete a.transport.afterUpload;
+  await b.sync.now();
+  assert.deepEqual(await b.ids(), ['uploaded from desktop']);
+
+  const baseline = await a.db.driveSync.baseline();
+  assert.equal((await a.sync.now()).phase, 'retry');
+  assert.equal((await a.db.driveSync.baseline()).id, baseline.id);
+  await a.add('new local edit');
+  assert.equal((await a.sync.now()).phase, 'retry');
+  assert.deepEqual(await a.ids(), ['new local edit', 'uploaded from desktop']);
+  assert.equal(server.uploads.length, 2);
+
+  lag = false;
+  await a.sync.now();
+  await until(() => a.sync.status().phase === 'synced');
+  assert.equal(server.uploads.length, 3);
+  assert.equal(server.uploads.at(-1).parent, baseline.id);
 });

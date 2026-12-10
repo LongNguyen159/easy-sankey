@@ -19,12 +19,12 @@ function snapshotTip(files) {
   return visited.size === files.length ? tips[0] : undefined;
 }
 
-async function readDriveTip(drive, credential, fileId, knownSnapshot, verifyKnown = false) {
+async function readDriveTip(drive, credential, fileId, knownSnapshot, verifyKnown = false, previousSnapshot) {
   const files = await drive.list(credential);
   const knownId = fileId;
   const listed = files.find(file => file.fileId === knownId);
   // Listing can still report the old snapshot right after an in-place update.
-  if (knownId && (verifyKnown || !listed || (listed.version === '2' && listed.id === knownSnapshot))) {
+  if (knownId && (verifyKnown || !listed || listed.id === previousSnapshot || (listed.version === '2' && listed.id === knownSnapshot))) {
     const known = await drive.find(credential, knownId);
     if (known && listed) files[files.indexOf(listed)] = known;
     else if (known) files.push(known);
@@ -51,7 +51,8 @@ async function pushSnapshot(drive, credential, snapshot, replace) {
 
 function createDriveSync({ database, drive, confirmAccount, saveRecovery, exportRemote, restored, needsAttention, preparePull = async () => true,
   debounce = 3000, retryBase = 5000, pollInterval = 15000,
-  active = () => true, serialize = action => action(), allowPush = () => true, onlineOnly = false, cloudPreferences = onlineOnly, creationIdentity = () => undefined, resolveTip }) {
+  active = () => true, serialize = action => action(), allowPush = () => true,
+  preserveDevicePreferences = true, creationIdentity = () => undefined, resolveTip }) {
   const stop = new AbortController();
   let credential;
   let operation;
@@ -60,11 +61,17 @@ function createDriveSync({ database, drive, confirmAccount, saveRecovery, export
   let failures = 0;
   let settlingUntil = 0;
   let lastTransfer;
+  let localRevision;
+  let pendingRefresh;
+  let lastOutcome = 'disconnected';
   let status = { phase: 'disconnected', message: 'Google Drive is disconnected.', snapshots: [] };
 
   function set(phase, message, snapshots = []) {
-    const previous = status.phase;
-    status = { phase, message, snapshots, email: credential?.email };
+    // Keep the unresolved decision available while the next check runs.
+    if (phase === 'checking' && status.phase === 'conflict') return status;
+    const previous = lastOutcome;
+    if (!['checking', 'waiting', 'saved-local'].includes(phase)) lastOutcome = phase;
+    status = { phase, message, snapshots, email: credential?.email, revision: localRevision };
     if (previous !== phase && (['conflict', 'missing', 'invalid', 'setup'].includes(phase) ||
         (phase === 'auth' && credential))) {
       needsAttention?.(phase);
@@ -72,12 +79,14 @@ function createDriveSync({ database, drive, confirmAccount, saveRecovery, export
     return status;
   }
 
-  try {
-    credential = drive.credentials.read();
-    if (credential) set('waiting', 'Waiting to check Google Drive.');
-  } catch (error) {
-    set('auth', error.message);
-  }
+  const credentialsReady = (async () => {
+    try {
+      credential = await drive.credentials.read();
+      if (credential) set('waiting', 'Waiting to check Google Drive.');
+    } catch (error) {
+      set('auth', error.message);
+    }
+  })();
 
   function schedule(delay, earlier = false) {
     if (!credential || stop.signal.aborted || !active()) return;
@@ -96,18 +105,23 @@ function createDriveSync({ database, drive, confirmAccount, saveRecovery, export
     if (operation) return queue ? operation.then(() => run(action, true)) : operation;
     operation = (async () => {
       try {
+        await credentialsReady;
+        if (stop.signal.aborted) return status;
         await serialize(action);
         failures = 0;
       } catch (error) {
         if (stop.signal.aborted) return status;
         if (error instanceof DriveError) {
-          set(error.kind, error.message, status.snapshots);
+          const message = status.phase === 'checking' && ['retry', 'drive', 'auth', 'config'].includes(error.kind)
+            ? error.message + ' The displayed copy may be stale.'
+            : error.message;
+          set(error.kind, message, status.snapshots);
           if (error.kind === 'retry') schedule(Math.min(60000, retryBase * 2 ** failures++));
         } else if (error.message?.startsWith('CONFLICT:')) {
           set('waiting', 'Local data changed during sync. Checking again.');
           schedule(debounce, true);
         } else {
-          set('error', 'Sync could not finish. Check local storage and try Sync now.', status.snapshots);
+          set('error', 'Sync could not finish. The displayed copy may be stale. Check local storage and try Sync now.', status.snapshots);
         }
       }
       return status;
@@ -132,12 +146,21 @@ function createDriveSync({ database, drive, confirmAccount, saveRecovery, export
     return text;
   }
 
-  async function apply(file, text, local, protectLocal) {
-    const baseline = { ...(cloudPreferences ? { onlineOnly: true } : {}), accountId: local.sync.accountId, id: file.id, fileId: file.fileId };
+  async function refreshRestored() {
+    if (!pendingRefresh) return;
+    if (await restored(pendingRefresh) === false) {
+      throw new DriveError('Drive changes were saved locally. Refreshing the displayed copy will retry.', 'retry');
+    }
+    pendingRefresh = undefined;
+  }
+
+  async function apply(file, text, local, protectLocal, matching = false) {
+    const baseline = { accountId: local.sync.accountId, id: file.id, fileId: file.fileId };
+    let recovery;
     try {
       parseBackup(text, true);
       const payload = JSON.parse(text);
-      if (!cloudPreferences && payload?.app === 'easy-sankey' && payload.type === 'full' &&
+      if ((preserveDevicePreferences || matching) && payload?.app === 'easy-sankey' && payload.type === 'full' &&
           [1, 2].includes(payload.version) && digest(payload.data) === local.hash) {
         await database.update(local.revision, () => ({ ...baseline, hash: local.hash }));
       } else {
@@ -145,28 +168,42 @@ function createDriveSync({ database, drive, confirmAccount, saveRecovery, export
           set('waiting', 'Finish editing to receive the latest Drive changes.');
           return;
         }
-        if (protectLocal) await saveRecovery(local.text);
-        await database.restore(text, local.revision, baseline);
+        if (protectLocal) {
+          try { recovery = await saveRecovery(local.text); }
+          catch { throw new DriveError('Could not save a recovery backup. Your local data was kept. Check local storage and try again.', 'error'); }
+          if ((await drive.find(credential, file.fileId))?.id !== file.id) {
+            throw new DriveError('Drive changed during restore preparation. Review the latest copy.', 'retry');
+          }
+        }
+        await database.restore(text, local.revision, baseline, { preserveDevicePreferences });
         lastTransfer = { direction: 'download', at: new Date().toISOString() };
-        await restored(file);
+        pendingRefresh = file;
       }
     } catch (error) {
-      if (error.message?.startsWith('CONFLICT:')) throw error;
-      set('invalid', onlineOnly ? 'The Drive backup is invalid and could not be opened.'
-        : 'The Drive backup could not be applied. Your local data was kept.', view([file]));
+      if (error instanceof DriveError || error.message?.startsWith('CONFLICT:')) throw error;
+      set('invalid', 'The Drive backup could not be applied. Your local data was kept.', view([file]));
       return;
     }
-    set('synced', 'Up to date.');
+    await refreshRestored();
+    const current = await database.capture();
+    if (current.hash === current.sync?.hash && !current.sync?.pending && !current.sync?.blocked) settled();
+    else {
+      set('waiting', 'Local changes are waiting to sync to Google Drive.');
+      schedule(debounce, true);
+    }
+    return recovery;
   }
 
-  async function sync({ downloadId, expectedRevision, keepId, recreate = false, manual = false } = {}) {
+  async function sync({ downloadId, expectedRevision, keepId, recreate = false, manual = false, rejected, onRestore } = {}) {
     if (!credential || stop.signal.aborted) return;
+    await refreshRestored();
     const local = await database.capture();
     if (local.recoveryRequired) {
       set('error', 'Local database recovery is required before syncing.');
       return;
     }
     if (!local.initialized) return;
+    localRevision = local.revision;
     const syncState = local.sync;
     if (syncState?.accountId !== credential.accountId) {
       set('auth', 'Reconnect Google Drive to confirm this installation’s account.');
@@ -177,18 +214,15 @@ function createDriveSync({ database, drive, confirmAccount, saveRecovery, export
       return;
     }
     if (syncState.ignored) await database.update(undefined, current => ({ ...current, ignored: false }));
+    set('checking', 'Checking Google Drive. The displayed copy may change.', status.snapshots);
     const { files, tip } = resolveTip
       ? await resolveTip(syncState)
-      : await readDriveTip(drive, credential, syncState.pending?.fileId ?? syncState.fileId, syncState.id);
+      : await readDriveTip(drive, credential, syncState.pending?.fileId ?? syncState.fileId, syncState.id, !!rejected, syncState.pushedFrom);
     if (tip === undefined) {
       conflict(files, 'Drive contains separate legacy snapshots. Export them for recovery.');
       return;
     }
     if (recreate && (tip || !syncState.id)) {
-      if (!tip && onlineOnly) {
-        set('paused', 'No previous backup is available to recover.');
-        return;
-      }
       await sync({ manual: true });
       return;
     }
@@ -198,48 +232,74 @@ function createDriveSync({ database, drive, confirmAccount, saveRecovery, export
       return;
     }
     const snapshots = view(tip ? [tip] : []);
-    if (downloadId && expectedRevision !== undefined && expectedRevision !== local.revision) {
-      conflict(files, 'Local data changed. Review it before loading the Drive backup.');
-      return;
-    }
-    if (downloadId && tip) {
-      await apply(tip, await readBackup(tip), local, true);
+    if ((downloadId || keepId) && expectedRevision !== undefined && expectedRevision !== local.revision) {
+      conflict(files, 'Local data changed. Review it before choosing which copy to keep.');
       return;
     }
 
-    const { pending } = syncState;
+    let { pending } = syncState;
     if (pending && tip?.id === pending.id) {
       await complete(pending, tip);
       set('waiting', 'Checking for further changes.');
       schedule(Math.max(0, settlingUntil - Date.now()), true);
       return;
     }
-    if (!tip && syncState.id && !recreate && syncState.blocked === 'writer-conflict') {
-      set('missing', 'The last synced backup is missing on Drive. Sync is paused.');
+    const legacyConflict = syncState.blocked === 'writer-conflict';
+    const retire = rejected && pending?.id === rejected.id;
+    const rejectedParent = retire ? { id: rejected.parent, fileId: rejected.fileId } : syncState.rejectedParent;
+    if (legacyConflict || retire) {
+      await database.update(local.revision, current => ({
+        ...current,
+        blocked: legacyConflict ? null : current.blocked,
+        pending: retire && current.pending?.id === rejected.id ? null : current.pending,
+        rejectedParent,
+      }));
+      if (retire) pending = null;
+    }
+    const writerPending = pending &&
+      (pending.route === 'writer' || (!pending.route && drive.uploadRoute?.() === 'writer'));
+    if (!rejected && writerPending && (!syncState.blocked || legacyConflict || downloadId || keepId || recreate)) {
+      // Only the writer can resolve a submitted request. Keep its original parent and identity.
+      if (!allowPush()) {
+        set('paused', 'Cloud writes are disabled for this account.');
+        return;
+      }
+      if (!pending.route) pending = await setUploadRoute(pending, 'writer', legacyConflict ? null : syncState.blocked);
+      await uploadPending(pending, false);
       return;
     }
-    if (!keepId && !recreate && syncState.blocked) {
+    if (downloadId && tip) {
+      onRestore(await apply(tip, await readBackup(tip), local, true));
+      return;
+    }
+    if (!keepId && !recreate && syncState.blocked && !legacyConflict) {
       set(tip ? 'setup' : 'paused', tip
         ? 'A Drive backup is available. Choose which copy to keep.'
         : 'Sync paused after a local reset or import. Drive has no backup to restore.', snapshots);
       return;
     }
 
+    // A successful upload can be followed by stale metadata from the same
+    // rolling file. Its prior snapshot cannot represent an independent edit.
+    if (!keepId && !downloadId && syncState.pushedFrom && tip?.id === syncState.pushedFrom &&
+        tip.fileId === syncState.fileId) {
+      throw new DriveError('Waiting for Drive to show the confirmed upload.', 'retry');
+    }
     const dirty = local.hash !== syncState.hash;
     if (tip && tip.id !== (syncState.id ?? pending?.parent) && !keepId) {
       const text = await readBackup(tip);
       let same = false;
       try { same = digest(JSON.parse(text).data) === local.hash; } catch { /* Validated when applying. */ }
-      if (!onlineOnly && !same && !syncState.id && !pending && local.hasUserData) {
+      if (!same && !syncState.id && !pending && local.hasUserData) {
         set('setup', 'This device and Drive each have data. Choose which copy to keep.', snapshots);
         return;
       }
       const concurrentPush = syncState.pushedFrom != null && tip.parent === syncState.pushedFrom;
-      if (!onlineOnly && !same && (syncState.id || pending) && (dirty || pending || concurrentPush ||
+      if (!same && (syncState.id || pending) && (dirty || pending || concurrentPush ||
           files.some(file => file.version === '2' && file.fileId === syncState.fileId && file.fileId !== tip.fileId))) {
         conflict([tip], 'Local and Drive data both changed. Choose which copy to keep.');
       } else {
-        await apply(tip, text, local, false);
+        await apply(tip, text, local, false, !!rejected && same);
       }
       return;
     }
@@ -248,7 +308,14 @@ function createDriveSync({ database, drive, confirmAccount, saveRecovery, export
       return;
     }
     if (!dirty && !pending && !keepId && tip) {
-      set('synced', 'Up to date.');
+      await database.update(local.revision, current => current);
+      settled();
+      return;
+    }
+    const stillRejectedParent = rejectedParent && (tip?.id ?? null) === rejectedParent.id &&
+      (!tip || tip.fileId === rejectedParent.fileId);
+    if (rejected || (stillRejectedParent && !keepId && !recreate)) {
+      conflict(tip ? [tip] : [], 'Drive rejected this upload. Review the current copy before syncing again.');
       return;
     }
     if (!allowPush()) {
@@ -265,18 +332,52 @@ function createDriveSync({ database, drive, confirmAccount, saveRecovery, export
       return;
     }
     const creation = tip ? undefined : creationIdentity();
-    const upload = !keepId && (!recreate || pending?.recreate) && pending && (!tip || pending.fileId === tip.fileId) ? pending : {
+    const reuse = !keepId && (!recreate || pending?.recreate) && pending && (!tip || pending.fileId === tip.fileId);
+    const upload = reuse ? pending : {
       id: creation?.id ?? randomUUID(), fileId: tip?.fileId ?? creation?.fileId ?? await drive.reserveId(credential),
-      parent: tip?.id ?? null, text: local.text, hash: local.hash, recreate,
+      parent: tip?.id ?? null, text: local.text, hash: local.hash, recreate, route: drive.uploadRoute?.(),
     };
-    await database.update(local.revision, current => ({ ...current, pending: upload, blocked: null }));
+    await database.update(local.revision, current => ({ ...current, pending: upload, blocked: null, rejectedParent: undefined }));
+    await uploadPending(upload, !reuse);
+  }
+
+  function settled() {
+    const message = lastTransfer?.directFallback
+      ? 'Up to date. The last upload went directly to Drive because the writer was unreachable.'
+      : 'Up to date.';
+    set('synced', message);
+  }
+
+  async function setUploadRoute(upload, route, expectedBlock = null) {
+    const next = { ...upload, route };
+    const current = await database.update(undefined, state =>
+      state?.pending?.id === upload.id && (state.blocked ?? null) === (expectedBlock ?? null) ? { ...state, pending: next } : state);
+    if (current?.pending !== next) throw new Error('CONFLICT: Local sync settings changed.');
+    return next;
+  }
+
+  async function uploadPending(upload, fresh) {
+    set('waiting', upload.route === 'fallback' ? 'Uploading directly to Google Drive.' : 'Uploading to Google Drive.');
     try {
-      await pushSnapshot(drive, credential, upload, !!tip);
+      if (upload.route === 'fallback' || upload.route === 'direct') {
+        await uploadDirect(upload);
+      } else {
+        const writerReady = upload.route === 'writer-ready';
+        if (writerReady) upload = await setUploadRoute(upload, 'writer');
+        try {
+          await pushSnapshot(drive, credential, upload, upload.parent !== null);
+        } catch (error) {
+          if (error.kind !== 'writer-unreachable' || (!fresh && !writerReady)) throw error;
+          upload = await setUploadRoute(upload, 'writer-ready');
+          upload = await uploadDirect(upload);
+        }
+      }
     } catch (error) {
+      if (error.kind === 'writer-unreachable') {
+        throw new DriveError('The writer is unreachable. The previous upload is still unconfirmed and will retry through the writer.', 'retry');
+      }
       if (error.kind !== 'conflict') throw error;
-      await database.update(undefined, current => ({ ...current, pending: null, blocked: cloudPreferences ? null : 'writer-conflict' }));
-      conflict(tip ? [tip] : []);
-      schedule(0);
+      await sync({ rejected: upload });
       return;
     }
     await complete(upload, upload);
@@ -284,12 +385,26 @@ function createDriveSync({ database, drive, confirmAccount, saveRecovery, export
     schedule(Math.max(0, settlingUntil - Date.now()), true);
   }
 
+  async function uploadDirect(upload) {
+    const { tip } = await readDriveTip(drive, credential, upload.fileId, upload.parent, true);
+    if (tip?.id === upload.id && tip.fileId === upload.fileId) return upload;
+    if (tip === undefined || (tip?.id ?? null) !== upload.parent || (tip && tip.fileId !== upload.fileId)) {
+      throw new DriveError('Drive changed before the direct upload.', 'conflict', 409);
+    }
+    if (upload.route === 'writer-ready') {
+      upload = await setUploadRoute(upload, 'fallback');
+      set('waiting', 'Writer unreachable. Uploading directly to Google Drive.');
+    }
+    await pushSnapshot({ upload: drive.uploadDirect }, credential, upload, upload.parent !== null);
+    return upload;
+  }
+
   async function complete(pending, file) {
     await database.update(undefined, current => {
       if (current?.pending?.id !== pending.id) return current;
       return { ...current, id: file.id, fileId: file.fileId, hash: pending.hash, pushedFrom: pending.parent, pending: null };
     });
-    lastTransfer = { direction: 'upload', at: new Date().toISOString() };
+    lastTransfer = { direction: 'upload', at: new Date().toISOString(), directFallback: pending.route === 'fallback' };
   }
 
   function canCheck() {
@@ -305,23 +420,36 @@ function createDriveSync({ database, drive, confirmAccount, saveRecovery, export
     status: () => ({ ...status, busy: !!operation, lastTransfer }),
     changed() {
       if (!credential || ['auth', 'config', 'conflict', 'ignored', 'missing', 'paused', 'setup', 'invalid'].includes(status.phase)) return;
-      if (status.phase === 'synced') set('waiting', 'Local changes are waiting to sync to Google Drive.');
+      if (status.phase === 'synced' || (status.phase === 'waiting' && !operation)) {
+        set('saved-local', 'Local changes are waiting to sync to Google Drive.');
+      }
       settlingUntil = Date.now() + debounce;
       schedule(debounce);
     },
-    check() { if (canCheck()) schedule(0); },
-    checkOnOpen() {
-      if (canCheck()) return run(() => sync());
+    async check() {
+      await credentialsReady;
+      if (canCheck()) schedule(0);
+    },
+    async checkOnOpen() {
+      await credentialsReady;
+      if (canCheck()) {
+        if (operation) return operation;
+        set('checking', 'Checking Google Drive. The displayed copy may change.', status.snapshots);
+        clearTimeout(timer);
+        timer = undefined;
+        return run(() => sync());
+      }
     },
     focused() {
       if (!canCheck()) return;
-      schedule(0);
+      const check = this.checkOnOpen();
       // A quick switch can arrive before another device's debounced upload.
       clearTimeout(focusTimer);
       focusTimer = setTimeout(() => {
         if (canCheck()) schedule(0, true);
       }, debounce + 1000);
       focusTimer.unref?.();
+      return check;
     },
     ignore: () => run(async () => {
       if (!credential) return;
@@ -332,9 +460,13 @@ function createDriveSync({ database, drive, confirmAccount, saveRecovery, export
       set('ignored', 'Sync is paused on this device.');
     }, true),
     now: () => run(() => sync({ manual: true }), true),
-    download: (id, expectedRevision) => run(() => sync({ downloadId: id, expectedRevision }), true),
+    async download(id, expectedRevision) {
+      let recovery;
+      const result = await run(() => sync({ downloadId: id, expectedRevision, onRestore: copy => { recovery = copy; } }), true);
+      return { ...result, recovery };
+    },
     recreate: () => run(() => sync({ recreate: true, manual: true }), true),
-    keepLocal: id => run(() => sync({ keepId: id, manual: true }), true),
+    keepLocal: (id, expectedRevision) => run(() => sync({ keepId: id, expectedRevision, manual: true }), true),
     export: id => run(async () => {
       if (!credential) return;
       const files = await drive.list(credential);
@@ -359,14 +491,14 @@ function createDriveSync({ database, drive, confirmAccount, saveRecovery, export
       if (local.sync?.accountId !== next.accountId) {
         await database.update(local.revision, () => ({ accountId: next.accountId, id: null, hash: null }));
       }
-      drive.credentials.save(next);
+      await drive.credentials.save(next);
       drive.clearAccess();
       if (credential?.accountId !== next.accountId) lastTransfer = undefined;
       credential = next;
       await sync({ manual: true });
     }, true),
     disconnect: () => run(async () => {
-      drive.credentials.clear();
+      await drive.credentials.clear();
       drive.clearAccess();
       credential = undefined;
       lastTransfer = undefined;

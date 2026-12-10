@@ -9,9 +9,9 @@ interface DriveSync {
   disconnect(): Promise<unknown>;
   ignore(): Promise<unknown>;
   now(): Promise<unknown>;
-  download(id: string): Promise<unknown>;
+  download(id: string, revision: number): Promise<unknown>;
   recreate(): Promise<unknown>;
-  keepLocal(id: string): Promise<unknown>;
+  keepLocal(id: string, revision: number): Promise<unknown>;
   export(id: string): Promise<unknown>;
 }
 
@@ -22,6 +22,9 @@ export interface Context extends DatabaseContext {
   acknowledgeDrivePull(id: string, ready: boolean): void;
 }
 const operation = operationFor<Context>();
+type ReviewedCopy = { id: string; revision: number };
+const reviewedCopy = (input: unknown) =>
+  id(input) && typeof input['revision'] === 'number' && Number.isSafeInteger(input['revision']) && input['revision'] >= 0;
 
 export const operations = {
   ...databaseOperations,
@@ -36,12 +39,12 @@ export const operations = {
       async ({ drive }) => { await drive.ignore(); }),
     now: operation<void, void>('drive:now', 'Check Google Drive and sync now.', none,
       async ({ drive }) => { await drive.now(); }),
-    download: operation<{ id: string }, void>('drive:download', 'Accept the offered Drive snapshot.', id,
-      async ({ drive }, input) => { await drive.download(input.id); }),
+    download: operation<ReviewedCopy, void>('drive:download', 'Accept the offered Drive snapshot.', reviewedCopy,
+      async ({ drive }, input) => { await drive.download(input.id, input.revision); }),
     recreate: operation<void, void>('drive:recreate', 'Upload a fresh backup after the Drive backup was deleted.', none,
       async ({ drive }) => { await drive.recreate(); }),
-    keepLocal: operation<{ id: string }, void>('drive:keep-local', 'Replace the offered Drive copy with local data.', id,
-      async ({ drive }, input) => { await drive.keepLocal(input.id); }),
+    keepLocal: operation<ReviewedCopy, void>('drive:keep-local', 'Replace the offered Drive copy with local data.', reviewedCopy,
+      async ({ drive }, input) => { await drive.keepLocal(input.id, input.revision); }),
     acknowledgePull: operation<{ id: string; ready: boolean }, void>(
       'drive:acknowledge-pull', 'Confirm whether local editors are ready to apply Drive changes.',
       input => id(input) && typeof input['ready'] === 'boolean',

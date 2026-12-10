@@ -97,13 +97,16 @@ export class DriveAttentionDialogComponent {
       else if (this.status().phase === 'invalid') await drive.now();
       else if (this.canChoose) {
         const id = this.status().snapshots[0].id;
-        if (this.choice() === 'drive') await drive.download({ id });
-        else if (this.choice() === 'local') await drive.keepLocal({ id });
+        const revision = this.status().revision;
+        if (revision === undefined) return;
+        if (this.choice() === 'drive') await drive.download({ id, revision });
+        else if (this.choice() === 'local') await drive.keepLocal({ id, revision });
       }
       const current = await drive.status();
       if (!DriveAttentionDialogComponent.needsReview(current)) {
         this.ref.close();
-      } else if (current.phase !== this.status().phase || current.snapshots[0]?.id !== this.status().snapshots[0]?.id) {
+      } else if (current.phase !== this.status().phase || current.snapshots[0]?.id !== this.status().snapshots[0]?.id ||
+          current.revision !== this.status().revision) {
         this.status.set(current);
         this.choice.set(null);
       } else {

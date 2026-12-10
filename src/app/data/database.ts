@@ -72,7 +72,7 @@ declare global {
             onUpdateDownloaded?: (callback: () => void) => void;
             onDrivePreparePull?: (callback: (id: string) => void) => () => void;
             onDriveNeedsAttention?: (callback: (phase: string) => void) => () => void;
-            onDriveRestored?: (callback: () => void) => () => void;
+            onDriveRestored?: (callback: (id: string) => void) => () => void;
             restartApp?: () => Promise<void>;
             database: ElectronDatabaseApi;
             calculateForecast?: (payload: { data: number[]; monthsToPredict: number }) =>

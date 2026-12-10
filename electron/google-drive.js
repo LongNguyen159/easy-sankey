@@ -1,37 +1,40 @@
 const { createHash, randomBytes, randomUUID } = require('node:crypto');
 const { createServer } = require('node:http');
-const { readFileSync, writeFileSync, renameSync, rmSync } = require('node:fs');
+const { readFileSync } = require('node:fs');
+const { readFile, writeFile, rename, rm } = require('node:fs/promises');
 const { join } = require('node:path');
 const { once } = require('node:events');
 
-const { appDataScope, DriveError, token, credentialFromToken, googleAccess, googleDriveIO, request } = require('../features/drive-sync/google-drive-api');
+const { appDataScope, DriveError, token, credentialFromToken, googleAccess, googleDriveIO } = require('../features/drive-sync/google-drive-api');
 
 function credentialStore(directory, safeStorage) {
   const file = join(directory, 'drive-credentials.enc');
-  function requireEncryption() {
-    if (!safeStorage.isEncryptionAvailable() || safeStorage.getSelectedStorageBackend?.() === 'basic_text') {
+  async function requireEncryption() {
+    if (!await safeStorage.isAsyncEncryptionAvailable() || safeStorage.getSelectedStorageBackend?.() === 'basic_text') {
       throw new DriveError('Unlock or configure your system credential store to connect Google Drive.', 'auth');
     }
   }
   return {
-    read() {
+    async read() {
       try {
-        const encrypted = readFileSync(file);
-        requireEncryption();
-        return JSON.parse(safeStorage.decryptString(encrypted));
+        const encrypted = await readFile(file);
+        await requireEncryption();
+        const { result } = await safeStorage.decryptStringAsync(encrypted);
+        return JSON.parse(result);
       } catch (error) {
         if (error.code === 'ENOENT') return null;
         throw new DriveError('Google Drive credentials could not be opened. Unlock your system credential store or reconnect.', 'auth');
       }
     },
-    save(value) {
-      requireEncryption();
-      writeFileSync(file + '.tmp', safeStorage.encryptString(JSON.stringify(value)), { mode: 0o600 });
-      renameSync(file + '.tmp', file);
+    async save(value) {
+      await requireEncryption();
+      const encrypted = await safeStorage.encryptStringAsync(JSON.stringify(value));
+      await writeFile(file + '.tmp', encrypted, { mode: 0o600 });
+      await rename(file + '.tmp', file);
     },
-    clear() {
-      rmSync(file, { force: true });
-      rmSync(file + '.tmp', { force: true });
+    async clear() {
+      await rm(file, { force: true });
+      await rm(file + '.tmp', { force: true });
     },
   };
 }
@@ -108,28 +111,40 @@ function googleDrive({ directory, safeStorage, openExternal, oauthFile = join(di
 
   const access = googleAccess(configuration);
   const io = googleDriveIO(access.getAccessToken);
+  const coordinator = () => process.env.EASY_SANKEY_WRITER_ORIGIN ||
+    (typeof BUNDLED_WRITER_ORIGIN !== 'undefined' && BUNDLED_WRITER_ORIGIN);
   return {
     ...io, credentials, authorize, clearAccess: access.clearAccess,
+    uploadRoute: () => coordinator() ? 'writer' : 'direct',
+    uploadDirect: io.upload,
     async upload(credential, snapshot, replace) {
-      const coordinator = process.env.EASY_SANKEY_WRITER_ORIGIN ||
-        (typeof BUNDLED_WRITER_ORIGIN !== 'undefined' && BUNDLED_WRITER_ORIGIN);
-      if (!coordinator) return io.upload(credential, snapshot, replace);
-      const origin = new URL(coordinator);
-      if (origin.protocol !== 'https:' && origin.origin !== 'http://localhost:8080') {
-        throw new DriveError('Configure an HTTPS Easy Sankey writer.', 'config');
+      const endpoint = coordinator();
+      if (!endpoint && snapshot.route !== 'writer') return io.upload(credential, snapshot, replace);
+      const origin = endpoint && URL.parse(endpoint);
+      if (!origin || (origin.protocol !== 'https:' && origin.origin !== 'http://localhost:8080')) {
+        throw new DriveError('Configure the Easy Sankey writer to resolve the pending upload.', 'config');
       }
-      const response = await request(new URL('/api/desktop/upload', origin), {
-        method: 'POST',
-        headers: {
-          Authorization: `Bearer ${await access.getAccessToken(credential)}`,
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({ snapshot, replace, accountId: credential.accountId }),
-      });
-      if (response.ok) return;
+      const bearer = await access.getAccessToken(credential);
+      let response;
+      try {
+        response = await fetch(new URL('/api/desktop/upload', origin), {
+          method: 'POST',
+          redirect: 'error',
+          signal: AbortSignal.timeout(15000),
+          headers: { Authorization: `Bearer ${bearer}`, 'Content-Type': 'application/json' },
+          body: JSON.stringify({ snapshot, replace, accountId: credential.accountId }),
+        });
+      } catch (error) {
+        const causes = error.cause instanceof AggregateError ? error.cause.errors : [error.cause];
+        const refused = causes.length && causes.every(cause => cause?.code === 'ECONNREFUSED');
+        throw new DriveError(refused ? 'The Easy Sankey writer refused the connection.' :
+          'The Easy Sankey writer upload is still unconfirmed. Sync will retry.', refused ? 'writer-unreachable' : 'retry');
+      }
+      if (response.status === 204) return;
       const failure = await response.json().catch(() => ({}));
-      throw new DriveError(failure.message || 'The Easy Sankey writer is unavailable.',
-        failure.phase || 'retry', response.status);
+      throw new DriveError(failure.message || 'The Easy Sankey writer upload is still unconfirmed.',
+        response.status === 409 && failure.phase === 'conflict' ? 'conflict' :
+          (response.status < 500 && failure.phase !== 'conflict' ? failure.phase : undefined) || 'retry', response.status);
     },
   };
 }

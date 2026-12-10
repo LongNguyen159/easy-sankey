@@ -1,6 +1,5 @@
 import { computed, signal } from '@angular/core';
-import { operations, type DatabaseApi } from '../../../features/database/operations';
-import { webOperations } from '../../../web/operations';
+import { databaseChannelPrefix, isOperation, operations, type DatabaseApi, type OperationTree } from '../../../features/database/operations';
 
 interface WorkspaceStatus {
   snapshot: string | null;
@@ -12,6 +11,12 @@ interface WorkspaceStatus {
   pending: boolean;
   busy: boolean;
   conflictSnapshot?: string;
+  recovery?: string;
+}
+
+interface RecoveryBackup {
+  id: string;
+  createdAt: string;
 }
 
 interface Reply<T> {
@@ -48,16 +53,17 @@ export class WebRuntime {
   readonly status = signal<WorkspaceStatus | undefined>(undefined);
   readonly hasNewerSnapshot = computed(() => Number(this.status()?.snapshot) > Number(this.snapshot()));
   readonly notice = signal('');
+  readonly recoveryBackups = signal<RecoveryBackup[]>([]);
   readonly email = signal('');
 
   readonly database: DatabaseApi = this.bind(operations) as DatabaseApi;
 
-  private bind(tree: object): object {
+  private bind(tree: OperationTree): object {
     return Object.fromEntries(Object.entries(tree).flatMap(([key, child]) => {
-      if (!('channel' in child)) return [[key, this.bind(child)]];
-      const name = child.channel.slice('database:'.length);
-      const route = webOperations.get(name);
-      return route ? [[key, (input: unknown) => this.command(name, route.write, input)]] : [];
+      if (!isOperation(child)) return [[key, this.bind(child)]];
+      if (!child.web) return [];
+      const name = child.channel.slice(databaseChannelPrefix.length);
+      return [[key, (input: unknown) => this.command(name, child.web === 'write', input)]];
     }));
   }
 
@@ -137,6 +143,20 @@ export class WebRuntime {
     if (!this.drafts().has(key)) this.writeStatus.set(this.drafts().size ? '' : 'Saved locally');
   }
 
+  revertDraft(key: string) {
+    const draft = this.drafts().get(key);
+    if (!draft) return;
+    try {
+      if (localStorage.getItem(this.draftPrefix + key) === JSON.stringify(draft)) {
+        this.removeDraft(key);
+      } else {
+        const next = new Map(this.drafts());
+        next.delete(key);
+        this.drafts.set(next);
+      }
+    } catch { this.writeStatus.set('Could not clear local draft'); }
+  }
+
   private removeDraft(key: string) {
     try { localStorage.removeItem(this.draftPrefix + key); }
     catch { this.writeStatus.set('Could not clear local draft'); return; }
@@ -193,6 +213,11 @@ export class WebRuntime {
   }
 
   private async activity(mode: 'open' | 'focus' | 'heartbeat' | 'hidden') {
+    if (mode === 'focus') {
+      this.status.update(status => status?.phase === 'synced'
+        ? { ...status, phase: 'checking', message: 'Checking Google Drive.' }
+        : status);
+    }
     const status = await this.request<WorkspaceStatus>('activity', { tab: this.tab, mode }, mode === 'hidden');
     if (Number(status.snapshot) >= Number(this.snapshot())) this.status.set(status);
     return status;
@@ -227,7 +252,12 @@ export class WebRuntime {
         }
       } finally { this.refreshSnapshot = undefined; }
     });
-    this.requestQueue = result.catch(error => { this.notice.set(error.message); });
+    this.requestQueue = result.catch(error => {
+      if (mode === 'hidden' || this.active?.signal.aborted) return;
+      const message = error.message + ' The displayed copy may be stale.';
+      this.status.update(status => status && { ...status, phase: 'error', message });
+      this.notice.set(message);
+    });
     return this.requestQueue;
   }
 
@@ -280,39 +310,65 @@ export class WebRuntime {
 
   private showSyncNotice(status: WorkspaceStatus) {
     if (!status.writable) this.notice.set('Cloud writes are disabled for this account.');
-    else if (!['waiting', 'synced'].includes(status.phase)) this.notice.set(status.message);
+    else if (!['checking', 'waiting', 'saved-local', 'synced'].includes(status.phase)) this.notice.set(status.message);
     else if (!this.reviewRequired()) this.notice.set('');
   }
 
-  async syncNow(mode: 'retry' | 'recreate' | 'download' = 'retry') {
+  async syncNow(mode: 'retry' | 'recreate' | 'download' | 'keep' = 'retry', confirmedSnapshot?: string) {
     const snapshot = this.status()?.conflictSnapshot;
+    if (confirmedSnapshot !== undefined && confirmedSnapshot !== snapshot) {
+      this.notice.set('The Drive copy changed. Review it before choosing again.');
+      return false;
+    }
+    const expected = this.snapshot();
+    const reviewedDrafts = new Map(this.drafts());
     if (mode === 'download' && (!snapshot ||
-        !confirm('Load the Drive backup and discard local changes that have not synced? Export a backup first to keep them.'))) return;
+        confirmedSnapshot === undefined && !confirm('Load the Drive backup and discard the browser drafts currently loaded for this account? A recovery backup of committed changes will be saved in Settings.'))) return;
+    if (mode === 'keep' && (!snapshot ||
+        confirmedSnapshot === undefined && !confirm('Replace the Google Drive backup with the saved workspace copy? Other devices will receive this copy.'))) return;
     try {
-      const status = await this.request<WorkspaceStatus>('sync', { mode, snapshot, expected: this.snapshot() });
-      this.status.set(status);
+      const status = await this.request<WorkspaceStatus>('sync', { mode, snapshot, expected });
+      if (Number(status.snapshot) >= Number(this.snapshot())) this.status.set(status);
       this.showSyncNotice(status);
-      if (mode === 'download' && status.phase === 'synced' && status.snapshot !== this.snapshot()) {
-        this.clearDrafts();
-        location.reload();
+      if (mode === 'download' && status.recovery) {
+        for (const [key, draft] of reviewedDrafts) {
+          if (this.drafts().get(key) === draft &&
+              localStorage.getItem(this.draftPrefix + key) === JSON.stringify(draft)) this.removeDraft(key);
+        }
+        if (!this.hasDrafts()) location.reload();
+        else await this.check('heartbeat');
       }
+      return mode === 'download' ? !!status.recovery : status.phase === 'synced';
     } catch (error) {
       this.notice.set((error as Error).message);
+      return false;
     }
+  }
+
+  async loadRecoveryBackups() {
+    this.recoveryBackups.set(await this.request<RecoveryBackup[]>('recovery', {}));
+  }
+
+  async downloadRecovery(id: string) {
+    const { text } = await this.request<{ text: string }>('recovery', { id });
+    this.downloadBackup(text, `easy-sankey-recovery-${id}.json`);
   }
 
   async exportBackup() {
     try {
-      const text = await this.database.state.exportBackup();
-      const url = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
-      const link = document.createElement('a');
-      link.href = url;
-      link.download = 'easy-sankey-backup.json';
-      link.click();
-      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      this.downloadBackup(await this.database.state.exportBackup(), 'easy-sankey-backup.json');
     } catch (error) {
       this.notice.set((error as Error).message);
     }
+  }
+
+  private downloadBackup(text: string, name: string) {
+    const url = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = name;
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
 
   private storedDraftKeys() {

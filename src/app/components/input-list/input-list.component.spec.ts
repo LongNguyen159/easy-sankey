@@ -47,6 +47,7 @@ class EntryListHarness extends InputListComponent {
   rows(isFixCost?: boolean) { return this.visibleEntries(isFixCost); }
   useEntryView(view: typeof this.entryView) { this.entryView = view; }
   drafts() { return this.draftEntries; }
+  trackEdits() { this.updateSavedFormValuesOnFormChanges(); }
 }
 
 describe('InputListComponent manual sorting', () => {
@@ -63,7 +64,7 @@ describe('InputListComponent manual sorting', () => {
     save = jasmine.createSpy('processInputData');
     TestBed.configureTestingModule({ providers: [DatePipe, provideNoopAnimations(), provideRouter([]), { provide: MAT_DIALOG_DATA, useValue: {} }, { provide: MatDialogRef, useValue: { close: () => {} } }, ...provideTestDatabase(),
       { provide: DataService, useValue: { demoLinks: [], nonAllowedNames: [], isDemo: () => false, globalEnvelopes: () => [],
-        hasDataCycle: { set: () => {} }, saveMonthDraft: save,
+        hasDataCycle: { set: () => {} }, saveMonthDraft: save, clearRevertedMonthDraft: jasmine.createSpy(),
         selectMonth: jasmine.createSpy('selectMonth').and.resolveTo() } },
       { provide: UiService, useValue: { showSnackBar: jasmine.createSpy('showSnackBar'),
         openConfirmDialog: jasmine.createSpy('openConfirmDialog').and.returnValue(of(true)) } },
@@ -84,6 +85,29 @@ describe('InputListComponent manual sorting', () => {
 
   afterEach(async () => {
     await component?.ngOnDestroy();
+  });
+
+  it('treats a touched or reverted amount as clean without saving it', async () => {
+    component.populateInputFields({ rawInput: [entry('dinner', 100)] } as SingleMonthData);
+    const row = component.linkArray.at(0);
+    const value = row.get('value')!;
+    value.markAsTouched();
+    await component.updateInput(row);
+    expect(component.hasChanges).toBeFalse();
+
+    value.markAsDirty();
+    value.setValue('');
+    component.trackEdits();
+    expect(component.hasChanges).toBeTrue();
+
+    value.setValue('10');
+    component.trackEdits();
+    expect(component.hasChanges).toBeFalse();
+    expect(component.linkForm.pristine).toBeTrue();
+    expect(row.get('lastEditedAt')?.value).toBe(100);
+    await component.updateInput(row);
+    expect(await component.flushPendingEdits()).toBeTrue();
+    expect(save).not.toHaveBeenCalled();
   });
 
   it('handles a numeric amount when the amount field blurs on the way to history', async () => {

@@ -10,17 +10,16 @@
       @if (runtime.status()?.phase === 'auth') {
         <a href="/oauth/login">Reconnect Google Drive</a>
       }
-      @if (runtime.status()?.pending) {
+      @if (runtime.status()?.pending || runtime.status()?.conflictSnapshot) {
         <button type="button" (click)="runtime.exportBackup()">Export full JSON backup</button>
-        @if (runtime.status()?.conflictSnapshot) {
-          <button type="button" (click)="runtime.syncNow('download')">Load Drive backup</button>
+        @if (runtime.status()?.conflictSnapshot && runtime.status()?.writable) {
+          <button type="button" (click)="openWebDriveConflict()">Review sync conflict</button>
         } @else if (runtime.status()?.writable && !runtime.status()?.recoveryAvailable && runtime.status()?.phase !== 'auth') {
           <button type="button" (click)="runtime.syncNow()">Retry sync</button>
         }
       }
-      @if (runtime.reviewRequired()) {
-        <a href="/" target="_blank" rel="noopener">Open latest copy</a>
-        <button type="button" (click)="runtime.discardDraft()">Discard draft and reload</button>
+      @if (runtime.reviewRequired() && !runtime.status()?.conflictSnapshot) {
+        <button type="button" (click)="openWebDriveConflict()">Review Drive changes</button>
       }
     </div>
   }

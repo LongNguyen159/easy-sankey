@@ -1,6 +1,6 @@
 import { webRuntime } from './data/web-runtime';
 import {SettingsService} from './services/settings.service';
-import { Component, DestroyRef, inject, OnInit, Renderer2, ChangeDetectionStrategy } from '@angular/core';
+import { Component, DestroyRef, effect, inject, OnInit, Renderer2, ChangeDetectionStrategy } from '@angular/core';
 import { Router, RouterModule, RouterOutlet } from '@angular/router';
 import { MatMenuModule } from '@angular/material/menu';
 import { MatIconModule } from '@angular/material/icon';
@@ -12,6 +12,7 @@ import { RoutePath } from './components/models';
 import { SessionStore } from './services/session.service';
 import { MatDialog } from '@angular/material/dialog';
 import { DriveAttentionDialogComponent } from './components/dialogs/drive-attention-dialog/drive-attention-dialog.component';
+import { WebDriveConflictDialogComponent } from './components/dialogs/drive-attention-dialog/web-drive-conflict-dialog.component';
 import { UiService } from './services/ui.service';
 
 declare const SHOW_WHATS_NEW: boolean;
@@ -31,6 +32,7 @@ export class AppComponent implements OnInit {
   protected readonly usesMacTitleBar = window.electronAPI?.usesMacTitleBar === true;
   private readonly preferences = inject(SettingsService);
   private readonly sessionStore = inject(SessionStore);
+  private readonly dialog = inject(MatDialog);
   private readonly uiService = inject(UiService);
   title = 'Easy Sankey';
   protected readonly web = webRuntime;
@@ -43,16 +45,34 @@ export class AppComponent implements OnInit {
     this.colorService.renderer = renderer;
     /** Retrieve theme from service to apply */
     this.colorService.applyStoredThemeSettings()
+    let shownConflict: string | undefined;
+    effect(() => {
+      const runtime = this.web();
+      const status = runtime?.status();
+      const conflict = status?.writable && status.conflictSnapshot ||
+        (runtime?.reviewRequired() ? 'draft' : undefined);
+      if (conflict && conflict !== shownConflict) this.openWebDriveConflict();
+      shownConflict = conflict;
+    });
+
     const electron = window.electronAPI;
     if (electron?.onDriveNeedsAttention) {
-      const dialog = inject(MatDialog);
       const review = () => {
-        void DriveAttentionDialogComponent.open(dialog).catch(() => {});
+        void DriveAttentionDialogComponent.open(this.dialog).catch(() => {});
       };
       const dispose = electron.onDriveNeedsAttention(review);
       void this.dataService.ready.then(review);
       inject(DestroyRef).onDestroy(dispose);
     }
+  }
+
+  protected openWebDriveConflict() {
+    const runtime = this.web();
+    if (!runtime || this.dialog.getDialogById('web-drive-conflict')) return;
+    this.dialog.open(WebDriveConflictDialogComponent, {
+      id: 'web-drive-conflict', data: runtime, width: '38rem',
+      maxWidth: 'calc(100vw - 32px)', autoFocus: 'dialog', disableClose: true,
+    });
   }
 
   async ngOnInit(): Promise<void> {

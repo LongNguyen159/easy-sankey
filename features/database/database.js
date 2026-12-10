@@ -1238,14 +1238,16 @@ function openDatabase(filename, { onQuery, onChange, pauseDriveOnLocalReplace = 
     if (sync) await writeDriveState(db, { ...sync, blocked: reason });
   }
 
-  async function restore(text, revision, baseline) {
+  async function restore(text, revision, baseline, { preserveDevicePreferences = true } = {}) {
     const parsed = parseBackup(text, Boolean(baseline));
     await command({ revision }, async db => {
       if (baseline) {
-        const previous = await readPreferences(db);
-        for (const key of baseline.onlineOnly ? [] : deviceKeys) {
-          delete parsed[key];
-          if (Object.hasOwn(previous, key)) parsed[key] = previous[key];
+        if (preserveDevicePreferences) {
+          const previous = await readPreferences(db);
+          for (const key of deviceKeys) {
+            delete parsed[key];
+            if (Object.hasOwn(previous, key)) parsed[key] = previous[key];
+          }
         }
       } else if (pauseDriveOnLocalReplace) {
         await pauseDrive(db, "import");
@@ -1319,8 +1321,8 @@ function openDatabase(filename, { onQuery, onChange, pauseDriveOnLocalReplace = 
           return next;
         }, { timeout: 30000 });
       },
-      restore(text, revision, baseline) {
-        return restore(text, revision, baseline);
+      restore(text, revision, baseline, options) {
+        return restore(text, revision, baseline, options);
       },
     },
     async restore(text, revision) {

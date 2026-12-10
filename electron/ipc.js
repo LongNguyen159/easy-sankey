@@ -12,6 +12,7 @@ function registerDatabaseApi({ app, ipcMain, getWindow, developmentURL }) {
   let state;
   let drive;
   let pendingPull;
+  let initialized = false;
   const channels = [];
   const expectedURL = pathToFileURL(
     join(app.getAppPath(), "dist/easy-sankey/browser/index.html"),
@@ -63,6 +64,21 @@ function registerDatabaseApi({ app, ipcMain, getWindow, developmentURL }) {
       throw new Error("Unauthorized database request.");
     }
   }
+  function askRenderer(channel) {
+    const window = getWindow();
+    if (!window || window.isDestroyed() || window.webContents.isLoading()) return false;
+    const id = randomUUID();
+    return new Promise(resolve => {
+      const finish = ready => {
+        clearTimeout(timeout);
+        pendingPull = undefined;
+        resolve(ready);
+      };
+      const timeout = setTimeout(() => finish(false), 4000);
+      pendingPull = { id, finish };
+      window.webContents.send(channel, id);
+    });
+  }
   const directory = app.getPath("userData");
   const { dialog, safeStorage, shell } = require("electron");
   state = openDatabase(join(directory, "finance-relational.sqlite"), {
@@ -111,35 +127,17 @@ function registerDatabaseApi({ app, ipcMain, getWindow, developmentURL }) {
         renameSync(temporary, filePath);
       }
     },
-    async preparePull() {
-      const window = getWindow();
-      if (!window || window.isDestroyed() || window.webContents.isLoading()) return false;
-      const id = randomUUID();
-      return new Promise(resolve => {
-        const finish = ready => {
-          clearTimeout(timeout);
-          pendingPull = undefined;
-          resolve(ready);
-        };
-        const timeout = setTimeout(() => finish(false), 4000);
-        pendingPull = { id, finish };
-        window.webContents.send("drive:prepare-pull", id);
-      });
-    },
+    preparePull: () => askRenderer("drive:prepare-pull"),
     needsAttention(phase) {
       const window = getWindow();
       if (window && !window.isDestroyed()) window.webContents.send("drive:needs-attention", phase);
     },
-    restored() {
-      const window = getWindow();
-      if (window && !window.isDestroyed()) window.webContents.send("drive:restored");
-    },
+    restored: () => askRenderer("drive:restored"),
   });
   const focused = (_event, window) => {
-    if (window === getWindow()) drive.focused();
+    if (initialized && window === getWindow()) void drive.focused();
   };
   app.on("browser-window-focus", focused);
-  drive.check();
   for (const operation of flatten(operations)) {
     const channel = operation.channel;
     ipcMain.handle(channel, async (event, payload) => {
@@ -149,7 +147,10 @@ function registerDatabaseApi({ app, ipcMain, getWindow, developmentURL }) {
           `VALIDATION: Invalid ${channel === "database:months:get" ? "month identifier" : "input for " + channel}.`,
         );
       const result = await operation.run(context, payload);
-      if (channel === "database:state:initialize") drive.check();
+      if (channel === "database:state:initialize") {
+        initialized = true;
+        void drive.checkOnOpen();
+      }
       return result;
     });
     channels.push(channel);

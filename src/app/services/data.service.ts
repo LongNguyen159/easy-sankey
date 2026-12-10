@@ -46,10 +46,15 @@ export class DataService {
     private selection=0;
     private sources=new Map<string,StoredMonth>();
     private editors = new Map<() => Promise<boolean>, () => boolean>();
+    private readonly refreshableDialogs = new Set<string>();
     private failedDrafts=new Map<string,UserDefinedLink[]>();
     registerEditor(flush: () => Promise<boolean>, canRefresh = () => true) {
         this.editors.set(flush, canRefresh);
         return () => this.editors.delete(flush);
+    }
+    allowDriveRefreshInDialog(id: string) {
+        this.refreshableDialogs.add(id);
+        return () => this.refreshableDialogs.delete(id);
     }
     async flushEdits():Promise<boolean>{for(const flush of this.editors.keys())if(!await flush())return false;return true;}
     private UiService = inject(UiService)
@@ -142,14 +147,17 @@ export class DataService {
         const disposePrepare = window.electronAPI?.onDrivePreparePull?.(id => {
             void this.prepareDrivePull(id).catch(() => {});
         });
-        const disposeRestore = window.electronAPI?.onDriveRestored?.(() => {
+        const disposeRestore = window.electronAPI?.onDriveRestored?.(id => {
             void this.refreshFromDrive().catch(() => {
                 this.UiService.showSnackBar('Drive changes were saved locally but the view could not refresh.');
-            });
+                return false;
+            }).then(ready => window.electronAPI?.database.drive.acknowledgePull({ id, ready }))
+                .catch(() => {});
         });
         const web = webRuntime();
         const dialog = web && inject(MatDialog);
-        const canRefresh = () => !dialog?.openDialogs.length && !this.failedDrafts.size &&
+        const canRefresh = () => !dialog?.openDialogs.some(ref => !this.refreshableDialogs.has(ref.id)) &&
+            !this.failedDrafts.size &&
             [...this.editors.values()].every(canApply => canApply());
         const disposeWeb = web?.onRefresh(() => this.refreshFromDrive(canRefresh));
         destroyRef.onDestroy(() => {
@@ -269,6 +277,10 @@ export class DataService {
      *   - emitObservable: `boolean` (default: `true`) - If `true`, emits an observable with the processed data for further actions.
      *       If `false`, only saves the processed data in the database without emitting.
      */
+    clearRevertedMonthDraft(month: string) {
+        if (this.failedDrafts.delete(month)) this.logService.commitPending(month, this.logService.pendingFor(month));
+    }
+
     async saveMonthDraft(userDefinedLinks: UserDefinedLink[], month: string, options: { demo?: boolean, showSnackbarWhenDone?: boolean, emitObservable?: boolean } = { demo: false, showSnackbarWhenDone: false, emitObservable: true }) {
         const entries=structuredClone(userDefinedLinks);
         const history=this.logService.pendingFor(month);

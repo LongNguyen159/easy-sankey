@@ -51,8 +51,8 @@ contextBridge.exposeInMainWorld('electronAPI', {
     ipcRenderer.on('drive:needs-attention', listener);
     return () => { ipcRenderer.removeListener('drive:needs-attention', listener); };
   },
-  onDriveRestored: (callback: () => void) => {
-    const listener = () => callback();
+  onDriveRestored: (callback: (id: string) => void) => {
+    const listener = (_event: unknown, id: string) => callback(id);
     ipcRenderer.on('drive:restored', listener);
     return () => { ipcRenderer.removeListener('drive:restored', listener); };
   },

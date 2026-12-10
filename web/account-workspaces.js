@@ -1,7 +1,7 @@
-const { mkdir, mkdtemp, rm } = require('node:fs/promises');
+const { mkdir, mkdtemp, open, readFile, readdir, rename, rm, stat, writeFile } = require('node:fs/promises');
 const { join } = require('node:path');
 const { tmpdir } = require('node:os');
-const { createHash } = require('node:crypto');
+const { createHash, randomUUID } = require('node:crypto');
 const { openDatabase } = require('../features/database/database');
 const { createDriveSync } = require('../features/drive-sync/sync');
 const { DriveError } = require('../features/drive-sync/google-drive-api');
@@ -30,6 +30,8 @@ function createWorkspaces({ writer, driveFor, canWrite, directory, pollInterval,
     const accountId = credential.accountId;
     const drive = driveFor();
     const accountDirectory = join(directory, createHash('sha256').update(accountId).digest('hex'));
+    const recoveryDirectory = join(accountDirectory, 'recovery');
+    const recoveryFile = id => join(recoveryDirectory, id + '.json');
     await mkdir(accountDirectory, { recursive: true, mode: 0o700 });
     const database = openDatabase(join(accountDirectory, 'finance.sqlite'), { pauseDriveOnLocalReplace: false });
     let lastUse = Date.now();
@@ -70,7 +72,7 @@ function createWorkspaces({ writer, driveFor, canWrite, directory, pollInterval,
         restore: (...args) => serialize(() => database.driveSync.restore(...args)),
       },
       drive: {
-        ...drive, credentials: { read: () => credential },
+        ...drive, credentials: { read: () => credential }, uploadRoute: () => 'writer',
         upload: (...args) => writer.serialize(accountId, () => writer.upload(drive, ...args)),
       },
       async resolveTip(local) {
@@ -87,9 +89,27 @@ function createWorkspaces({ writer, driveFor, canWrite, directory, pollInterval,
       restored(snapshot) {
         return writer.serialize(accountId, () => writer.remember(accountId, snapshot));
       },
-      cloudPreferences: true,
+      preserveDevicePreferences: false,
+
       allowPush: () => canWrite(accountId),
-      saveRecovery: async () => {}, // The web conflict dialog offers export before replacing local data.
+      async saveRecovery(text) {
+        await mkdir(recoveryDirectory, { recursive: true, mode: 0o700 });
+        const id = randomUUID();
+        const file = recoveryFile(id);
+        const temporary = file + '.tmp';
+        try {
+          await writeFile(temporary, text, { mode: 0o600, flag: 'wx', flush: true });
+          await rename(temporary, file);
+          for (const directory of [recoveryDirectory, accountDirectory]) {
+            const handle = await open(directory, 'r');
+            try { await handle.sync(); } finally { await handle.close(); }
+          }
+        } catch (error) {
+          await rm(temporary, { force: true }).catch(() => {});
+          throw error;
+        }
+        return id;
+      },
       active: () => pendingSync || [...tabs.values()].some(tab => Date.now() - tab.seen < lease),
       pollInterval,
     });
@@ -123,7 +143,7 @@ function createWorkspaces({ writer, driveFor, canWrite, directory, pollInterval,
         if (mode === 'open' || mode === 'focus' || (mode === 'heartbeat' && !previous)) {
           if (!(await serialize(status)).ready) await engine.now();
           else if (mode === 'open') await engine.checkOnOpen();
-          else engine.focused();
+          else void engine.focused();
         }
         return serialize(status);
       },
@@ -166,9 +186,29 @@ function createWorkspaces({ writer, driveFor, canWrite, directory, pollInterval,
         if (!session.valid() || disposed) throw expired();
         if (!canWrite(accountId)) throw readonly();
         if (mode === 'recreate') await engine.recreate();
-        else if (mode === 'download') await engine.download(snapshot, Number(expected));
+        else if (mode === 'download') {
+          const result = await engine.download(snapshot, Number(expected));
+          return { ...await serialize(status), recovery: result.recovery };
+        } else if (mode === 'keep') await engine.keepLocal(snapshot, Number(expected));
         else await engine.now();
         return serialize(status);
+      },
+      async recoveryBackups(session, id) {
+        if (!session.valid() || disposed) throw expired();
+        lastUse = Date.now();
+        try {
+          if (id) return { text: await readFile(recoveryFile(id), 'utf8') };
+          const files = await readdir(recoveryDirectory);
+          const backups = await Promise.all(files.filter(name => /^[a-f0-9-]{36}\.json$/.test(name)).map(async name => ({
+            id: name.slice(0, -5),
+            createdAt: (await stat(join(recoveryDirectory, name))).mtime.toISOString(),
+          })));
+          return backups.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+        } catch (error) {
+          if (error.code !== 'ENOENT') throw error;
+          if (!id) return [];
+          throw new DriveError('Recovery backup is unavailable.', 'missing', 404);
+        }
       },
       sweep(now) {
         for (const [tab, activity] of tabs) if (now - activity.seen >= lease) tabs.delete(tab);

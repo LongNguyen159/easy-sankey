@@ -1,6 +1,6 @@
 # Deploy Easy Sankey on the web
 
-The web service serves the same Angular production build as Electron. Google Drive is the authoritative synced copy. The web service commits changes to an account-specific SQLite workspace and syncs them to Drive in the background. The writer volume holds the workspaces and the upload journal. Keep the volume across restarts to preserve pending edits, and restrict host access because it contains finance data.
+The web service serves the same Angular production build as Electron. Google Drive is the authoritative synced copy. The web service commits changes to an account-specific SQLite workspace and syncs them to Drive in the background. The writer volume holds the workspaces, their recovery backups, and the upload journal. Keep the volume across restarts to preserve pending edits, and restrict host access because it contains finance data.
 
 ## Google OAuth
 
@@ -65,7 +65,7 @@ Set `EASY_SANKEY_IMAGE_TAG=web-test` in the deployment folder's `.env` once. Aft
 ## Verify shared Drive access and cut over desktop
 
 1. For a read-only rollout check, set `WEB_WRITE_ACCOUNTS=` on the server. Sign in on web with a test account that has an existing Easy Sankey desktop backup. Confirm its months, entries, and settings load. Export from both wrappers and check the same finance data. Device-specific preference values may differ. If the web client cannot see the desktop backup, resolve OAuth project and backup visibility before enabling writes.
-2. Build the new desktop package with the writer origin embedded, or set the same variable in the desktop app's launch environment.
+2. Set `GOOGLE_DESKTOP_CLIENT_ID` on the server to the desktop OAuth client ID from the same Google Cloud project as the web OAuth client. Build the desktop package with the writer origin embedded, or set `EASY_SANKEY_WRITER_ORIGIN` in the desktop app's launch environment.
 
    ```sh
    EASY_SANKEY_WRITER_ORIGIN=https://sankey.example.com npm run deploy-mac
@@ -74,6 +74,8 @@ Set `EASY_SANKEY_IMAGE_TAG=web-test` in the deployment folder's `.env` once. Aft
 3. Upgrade every desktop instance that can sync the test account. A desktop app with the writer origin uploads through the service. Disconnect any older installations that cannot be upgraded before proceeding. Verify that a desktop edit reaches Drive through the coordinator and appears on web with writes still disabled.
 4. Remove `WEB_WRITE_ACCOUNTS` and recreate the web container with the existing journal. By default, anyone who signs in can write to their own Drive. A server operator can still set an empty value for read-only access or provide a comma-separated list to restrict writes.
 5. On a fresh Google account, open two web tabs and verify that they initialize the same snapshot. Save an entry, reload, and confirm the entry persists. Connect an upgraded desktop installation to the account and confirm it pulls the entry. Edit on desktop with web visible and verify the change appears on the next poll. Restart the web container with the volume attached and verify any pending edits are still available.
+
+A desktop installation without a writer origin uploads directly to Drive. With a writer origin, a definite connection refusal allows direct fallback using the desktop Google credentials. A gateway error such as HTTP 502 leaves the writer outcome uncertain. Desktop verifies the Drive snapshot and file ID immediately before a fallback write. Direct uploads bypass the writer queue, so this metadata check cannot serialize a direct upload with a concurrent web upload. Desktop retries an uncertain writer upload with its original snapshot ID and waits for confirmation before attempting a direct write.
 
 Visible browser tabs share a 15-second Drive polling interval. The browser checks for applied changes every five seconds and asks for an immediate Drive check on focus. Open drafts are kept when inspection of a newer snapshot is required. Open the latest copy in a second tab to compare and reapply edits. When Drive confirms an upload whose response was lost, the coordinator accepts the original snapshot ID. An unresolved Drive replacement pauses later uploads for that account across restarts. Web edits can still save to SQLite. The user can retry sync or export a full JSON backup while Drive remains unavailable. Explicit sign-out clears browser editor drafts after confirmation when needed. Changes already saved to SQLite can sync when the account resumes.
 
@@ -88,3 +90,5 @@ node scripts/smoke-packaged.cjs "releases/v3.2.0-beta/darwin/arm64/mac-arm64/Eas
 ```
 
 The web integration suite uses in-process HTTP streams, temporary SQLite, and OAuth and Drive fixtures. The macOS smoke check uses an isolated profile and checks offline writes and the next launch against that database. Use the actual packaged executable path printed by Electron Builder if it differs.
+
+When you load a Drive backup over a conflicted web workspace, the service saves a full recovery backup before changing SQLite. Open **Settings → Recovery backups** to download the dated copy while signed into that Google account.
