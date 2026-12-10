@@ -4,7 +4,7 @@ const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 const Database = require("better-sqlite3");
-const { openDatabase } = require("../../electron/database");
+const { openDatabase } = require("../../features/database/database");
 const category = "Housing@__system/category__";
 const entry = (id = "a", value = 1) => ({
   id,
@@ -357,7 +357,7 @@ test("committed migrations apply once and add a later schema change without data
         "ALTER TABLE categories ADD COLUMN description TEXT;",
       );
       await store.close();
-      require("../../electron/migrations").migrate(file, { directory });
+      require("../../features/database/migrations").migrate(file, { directory });
     } finally {
       fs.rmSync(directory, { recursive: true, force: true });
     }
@@ -440,10 +440,10 @@ test('SQLite table-rebuild migrations preserve dependent rows and failed migrati
   let db=new Database(file);const sql=db.prepare("SELECT sql FROM sqlite_master WHERE name='categories'").get().sql.replace('"categories"','"new_categories"');db.close();
   const migration=path.join(directory,'202611200002_rebuild');fs.mkdirSync(migration);
   fs.writeFileSync(path.join(migration,'migration.sql'),`${sql}; INSERT INTO new_categories SELECT * FROM categories; DROP TABLE categories; ALTER TABLE new_categories RENAME TO categories;`);
-  require('../../electron/migrations').migrate(file,{directory});
+  require('../../features/database/migrations').migrate(file,{directory});
   db=new Database(file);assert.equal(db.prepare('SELECT count(*) AS n FROM tracking_targets').get().n,1);assert.equal(db.prepare('SELECT category_id FROM finance_entries').get().category_id,category);db.close();
   const broken=path.join(directory,'202611200003_broken');fs.mkdirSync(broken);fs.writeFileSync(path.join(broken,'migration.sql'),'CREATE TABLE should_rollback(id TEXT); THIS IS NOT SQL;');
-  assert.throws(()=>require('../../electron/migrations').migrate(file,{directory}));
+  assert.throws(()=>require('../../features/database/migrations').migrate(file,{directory}));
   db=new Database(file);assert.equal(db.prepare("SELECT count(*) AS n FROM sqlite_master WHERE name='should_rollback'").get().n,0);assert.equal(db.prepare('SELECT count(*) AS n FROM tracking_targets').get().n,1);db.close();
  }finally{await store.close();fs.rmSync(dir,{recursive:true,force:true});}
 });
@@ -485,7 +485,7 @@ test('budget migration drops category limits and preserves finance entries and c
   fs.cpSync(path.join(process.cwd(),'prisma/migrations/202611200001_relational'),path.join(initial,'202611200001_relational'),{recursive:true});
   let store;
   try {
-    require('../../electron/migrations').migrate(file,{directory:initial});
+    require('../../features/database/migrations').migrate(file,{directory:initial});
     const db=new Database(file);
     db.prepare('INSERT INTO categories (id,label,position) VALUES (?,?,?)').run('old-category','Food',0);
     db.prepare('INSERT INTO budgets (category_id,amount,position) VALUES (?,?,?)').run('old-category',100,0);
@@ -556,7 +556,7 @@ test('global-envelope upgrade preserves existing month-only definitions and entr
     for(const name of ['202611200001_relational','202611200002_add_envelopes']) {
       fs.cpSync(path.join(process.cwd(),'prisma/migrations',name),path.join(initial,name),{recursive:true});
     }
-    require('../../electron/migrations').migrate(file,{directory:initial});
+    require('../../features/database/migrations').migrate(file,{directory:initial});
     const db=new Database(file);
     db.exec(`INSERT INTO finance_months(id) VALUES('2026-11');
       INSERT INTO envelopes(id,month_id,name,budget,position) VALUES('local','2026-11','Personal',500,0);
@@ -621,7 +621,7 @@ test("investment migration converts classified entries and templates while prese
     for (const name of fs.readdirSync(migrations).filter(name => name < "202611270002_investment_entry_type")) {
       fs.cpSync(path.join(migrations, name), path.join(previous, name), { recursive: true });
     }
-    require("../../electron/migrations").migrate(filename, { directory: previous });
+    require("../../features/database/migrations").migrate(filename, { directory: previous });
     const db = new Database(filename);
     try {
       db.prepare("INSERT INTO categories (id, label, position) VALUES (?, ?, ?)").run(category, "Housing", 0);

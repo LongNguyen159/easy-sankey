@@ -1,9 +1,9 @@
 const { join } = require("node:path");
 const { pathToFileURL } = require("node:url");
-const { openDatabase } = require("./database");
+const { openDatabase } = require("../features/database/database");
 const { operations } = require("./api");
 const { googleDrive } = require("./google-drive");
-const { createDriveSync } = require("./drive-sync");
+const { createDriveSync } = require("../features/drive-sync/sync");
 const { randomUUID } = require("node:crypto");
 const { mkdirSync, writeFileSync, renameSync } = require("node:fs");
 

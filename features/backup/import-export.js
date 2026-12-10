@@ -1,4 +1,4 @@
-const defaults = require("./default-categories.json");
+const defaults = require("../database/default-categories.json");
 const monthPattern = /^\d{4}-(0[1-9]|1[0-2])$/;
 const object = value => value !== null && typeof value === 'object' && !Array.isArray(value);
 const textKeys = new Set(['selectedCurrency','entryView','fixCostSort','firstTime','appVersion']);

@@ -5,7 +5,7 @@
  */
 
 const express = require('express');
-const predict = require('./electron/predict');
+const predict = require('./features/forecast/predict');
 const cors = require('cors');
 const server = express();
 const port = 3223;

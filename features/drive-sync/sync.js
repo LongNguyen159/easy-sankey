@@ -1,6 +1,7 @@
 const { randomUUID } = require('node:crypto');
-const { DriveError } = require('./google-drive');
-const { digest } = require('./drive-backup');
+const { parseBackup } = require('../backup/validation');
+const { DriveError } = require('./google-drive-api');
+const { digest } = require('../backup/format');
 
 function snapshotTip(files) {
   const byId = new Map(files.map(file => [file.id, file]));
@@ -18,8 +19,39 @@ function snapshotTip(files) {
   return visited.size === files.length ? tips[0] : undefined;
 }
 
+async function readDriveTip(drive, credential, fileId, knownSnapshot, verifyKnown = false) {
+  const files = await drive.list(credential);
+  const knownId = fileId;
+  const listed = files.find(file => file.fileId === knownId);
+  // Listing can still report the old snapshot right after an in-place update.
+  if (knownId && (verifyKnown || !listed || (listed.version === '2' && listed.id === knownSnapshot))) {
+    const known = await drive.find(credential, knownId);
+    if (known && listed) files[files.indexOf(listed)] = known;
+    else if (known) files.push(known);
+    else if (listed) files.splice(files.indexOf(listed), 1);
+  }
+  // Adopt the existing legacy tip in place on the next push. The oldest
+  // rolling file is canonical if two clean installs create one concurrently.
+  const rolling = files.filter(file => file.version === '2');
+  const tip = rolling.length
+    ? rolling.sort((a, b) => (a.createdTime ?? '').localeCompare(b.createdTime ?? '') ||
+        a.fileId.localeCompare(b.fileId))[0]
+    : snapshotTip(files);
+  return { files, tip };
+}
+
+async function pushSnapshot(drive, credential, snapshot, replace) {
+  try {
+    await drive.upload(credential, snapshot, replace);
+  } catch (error) {
+    if (error.status !== 409 || error.kind === 'conflict') throw error;
+    throw new DriveError('Checking whether Google Drive already saved the backup.', 'retry');
+  }
+}
+
 function createDriveSync({ database, drive, confirmAccount, saveRecovery, exportRemote, restored, needsAttention, preparePull = async () => true,
-  debounce = 3000, retryBase = 5000, pollInterval = 15000 }) {
+  debounce = 3000, retryBase = 5000, pollInterval = 15000,
+  active = () => true, serialize = action => action(), allowPush = () => true, onlineOnly = false, cloudPreferences = onlineOnly, creationIdentity = () => undefined, resolveTip }) {
   const stop = new AbortController();
   let credential;
   let operation;
@@ -48,7 +80,7 @@ function createDriveSync({ database, drive, confirmAccount, saveRecovery, export
   }
 
   function schedule(delay, earlier = false) {
-    if (!credential || stop.signal.aborted) return;
+    if (!credential || stop.signal.aborted || !active()) return;
     if (earlier && timer) return;
     clearTimeout(timer);
     timer = setTimeout(() => {
@@ -64,7 +96,7 @@ function createDriveSync({ database, drive, confirmAccount, saveRecovery, export
     if (operation) return queue ? operation.then(() => run(action, true)) : operation;
     operation = (async () => {
       try {
-        await action();
+        await serialize(action);
         failures = 0;
       } catch (error) {
         if (stop.signal.aborted) return status;
@@ -101,10 +133,11 @@ function createDriveSync({ database, drive, confirmAccount, saveRecovery, export
   }
 
   async function apply(file, text, local, protectLocal) {
-    const baseline = { accountId: local.sync.accountId, id: file.id, fileId: file.fileId };
+    const baseline = { ...(cloudPreferences ? { onlineOnly: true } : {}), accountId: local.sync.accountId, id: file.id, fileId: file.fileId };
     try {
+      parseBackup(text, true);
       const payload = JSON.parse(text);
-      if (payload?.app === 'easy-sankey' && payload.type === 'full' &&
+      if (!cloudPreferences && payload?.app === 'easy-sankey' && payload.type === 'full' &&
           [1, 2].includes(payload.version) && digest(payload.data) === local.hash) {
         await database.update(local.revision, () => ({ ...baseline, hash: local.hash }));
       } else {
@@ -115,17 +148,18 @@ function createDriveSync({ database, drive, confirmAccount, saveRecovery, export
         if (protectLocal) await saveRecovery(local.text);
         await database.restore(text, local.revision, baseline);
         lastTransfer = { direction: 'download', at: new Date().toISOString() };
-        restored();
+        await restored(file);
       }
     } catch (error) {
       if (error.message?.startsWith('CONFLICT:')) throw error;
-      set('invalid', 'The Drive backup could not be applied. Your local data was kept.', view([file]));
+      set('invalid', onlineOnly ? 'The Drive backup is invalid and could not be opened.'
+        : 'The Drive backup could not be applied. Your local data was kept.', view([file]));
       return;
     }
     set('synced', 'Up to date.');
   }
 
-  async function sync({ downloadId, keepId, recreate = false, manual = false } = {}) {
+  async function sync({ downloadId, expectedRevision, keepId, recreate = false, manual = false } = {}) {
     if (!credential || stop.signal.aborted) return;
     const local = await database.capture();
     if (local.recoveryRequired) {
@@ -143,28 +177,18 @@ function createDriveSync({ database, drive, confirmAccount, saveRecovery, export
       return;
     }
     if (syncState.ignored) await database.update(undefined, current => ({ ...current, ignored: false }));
-    const files = await drive.list(credential);
-    const knownId = syncState.pending?.fileId ?? syncState.fileId;
-    const listed = files.find(file => file.fileId === knownId);
-    // Listing can still report the old snapshot right after an in-place update.
-    if (knownId && (!listed || (listed.version === '2' && listed.id === syncState.id))) {
-      const known = await drive.find(credential, knownId);
-      if (known && listed) files[files.indexOf(listed)] = known;
-      else if (known) files.push(known);
-      else if (listed) files.splice(files.indexOf(listed), 1);
-    }
-    // Adopt the existing legacy tip in place on the next push. The oldest
-    // rolling file is canonical if two clean installs create one concurrently.
-    const rolling = files.filter(file => file.version === '2');
-    const tip = rolling.length
-      ? rolling.sort((a, b) => (a.createdTime ?? '').localeCompare(b.createdTime ?? '') ||
-          a.fileId.localeCompare(b.fileId))[0]
-      : snapshotTip(files);
+    const { files, tip } = resolveTip
+      ? await resolveTip(syncState)
+      : await readDriveTip(drive, credential, syncState.pending?.fileId ?? syncState.fileId, syncState.id);
     if (tip === undefined) {
       conflict(files, 'Drive contains separate legacy snapshots. Export them for recovery.');
       return;
     }
     if (recreate && (tip || !syncState.id)) {
+      if (!tip && onlineOnly) {
+        set('paused', 'No previous backup is available to recover.');
+        return;
+      }
       await sync({ manual: true });
       return;
     }
@@ -174,6 +198,10 @@ function createDriveSync({ database, drive, confirmAccount, saveRecovery, export
       return;
     }
     const snapshots = view(tip ? [tip] : []);
+    if (downloadId && expectedRevision !== undefined && expectedRevision !== local.revision) {
+      conflict(files, 'Local data changed. Review it before loading the Drive backup.');
+      return;
+    }
     if (downloadId && tip) {
       await apply(tip, await readBackup(tip), local, true);
       return;
@@ -184,6 +212,10 @@ function createDriveSync({ database, drive, confirmAccount, saveRecovery, export
       await complete(pending, tip);
       set('waiting', 'Checking for further changes.');
       schedule(Math.max(0, settlingUntil - Date.now()), true);
+      return;
+    }
+    if (!tip && syncState.id && !recreate && syncState.blocked === 'writer-conflict') {
+      set('missing', 'The last synced backup is missing on Drive. Sync is paused.');
       return;
     }
     if (!keepId && !recreate && syncState.blocked) {
@@ -198,12 +230,12 @@ function createDriveSync({ database, drive, confirmAccount, saveRecovery, export
       const text = await readBackup(tip);
       let same = false;
       try { same = digest(JSON.parse(text).data) === local.hash; } catch { /* Validated when applying. */ }
-      if (!same && !syncState.id && !pending && local.hasUserData) {
+      if (!onlineOnly && !same && !syncState.id && !pending && local.hasUserData) {
         set('setup', 'This device and Drive each have data. Choose which copy to keep.', snapshots);
         return;
       }
       const concurrentPush = syncState.pushedFrom != null && tip.parent === syncState.pushedFrom;
-      if (!same && (syncState.id || pending) && (dirty || pending || concurrentPush ||
+      if (!onlineOnly && !same && (syncState.id || pending) && (dirty || pending || concurrentPush ||
           files.some(file => file.version === '2' && file.fileId === syncState.fileId && file.fileId !== tip.fileId))) {
         conflict([tip], 'Local and Drive data both changed. Choose which copy to keep.');
       } else {
@@ -219,6 +251,10 @@ function createDriveSync({ database, drive, confirmAccount, saveRecovery, export
       set('synced', 'Up to date.');
       return;
     }
+    if (!allowPush()) {
+      set('paused', 'Cloud writes are disabled for this account.');
+      return;
+    }
     if (!manual && !pending && Date.now() < settlingUntil) {
       schedule(settlingUntil - Date.now());
       return;
@@ -228,16 +264,20 @@ function createDriveSync({ database, drive, confirmAccount, saveRecovery, export
       set(recreate ? 'missing' : 'conflict', 'Finish editing before uploading the local copy.', snapshots);
       return;
     }
+    const creation = tip ? undefined : creationIdentity();
     const upload = !keepId && (!recreate || pending?.recreate) && pending && (!tip || pending.fileId === tip.fileId) ? pending : {
-      id: randomUUID(), fileId: tip?.fileId ?? await drive.reserveId(credential),
+      id: creation?.id ?? randomUUID(), fileId: tip?.fileId ?? creation?.fileId ?? await drive.reserveId(credential),
       parent: tip?.id ?? null, text: local.text, hash: local.hash, recreate,
     };
     await database.update(local.revision, current => ({ ...current, pending: upload, blocked: null }));
     try {
-      await drive.upload(credential, upload, !!tip);
+      await pushSnapshot(drive, credential, upload, !!tip);
     } catch (error) {
-      if (error.status !== 409) throw error;
-      throw new DriveError('Checking whether Google Drive already saved the backup.', 'retry');
+      if (error.kind !== 'conflict') throw error;
+      await database.update(undefined, current => ({ ...current, pending: null, blocked: cloudPreferences ? null : 'writer-conflict' }));
+      conflict(tip ? [tip] : []);
+      schedule(0);
+      return;
     }
     await complete(upload, upload);
     set('waiting', 'Checking for further changes.');
@@ -253,7 +293,7 @@ function createDriveSync({ database, drive, confirmAccount, saveRecovery, export
   }
 
   function canCheck() {
-    return credential && !stop.signal.aborted && !['auth', 'ignored'].includes(status.phase);
+    return active() && credential && !stop.signal.aborted && !['auth', 'ignored'].includes(status.phase);
   }
 
   const polling = setInterval(() => {
@@ -265,10 +305,14 @@ function createDriveSync({ database, drive, confirmAccount, saveRecovery, export
     status: () => ({ ...status, busy: !!operation, lastTransfer }),
     changed() {
       if (!credential || ['auth', 'config', 'conflict', 'ignored', 'missing', 'paused', 'setup', 'invalid'].includes(status.phase)) return;
+      if (status.phase === 'synced') set('waiting', 'Local changes are waiting to sync to Google Drive.');
       settlingUntil = Date.now() + debounce;
       schedule(debounce);
     },
     check() { if (canCheck()) schedule(0); },
+    checkOnOpen() {
+      if (canCheck()) return run(() => sync());
+    },
     focused() {
       if (!canCheck()) return;
       schedule(0);
@@ -288,7 +332,7 @@ function createDriveSync({ database, drive, confirmAccount, saveRecovery, export
       set('ignored', 'Sync is paused on this device.');
     }, true),
     now: () => run(() => sync({ manual: true }), true),
-    download: id => run(() => sync({ downloadId: id }), true),
+    download: (id, expectedRevision) => run(() => sync({ downloadId: id, expectedRevision }), true),
     recreate: () => run(() => sync({ recreate: true, manual: true }), true),
     keepLocal: id => run(() => sync({ keepId: id, manual: true }), true),
     export: id => run(async () => {
@@ -341,4 +385,4 @@ function createDriveSync({ database, drive, confirmAccount, saveRecovery, export
   };
 }
 
-module.exports = { createDriveSync, snapshotTip };
+module.exports = { createDriveSync, snapshotTip, readDriveTip, pushSnapshot };

@@ -2,7 +2,7 @@
 Manage your finance using Sankey chart. A great way to easily create Sankey, setup budgets, compare income flow/expenses throughout times.
 
 
-Edit Built App configs (windows size etc.) at `main.js` in root directory
+Edit Built App configs (windows size etc.) in `electron/main.js`
 
 ## Budgets
 
@@ -140,3 +140,7 @@ Chrome to be installed (or its executable set with `CHROME_BIN`).
 
 The VS Code launch configuration starts its frontend server directly as an internal
 task. Windows packaging and packaged-app smoke tests remain internal CI steps.
+
+## Web deployment
+
+See [Web deployment](docs/web-deployment.md) for the Docker image, Google OAuth setup, and desktop cutover.

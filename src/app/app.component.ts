@@ -1,3 +1,4 @@
+import { webRuntime } from './data/web-runtime';
 import {SettingsService} from './services/settings.service';
 import { Component, DestroyRef, inject, OnInit, Renderer2, ChangeDetectionStrategy } from '@angular/core';
 import { Router, RouterModule, RouterOutlet } from '@angular/router';
@@ -32,6 +33,7 @@ export class AppComponent implements OnInit {
   private readonly sessionStore = inject(SessionStore);
   private readonly uiService = inject(UiService);
   title = 'Easy Sankey';
+  protected readonly web = webRuntime;
   appVersion = ''
   colorService = inject(ColorService)
   dataService = inject(DataService)
@@ -71,11 +73,10 @@ export class AppComponent implements OnInit {
           electron.restartApp?.();
         }
       });
-    } else {
-      console.error('Electron object is not available. Ensure preload.js is correctly configured.');
     }
     // Fetch app version from package.json
     this.appVersion = version;
+    if (this.web()) return;
 
     // Check if it's the user's first time
     const isFirstTime = this.preferences.read('firstTime') === null || this.preferences.read('firstTime') === 'true';

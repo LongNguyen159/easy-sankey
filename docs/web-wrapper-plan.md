@@ -1,0 +1,61 @@
+# Easy Sankey web wrapper implementation plan
+
+> The original rollout plan below describes the earlier Drive-confirmed save path. The current web app saves to persistent, account-specific server SQLite first, then uses the shared engine to sync to Drive in the background. Google sign-in is required. Explicit sign-out clears browser drafts. See [web deployment](web-deployment.md) for the current behavior.
+
+## Assignment
+
+Implement a browser deployment of Easy Sankey while preserving the Electron app. Both wrappers must ship the same Angular production build and run the same Node database commands, SQLite queries, migrations, validation, forecasting, and backup serialization. Deliver source changes, a runnable Docker image definition, automated verification, and local deployment instructions. Use the existing repository and preserve unrelated changes.
+
+## Target architecture
+
+| Layer | Desktop | Web |
+| --- | --- | --- |
+| Angular UI | Shared Angular build | Same Angular build |
+| Transport | Existing Electron preload and IPC | Same-origin HTTP |
+| Backend | Shared Node operation handlers and Prisma/SQLite engine | Same backend modules |
+| Working database | Persistent SQLite in Electron user data | Temporary SQLite on the Node server, rebuilt from Drive |
+| Drive sync | Shared sync engine while enabled | Same engine while a signed-in tab is active |
+| Save confirmation | After local SQLite commits | After Drive confirms the write |
+| Cloud data | Existing Google Drive full-backup format | Same backup for the signed-in Google account |
+| Platform features | Native window, clipboard, file dialogs and desktop sign-in | Browser window, clipboard, downloads and web sign-in |
+
+Web is another Easy Sankey instance with online-only storage. Require Google sign-in, then check Drive on every app open. Load the existing backup when present. When Drive confirms the account has no Easy Sankey backup, initialize an empty database with the shared defaults and create its first Drive backup. A user can start and continue entirely on web. Drive is the only persistent store for web finance data. Desktop continues to use persistent local SQLite and its existing optional, bidirectional Drive sync, including offline editing.
+
+## 1. Extract the application from the Electron wrapper
+
+- Start with `electron/api.ts`, `electron/database.js`, `electron/migrations.js`, `electron/drive-backup.js`, `electron/import-export.js`, and `electron/predict.js`. Move or expose reusable modules under a shared Node entry point. Follow their imports and update test and build paths. Reuse the existing operation definitions, input validation, and response contracts.
+- Make `electron/drive-sync.js` the starting point for one shared sync engine. Keep polling, remote snapshot selection and validation, pull and restore, push, retries and backoff, and conflict detection in that engine. Both wrappers supply storage, credentials, lifecycle signals, and save confirmation through adapters. Preserve the existing desktop scheduling defaults and conflict flow.
+- Keep Electron lifecycle, authorized IPC sender checks, preload, file dialogs, safe storage, and desktop OAuth UI in Electron. Separate only the wrapper dependencies that prevent shared execution. Keep the desktop database location and migrate existing data with the existing migrations.
+- Keep one Angular build entry. In `scripts/build.cjs`, make the Angular build callable independently of Electron bundling. Preserve the desktop artifact path and the existing What's New flag behavior. Update Electron and Docker packaging to consume that output.
+- Replace the Electron-only bootstrap in `src/main.ts` and `src/app/data/database.ts` with runtime adapter selection. Use the existing typed database client and configuration loader. Desktop retains its current legacy migration and recovery path. Web starts through a sign-in/loading screen and initializes application data after a backup is available.
+
+## 2. Add the HTTP wrapper and open or initialize Drive data
+
+- Add a small production Node server that serves the Angular build and binds an explicit allowlist of shared finance operations to HTTP. Keep the existing `server.js` prediction development entry working if retained. Use explicit platform handlers for authenticated backup downloads and forecasting where needed. Keep device initialization, native dialogs, and desktop sync controls out of the web operation allowlist.
+- Configure a Google OAuth Web application client in the same Google Cloud project as desktop and use the existing `drive.appdata` scope. Keep web OAuth credentials server-side. Use a protected session cookie, validate the OAuth callback and mutation requests, and resolve the account from the authenticated session. Prove that the two OAuth clients can read the same existing backup before wiring writes. Use a test account or fixtures for development.
+- Run one shared-engine instance per active signed-in web account on the Node server. Split desktop-specific auth from the reusable Drive I/O in `electron/google-drive.js`. Use an isolated temporary SQLite working copy for the account and track which Drive snapshot it represents. Materialize it through the shared restore path, including support for the backup versions desktop already reads. Check Drive on initial open, reload, and sign-in, even when a temporary SQLite copy exists.
+- Poll through the shared engine while at least one signed-in tab is visible, using the existing desktop interval as the default. Check immediately when a tab becomes visible or regains focus. Use bounded tab activity tracking so polling stops after tabs close, sign out, or go inactive. Release idle engines and temporary data. Multiple tabs share the account's engine and poll schedule. Notify or refresh active tabs when the applied snapshot changes, and preserve open drafts. The engine checks snapshot identity before downloading changed data.
+- On a confirmed empty account, initialize temporary SQLite through the same shared initialization logic that desktop uses, including default categories and settings. Create the first full backup in the existing desktop-compatible format through the write path below. Wait for Drive confirmation before opening the workspace. A listing failure, invalid backup, or incomplete listing must surface an error. When an active session loses a previously loaded backup, surface the existing missing-backup recovery behavior before recreating it.
+- Clear account data from browser state on sign-out or account switch, and prevent cached account responses from leaking into another session. Keep credentials and finance payloads out of logs. Show distinct states for initialization in progress, an invalid backup, expired sign-in, and unavailable Drive.
+- Verify web reads against fixture data through the shared handlers before continuing. Read-only is a development checkpoint. The final deliverable includes writing.
+
+## 3. Share the push path and apply wrapper save policies
+
+- Expose one authenticated cloud write path for web commands and desktop snapshot uploads. Bind desktop uploads to the same verified Google account as the destination backup. Route push attempts from both wrappers through the same engine and send every cloud mutation, including create, replace, recovery, and conflict resolution, through the coordinator. Desktop confirms the local SQLite save and schedules a background push. Web stages the command against the current snapshot, triggers the shared push immediately, and confirms the edit after Drive accepts it. Preserve the web draft on failures and publish the staged state only after confirmation.
+- Use one writer service instance for the initial deployment. Serialize writes by verified Google account. Within the lock, re-read Drive's current snapshot identity and compare it with the caller's expected snapshot ID before any replacement. For web, apply the shared command to an isolated working copy based on the verified snapshot and export the updated full backup under the same lock. Coordinate publish and restore so a poll cannot replace a staged save or publish older state. For desktop, validate the uploaded snapshot and expected parent using the shared backup rules. Preserve the existing format and metadata compatibility.
+- Treat first-run creation as a write expecting an empty account. Check again under the account lock before creating the backup. If another tab or desktop instance initialized Drive first, load the backup it created. Use the same write ID and reserved Drive file ID when retrying an ambiguous create.
+- Return a conflict for stale writes. Keep the web form open with the draft and require review against the refreshed data. Map desktop conflicts to the existing sync flow and preserve pending local edits. Report a web save only once Drive confirms it.
+- Carry a stable write ID through each attempt. If the upload response is lost, check Drive for the attempted snapshot before retrying or reporting failure. Treat an unresolved upload as uncertain and reconcile it before allowing another replacement for that account. Test retries and service restarts. A process-local lock covers concurrent requests in that process, and recovery must account for interrupted Drive requests.
+- Gate web writes until all desktop writers for the account use the shared path. Existing desktop builds can write directly to Drive and bypass the lock. Include the desktop upgrade and cutover sequence in the deployment notes. Keep the production service at one replica until equivalent shared coordination exists.
+
+## 4. Keep wrapper differences small
+
+- Reuse the same navbar component and reuse `usesMacTitleBar` in `src/app/app.component.ts` to gate `.mac-title-bar` behavior. Electron owns the native traffic lights and window geometry. Confirm the browser has standard spacing and no active drag region, and macOS Electron still supports dragging and interactive navbar controls.
+- Use the existing shared finance UI and replace Electron-specific capability calls only where they are needed for web. Check forecasting, clipboard, backup downloads, settings, and update controls. Browser refreshes and direct Angular route loads must work.
+
+## 5. Package and verify
+
+- Add a multi-stage Docker build on the repository's Node 24 version. Build Angular and generate Prisma for the container runtime. Package the server, migrations, runtime dependencies, and Angular output. Supply OAuth settings and the public origin at runtime. Serve behind HTTPS. Use temporary storage for SQLite and document the run command, redirect URI, and desktop cutover. Keep credential files and development databases out of the Docker build context and image.
+- Run the existing database, backup, IPC, Drive sync, and Angular checks through the repository scripts. Add focused integration checks for HTTP authorization and operation parity, stale saves, simultaneous web and desktop writes, two web tabs, simultaneous first-run creation, failure to list or parse a backup, ambiguous upload retries, and account isolation. Cover shared polling and backoff, a visible tab receiving desktop changes without reload, multiple tabs sharing one poller, and idle polling stopping and resuming.
+- Verify a packaged Electron build opens an existing database and edits offline. Test with an existing Drive backup and with a fresh Google account. On the fresh account, sign in on web, verify that exactly one backup is created with shared defaults, add an entry, and reopen web to verify it was pulled from Drive. Verify that a desktop installation can connect later and pull that backup. Leave web open, edit on desktop, and verify web pulls and displays the updated value on its next poll. Reopen web and verify the same value loads from Drive. Confirm that deleting the server's temporary SQLite copy leaves the web data recoverable from Drive.
+- Report commands run, results, and remaining external setup. If live Google or packaged macOS testing is unavailable, exercise the equivalent paths with fixtures and state exactly which live checks are pending. Keep web writes disabled in production until real-account backup access and the desktop cutover are verified.

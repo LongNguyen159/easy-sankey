@@ -1,5 +1,5 @@
 import {FixedCostService} from '../../services/fixed-cost.service';
-import { Component, ChangeDetectionStrategy, inject, signal } from '@angular/core';
+import { Component, ChangeDetectionStrategy, computed, inject, signal } from '@angular/core';
 import { CdkDrag, CdkDragHandle, CdkDropList } from '@angular/cdk/drag-drop';
 import { InputListComponent } from '../input-list/input-list.component';
 import { FormBuilder, FormGroup, ReactiveFormsModule } from '@angular/forms';
@@ -50,6 +50,7 @@ export class FixCostInputComponent extends InputListComponent {
   private fixedCosts=inject(FixedCostService);
   protected readonly globalBudgets = this.dataService.globalEnvelopes;
   protected readonly saveStatus = signal<'Saving…' | 'Saved' | ''>('');
+  protected readonly templateEditorStatus = computed(() => this.syncStatus.editorStatus(this.saveStatus()));
   protected readonly section = signal<'fixed' | 'investments'>('fixed');
   private saveVersion = 0;
   private unregisterTemplates?: () => unknown;
@@ -69,7 +70,7 @@ export class FixCostInputComponent extends InputListComponent {
       if (!this.linkForm.valid) return false;
       await this.saveTemplates();
       return true;
-    });
+    }, () => !this.templatesChanged());
     this.dataService.driveRefreshed$.pipe(takeUntil(this.componentDestroyed$)).subscribe(() => {
       if (this.templatesChanged()) return;
       this.loadTemplates();
@@ -79,6 +80,7 @@ export class FixCostInputComponent extends InputListComponent {
     this.linkForm.valueChanges.pipe(
       tap(() => {
         this.saveVersion++;
+        this.web()?.storeDraft('recurring', this.linkArray.getRawValue());
         this.saveStatus.set('');
       }),
       takeUntil(this.componentDestroyed$),
@@ -101,6 +103,14 @@ export class FixCostInputComponent extends InputListComponent {
       this.linkArray.push(this._createLinkGroup({ ...link, isFixCost: true }), { emitEvent: false });
     }
     this.initialFormState = this.linkArray.getRawValue() as UserDefinedLink[];
+    const draft = this.web()?.draft<UserDefinedLink>('recurring');
+    if (draft) {
+      this.linkArray.clear({ emitEvent: false });
+      for (const link of draft) {
+        this.linkArray.push(this._createLinkGroup(link), { emitEvent: false });
+      }
+      this.web()?.storeDraft('recurring', this.linkArray.getRawValue());
+    }
     this.linkForm.markAsPristine();
     this.editingAmount = undefined;
     this.saveStatus.set('');
@@ -204,12 +214,17 @@ export class FixCostInputComponent extends InputListComponent {
   async saveTemplates() {
     const version = ++this.saveVersion;
     this.saveStatus.set('');
-    if (!this.linkForm.valid) return;
     const current = this.linkArray.getRawValue() as UserDefinedLink[];
+    const web = this.web();
+    if (web && this.templatesChanged()) web.storeDraft('recurring', current);
+    if (!this.linkForm.valid) return;
+    web?.assertDraftCurrent('recurring');
+    const draftAtStart = web?.draft('recurring');
     const links = current.map(link => ({ ...link, isFixCost: true }));
     this.saveStatus.set('Saving…');
     try {
       await this.fixedCosts.save(this.categoryService.clearMissingSources(links));
+      web?.finishDraft('recurring', current, draftAtStart);
       if (version === this.saveVersion) {
         this.initialFormState = current;
         this.saveStatus.set('Saved');

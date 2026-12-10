@@ -1,7 +1,7 @@
-const { registerDatabaseApi } = require('./electron/ipc');
+const { registerDatabaseApi } = require('./ipc');
 const { app, BrowserWindow, clipboard, dialog, ipcMain, screen } = require('electron');
 const { autoUpdater } = require('electron-updater');
-const { version, enableDevTools } = require('./package.json');
+const { version, enableDevTools } = require('../package.json');
 const path = require('path');
 const development = !app.isPackaged;
 const liveDevelopment = development && process.argv.includes('--dev');
@@ -27,7 +27,7 @@ app.on('second-instance', () => { if(win) { if(win.isMinimized()) win.restore();
 
 const smokeLegacySeed=storageSmoke && !require('node:fs').existsSync(path.join(app.getPath('userData'),'finance-relational.sqlite'));
 
-const predict = require('./electron/predict');
+const predict = require('../features/forecast/predict');
 
 //#region App Setup
 /** Set up Electron App. */
@@ -159,7 +159,7 @@ function setupAutoUpdater() {
     dialog.showMessageBox(dialogOpts).then((returnValue) => {
       if (returnValue.response === 0) autoUpdater.quitAndInstall()
     })
-  
+
   });
 
   // Notify the renderer process when an update is downloaded
@@ -188,7 +188,7 @@ app.on('ready', () => {
   }
   createWindow();
   if (storageSmoke) {
-    require('./tests/desktop/packaged-smoke').runSmoke(win, app).then(() => app.quit()).catch(error => { console.error(error); app.exit(1); });
+    require('../tests/desktop/packaged-smoke').runSmoke(win, app).then(() => app.quit()).catch(error => { console.error(error); app.exit(1); });
   }
   // setupAutoUpdater();
 });

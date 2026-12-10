@@ -3,8 +3,12 @@
   <div class="flex items-center justify-between gap-3 pr-4 shrink-0">
     <h2 mat-dialog-title class="font-bold! text-xl">
       <span data-sensitive-data>{{ monthString() }}</span>
-      <span role="status" class="ml-3 align-middle text-xs font-normal text-(--mat-sys-on-surface-variant)">{{ entries.entrySaveStatus() }}</span>
+      <span role="status" class="ml-3 align-middle text-xs font-normal text-(--mat-sys-on-surface-variant)">{{ entries.editorStatus() }}</span>
     </h2>
+    @if (entries.web() && entries.hasChanges) {
+      <button mat-button type="button" class="ml-auto" [disabled]="entries.web()?.saveStatus() === 'Syncing changes'"
+        (click)="entries.flushPendingEdits()">Save changes</button>
+    }
     <button mat-icon-button class="app-button-warn flex flex-row" type="button" aria-label="Close entries dialog" [mat-dialog-close]="true" cdkFocusInitial>
       <mat-icon fontSet="material-symbols-outlined">close</mat-icon>
     </button>

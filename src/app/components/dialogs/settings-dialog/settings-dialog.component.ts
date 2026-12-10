@@ -18,7 +18,7 @@ import { RestartDialogComponent } from '../restart-dialog/restart-dialog.compone
 import { CurrencyService } from '../../../services/currency.service';
 import { RoutePath } from '../../models';
 import { firstValueFrom } from 'rxjs';
-import type { DriveStatus } from '../../../../../electron/api';
+import type { DriveStatus } from '../../../../../features/drive-sync/status';
 import { DriveAttentionDialogComponent } from '../drive-attention-dialog/drive-attention-dialog.component';
 import { readBackup } from '../../../utils/data-transfer';
 

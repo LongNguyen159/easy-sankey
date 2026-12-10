@@ -1,6 +1,6 @@
 const Arima = require('arima');
 
-module.exports = function predict({ data, monthsToPredict = 5 } = {}) {
+module.exports = function predict({ data, monthsToPredict = 5 } = {}, reportError = error => console.error('Prediction failed:', error)) {
 
   if (!Array.isArray(data) || !data.every(Number.isFinite)) {
     return { status: 400, body: { error: 'Data must be an array of numbers.' } };
@@ -19,7 +19,7 @@ module.exports = function predict({ data, monthsToPredict = 5 } = {}) {
       return { status: 422, body: { error: error.message } };
     }
 
-    console.error('Prediction failed:', error);
+    reportError(error);
     return { status: 500, body: { error: 'The prediction model could not calculate a forecast.' } };
   }
 };

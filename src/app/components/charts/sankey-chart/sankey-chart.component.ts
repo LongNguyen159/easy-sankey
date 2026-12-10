@@ -322,6 +322,13 @@ export class SankeyChartComponent extends BaseChartComponent implements OnChange
       return color ? { ...node, itemStyle: { color } } : node;
     });
 
+    const hasLinks = links.length > 0;
+    // ECharts divides by the maximum depth, which is zero for a graph without links.
+    // Use one explicit column and leave room for its labels.
+    const chartNodes = hasLinks ? nodes
+      : nodes.some(node => node.value > 0) ? nodes.map(node => ({ ...node, depth: 1 }))
+      : [];
+
     this.sankeyMerge = {
       ...this.getBaseChartOptions(),
       series: [
@@ -330,7 +337,9 @@ export class SankeyChartComponent extends BaseChartComponent implements OnChange
           type: 'sankey',
           // animationEasing: 'cubicOut',
           animationDuration: 650,
-          data: nodes,
+          data: chartNodes,
+          right: !hasLinks && this.orientation === 'horizontal' ? '50%' : '20%',
+          bottom: !hasLinks && this.orientation === 'vertical' ? '50%' : '5%',
           links: hasFocusedEntries
             ? links.map(link => isFocusedLink(link) ? link : { ...link, lineStyle: { opacity: 0.06 } })
             : links,

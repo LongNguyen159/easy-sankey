@@ -1,0 +1,79 @@
+@use '@angular/material' as mat;
+
+main {
+  display: grid;
+  min-height: 100dvh;
+  place-items: center;
+  padding: clamp(1rem, 5vw, 3rem);
+  background:
+    radial-gradient(ellipse at 18% 12%, light-dark(#dce9ff, #253249), transparent 60%),
+    radial-gradient(ellipse at 85% 85%, light-dark(#dcefe9, #1d3834), transparent 58%),
+    var(--mat-sys-surface);
+}
+
+mat-card {
+  width: min(100%, 28rem);
+  text-align: center;
+  backdrop-filter: blur(20px);
+  box-shadow: 0 16px 48px light-dark(#28456a1f, #0005);
+
+  @include mat.card-overrides((
+    filled-container-shape: 2rem,
+    filled-container-color: color-mix(in srgb, var(--mat-sys-surface) 76%, transparent),
+  ));
+
+  mat-card-content {
+    padding: clamp(1.5rem, 6vw, 3rem);
+  }
+}
+
+.app-logo {
+  display: block;
+  margin: 0 auto 1rem;
+}
+
+h1 {
+  margin: 0;
+  color: var(--mat-sys-on-surface);
+  font-size: clamp(2rem, 7vw, 2.75rem);
+  font-weight: 650;
+  line-height: 1.1;
+  letter-spacing: -0.035em;
+}
+
+p {
+  margin: 0.75rem auto 1.5rem;
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.startup-message {
+  padding: 0.75rem 1rem;
+  border-radius: 1rem;
+  background: var(--mat-sys-surface-container-high);
+  overflow-wrap: anywhere;
+}
+
+.startup-actions {
+  display: grid;
+  justify-items: center;
+  gap: 0.5rem;
+
+  a {
+    min-height: 3rem;
+  }
+}
+
+.drive-logo {
+  display: inline-block;
+  margin-inline-end: 0.375rem;
+  vertical-align: middle;
+}
+
+.startup-progress {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 0.75rem;
+  margin-top: 1.5rem;
+  color: var(--mat-sys-on-surface-variant);
+}

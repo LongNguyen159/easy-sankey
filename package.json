@@ -16,6 +16,8 @@
     "orm:migrate": "prisma migrate dev",
     "test": "node scripts/verify.cjs test",
     "check": "node scripts/verify.cjs check",
+    "build:web": "node scripts/build-web.cjs",
+    "start:web": "node .web-dist/server.cjs",
     "ng": "ng",
     "orm:studio": "prisma studio"
   },

@@ -2,9 +2,9 @@ const fs = require("node:fs");
 const { randomUUID } = require("node:crypto");
 const { isDeepStrictEqual } = require("node:util");
 const { PrismaBetterSqlite3 } = require("@prisma/adapter-better-sqlite3");
-const { Prisma, PrismaClient } = require("../generated/prisma/client");
+const { Prisma, PrismaClient } = require("../../generated/prisma/client");
 const { migrate } = require("./migrations");
-const { canonical, envelopes: validateEnvelopes, entries: validateEntries } = require("./import-export");
+const { canonical, envelopes: validateEnvelopes, entries: validateEntries } = require("../backup/import-export");
 const {
   isCashOutflow,
   sourceData,
@@ -15,10 +15,11 @@ const {
   categoryDto,
   historyDto,
   preferenceColumns,
-} = require("./import-export");
+} = require("../backup/import-export");
 const defaults = require("./default-categories.json");
-const { deviceKeys, digest, hasUserData, backupText } = require("./drive-backup");
-function openDatabase(filename, { onQuery, onChange } = {}) {
+const { deviceKeys, digest, hasUserData, backupText } = require("../backup/format");
+const { parseBackup } = require("../backup/validation");
+function openDatabase(filename, { onQuery, onChange, pauseDriveOnLocalReplace = true } = {}) {
   const missing =
     !fs.existsSync(filename) && fs.existsSync(`${filename}.initialized`);
   migrate(filename);
@@ -1238,31 +1239,20 @@ function openDatabase(filename, { onQuery, onChange } = {}) {
   }
 
   async function restore(text, revision, baseline) {
-    const payload = JSON.parse(text);
-    if (payload?.app !== "easy-sankey" || ![1, 2].includes(payload.version) || payload.type !== "full")
-      throw new Error("Invalid backup.");
-    if (baseline && payload.version === 2) {
-      // Sync only publishes complete v2 exports. Refuse a truncated, sparse document
-      // before import defaults can turn it into an apparently valid empty dataset.
-      const data = payload.data;
-      if (!Array.isArray(data?.expenseCategories) || !Array.isArray(data?.fixCosts) ||
-          !data.monthlyData || !data.logs || !Array.isArray(data.trackedCategories?.trackingCategories) ||
-          !Array.isArray(data.essentialCategories)) throw new Error("Incomplete Drive backup.");
-    }
-    const parsed = sourceData(payload.data);
+    const parsed = parseBackup(text, Boolean(baseline));
     await command({ revision }, async db => {
       if (baseline) {
         const previous = await readPreferences(db);
-        for (const key of deviceKeys) {
+        for (const key of baseline.onlineOnly ? [] : deviceKeys) {
           delete parsed[key];
           if (Object.hasOwn(previous, key)) parsed[key] = previous[key];
         }
-      } else {
+      } else if (pauseDriveOnLocalReplace) {
         await pauseDrive(db, "import");
       }
       await importData(db, {
         ...parsed,
-        appVersion: require("../package.json").version,
+        appVersion: require("../../package.json").version,
         firstTime: "false",
       });
       if (baseline) {
@@ -1297,6 +1287,16 @@ function openDatabase(filename, { onQuery, onChange } = {}) {
       return backupText((await snapshot()).data);
     },
     driveSync: {
+      async localStatus() {
+        await ready;
+        return prisma.$transaction(async db => ({
+          revision: (await state(db)).revision, sync: await readDriveState(db),
+        }));
+      },
+      async baseline() {
+        await ready;
+        return readDriveState(prisma);
+      },
       async capture() {
         await ready;
         return prisma.$transaction(async db => {
@@ -1330,7 +1330,7 @@ function openDatabase(filename, { onQuery, onChange } = {}) {
     },
     async reset(revision) {
       await command({ revision }, async (db) => {
-        await pauseDrive(db, "reset");
+        if (pauseDriveOnLocalReplace) await pauseDrive(db, "reset");
         await clear(db);
         await db.importState.update({
           where: { id: 1 },
@@ -1347,4 +1347,4 @@ function openDatabase(filename, { onQuery, onChange } = {}) {
     },
   };
 }
-module.exports = { openDatabase };
+module.exports = { openDatabase, parseBackup };

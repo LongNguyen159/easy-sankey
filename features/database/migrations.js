@@ -3,9 +3,18 @@ const fs = require("node:fs");
 const path = require("node:path");
 const crypto = require("node:crypto");
 /** Runs committed Prisma migration SQL offline; never invokes development commands. */
+// Bundles live one level below the app root, including inside the packaged ASAR.
+// The unbundled module lives two levels below the root.
+const migrationDirectory = path.resolve(
+  __dirname,
+  path.basename(__filename) === "migrations.js" ? "../.." : "..",
+  "prisma",
+  "migrations",
+);
+
 function migrate(
   filename,
-  { directory = path.join(__dirname, "../prisma/migrations") } = {},
+  { directory = migrationDirectory } = {},
 ) {
   fs.mkdirSync(path.dirname(filename), { recursive: true });
   const db = new Database(filename);

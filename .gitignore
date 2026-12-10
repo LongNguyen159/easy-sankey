@@ -53,3 +53,6 @@ Thumbs.db
 
 /.electron-dist/
 /.electron-tests/
+/.web-dist/
+/.web-test-*/
+/.writer-state/

@@ -1,3 +1,5 @@
+import { MatDialog } from '@angular/material/dialog';
+import { webRuntime } from '../data/web-runtime';
 import { monthlyLimit } from '../utils/budget-limits';
 import { calculateMonth } from '../utils/month-calculation';
 import {CONFIGURATION, DATABASE_CLIENT} from '../data/database';
@@ -43,10 +45,13 @@ export class DataService {
     readonly ready:Promise<void>;
     private selection=0;
     private sources=new Map<string,StoredMonth>();
-    private editors=new Set<()=>Promise<boolean>>();
+    private editors = new Map<() => Promise<boolean>, () => boolean>();
     private failedDrafts=new Map<string,UserDefinedLink[]>();
-    registerEditor(flush:()=>Promise<boolean>){this.editors.add(flush);return ()=>this.editors.delete(flush);}
-    async flushEdits():Promise<boolean>{for(const flush of this.editors)if(!await flush())return false;return true;}
+    registerEditor(flush: () => Promise<boolean>, canRefresh = () => true) {
+        this.editors.set(flush, canRefresh);
+        return () => this.editors.delete(flush);
+    }
+    async flushEdits():Promise<boolean>{for(const flush of this.editors.keys())if(!await flush())return false;return true;}
     private UiService = inject(UiService)
     private logService = inject(LogsService)
     private categories = inject(CategoryService)
@@ -142,7 +147,13 @@ export class DataService {
                 this.UiService.showSnackBar('Drive changes were saved locally but the view could not refresh.');
             });
         });
+        const web = webRuntime();
+        const dialog = web && inject(MatDialog);
+        const canRefresh = () => !dialog?.openDialogs.length && !this.failedDrafts.size &&
+            [...this.editors.values()].every(canApply => canApply());
+        const disposeWeb = web?.onRefresh(() => this.refreshFromDrive(canRefresh));
         destroyRef.onDestroy(() => {
+            disposeWeb?.();
             disposePrepare?.();
             disposeRestore?.();
         });
@@ -156,18 +167,21 @@ export class DataService {
             await this.inputSaveQueue;
             ready = ready && this.failedDrafts.size === 0;
         } finally {
-            await this.database.api.drive.acknowledgePull({ id, ready }).catch(() => {});
+            await window.electronAPI?.database.drive.acknowledgePull({ id, ready }).catch(() => {});
         }
     }
 
-    private refreshFromDrive(): Promise<void> {
+    private refreshFromDrive(canApply = () => true): Promise<boolean> {
         const operation = this.inputSaveQueue.then(async () => {
             await this.ready;
+            if (!canApply()) return false;
             await Promise.all([
                 this.categories.reload(), this.tracking.reload(), this.fixedCosts.reload(),
                 this.preferences.reload(), this.logService.reload(),
             ]);
-            this.monthlyData = await this.loadData();
+            const monthlyData = await this.loadData();
+            if (!canApply()) return false;
+            this.monthlyData = monthlyData;
             this.multiMonthEntries$.next(this.monthlyData);
             const month = formatDateToYYYYMM(this.selectedActiveDate);
             ++this.selection;
@@ -175,6 +189,7 @@ export class DataService {
             this.processedSingleMonthEntries$.next(this.monthlyData[month] ?? this.calculateMonth([], month, '-'));
             this.dataSaved$.next(true);
             this.driveRefresh.next();
+            return true;
         });
         this.inputSaveQueue = operation.catch(() => {});
         return operation;
@@ -185,7 +200,7 @@ export class DataService {
     
         // Check if it's the user's first time
         // Welcome navigation can update preferences while the first query is in flight.
-        const showDemo = this.isFirstTimeUser() || this.isOldVersion();
+        const showDemo = !webRuntime() && (this.isFirstTimeUser() || this.isOldVersion());
         this.monthlyData=await this.loadData();
         if (!Object.keys(this.monthlyData).length && showDemo) {
             console.log('First time user or outdated app version. Processing demo data.');
@@ -257,7 +272,10 @@ export class DataService {
     async saveMonthDraft(userDefinedLinks: UserDefinedLink[], month: string, options: { demo?: boolean, showSnackbarWhenDone?: boolean, emitObservable?: boolean } = { demo: false, showSnackbarWhenDone: false, emitObservable: true }) {
         const entries=structuredClone(userDefinedLinks);
         const history=this.logService.pendingFor(month);
-        const operation=this.inputSaveQueue.then(()=>this.commitMonthDraft(entries,month,options,history));
+        const operation = this.inputSaveQueue.then(() => {
+            if (!options.demo) webRuntime()?.assertDraftCurrent(month);
+            return this.commitMonthDraft(entries, month, options, history);
+        });
         this.inputSaveQueue=operation.catch(()=>{});
         return operation.then(result=>{this.failedDrafts.delete(month);return result;},error=>{this.failedDrafts.set(month,entries);throw error;});
     }
@@ -268,6 +286,8 @@ export class DataService {
          * This line below will set it to true if it's not provided.
          */
         const { demo = false, showSnackbarWhenDone = false, emitObservable = true } = options;
+        const originalDraft = userDefinedLinks;
+        const draftAtStart = webRuntime()?.draft(month);
         userDefinedLinks = this.categories.clearMissingSources(userDefinedLinks);
 
         /** Sanitise logs on process month data. This is to remove invalid logs (Items ID has been changed, or item has been deleted). */
@@ -355,6 +375,7 @@ export class DataService {
             this.multiMonthEntries$.next(Object.fromEntries(Object.entries(updatedMonths).filter(([,value])=>value.rawInput.length || value.envelopes?.length)));
             this.dataSaved$.next(true);
         }
+        if (!this.isDemo()) webRuntime()?.finishDraft(month, originalDraft, draftAtStart);
         this.monthlyData=updatedMonths;
         if (this.isDemo()) this.multiMonthEntries$.next(updatedMonths);
         if (emitObservable) this.processedSingleMonthEntries$.next(data);

@@ -4,8 +4,8 @@ const { mkdtempSync, rmSync, writeFileSync } = require('node:fs');
 const { tmpdir } = require('node:os');
 const { join } = require('node:path');
 const { setTimeout: delay } = require('node:timers/promises');
-const { openDatabase } = require('../../electron/database');
-const { createDriveSync, snapshotTip } = require('../../electron/drive-sync');
+const { openDatabase } = require('../../features/database/database');
+const { createDriveSync, snapshotTip } = require('../../features/drive-sync/sync');
 const { DriveError, googleDrive } = require('../../electron/google-drive');
 
 function fakeDrive() {
@@ -505,4 +505,32 @@ test('Drive transport paginates app-data metadata and uploads the original JSON 
   assert.deepEqual(pages, [null, 'next']);
   assert.equal(snapshotTip(list).fileId, id);
   assert.equal(await drive.download(account, id), text);
+});
+
+test('a configured desktop writer sends every upload to the shared coordinator', async t => {
+  const previous = process.env.EASY_SANKEY_WRITER_ORIGIN;
+  process.env.EASY_SANKEY_WRITER_ORIGIN = 'https://sankey.example.test';
+  t.after(() => {
+    if (previous === undefined) delete process.env.EASY_SANKEY_WRITER_ORIGIN;
+    else process.env.EASY_SANKEY_WRITER_ORIGIN = previous;
+  });
+  const directory = mkdtempSync(join(tmpdir(), 'sankey-writer-test-'));
+  t.after(() => rmSync(directory, { recursive: true, force: true }));
+  writeFileSync(join(directory, 'google-oauth.json'), JSON.stringify({
+    installed: { client_id: 'test-client', client_secret: 'test-secret' },
+  }));
+  const account = { accountId: 'verified-account', clientId: 'test-client', refreshToken: 'test-refresh' };
+  const upload = { id: 'snapshot', fileId: 'drive-file', parent: null, text: '{}' };
+  t.mock.method(globalThis, 'fetch', async (input, options) => {
+    const url = new URL(input);
+    if (url.hostname === 'oauth2.googleapis.com') {
+      return Response.json({ access_token: 'test-access', expires_in: 3600 });
+    }
+    assert.equal(url.href, 'https://sankey.example.test/api/desktop/upload');
+    assert.equal(options.headers.Authorization, 'Bearer test-access');
+    const body = JSON.parse(options.body);
+    assert.deepEqual(body, { snapshot: upload, replace: false, accountId: account.accountId });
+    return new Response(null, { status: 204 });
+  });
+  await googleDrive({ directory }).upload(account, upload, false);
 });

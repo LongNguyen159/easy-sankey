@@ -16,10 +16,11 @@ stored as JSON. JSON is only a file/transport format for legacy data and backups
 | --- | --- |
 | `prisma/schema.prisma` | Models, columns, relations and indexes. Prisma generates the database client. |
 | `prisma/migrations/` | Committed schema changes, applied on startup. |
-| `electron/database.js` | ORM queries, domain transactions and connection lifecycle. |
-| `electron/migrations.js` | Apply committed migrations offline, with checksum checks and rollback. |
-| `electron/import-export.js` | Validate/convert released LocalStorage and backup data into relational rows and file DTOs. |
-| `electron/api.ts` | The typed operations the UI may call. |
+| `features/database/database.js` | ORM queries, domain transactions and connection lifecycle. |
+| `features/database/migrations.js` | Apply committed migrations offline, with checksum checks and rollback. |
+| `features/backup/import-export.js` | Validate/convert released LocalStorage and backup data into relational rows and file DTOs. |
+| `features/database/operations.ts` | Shared database operations and typed client contract. |
+| `electron/api.ts` | Compose shared and desktop-only operations for IPC. |
 | `electron/ipc.js` | Register those operations and check the calling window/frame. |
 | `electron/preload.ts` | Expose a small typed bridge to Angular. |
 | `src/app/data/database.ts` | Frontend API types, startup connection and write sequencing. |

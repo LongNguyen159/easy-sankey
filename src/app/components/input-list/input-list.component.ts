@@ -1,3 +1,5 @@
+import { SyncStatusService } from '../../services/sync-status.service';
+import { webRuntime } from '../../data/web-runtime';
 import { MatCheckboxModule } from '@angular/material/checkbox';
 import { EnvelopeDialogComponent } from '../dialogs/envelope-dialog/envelope-dialog.component';
 import {SettingsService} from '../../services/settings.service';
@@ -269,7 +271,10 @@ export class InputListComponent extends BasePageComponent implements OnInit, OnD
    * or process the form values before doing something.
    */
   hasChanges: boolean = false;
-  readonly entrySaveStatus = signal<'' | 'Saved'>('');
+  readonly web = webRuntime;
+  private readonly entrySaveStatus = signal<'' | 'Saved'>('');
+  protected readonly syncStatus = inject(SyncStatusService);
+  readonly editorStatus = computed(() => this.syncStatus.editorStatus(this.entrySaveStatus()));
   
   /** Flag to check for duplicate names. True if detected duplicates */
   hasDuplicates: boolean = false;
@@ -324,7 +329,7 @@ export class InputListComponent extends BasePageComponent implements OnInit, OnD
     ).subscribe(() => {
       if (this.revealedEntry()) this.revealedEntry.set(null);
     });
-    this.unregisterEditor=this.dataService.registerEditor(()=>this.flushPendingEdits());
+    this.unregisterEditor=this.dataService.registerEditor(() => this.flushPendingEdits(), () => !this.hasChanges && !this.linkForm.dirty);
     /** Retrieve fixed costs from local storage */
     this.fixedLinks = this.dataService.retrieveFixCostsLinks()
 
@@ -347,9 +352,11 @@ export class InputListComponent extends BasePageComponent implements OnInit, OnD
       this.taxNodeExists = this._hasTaxNode(data.rawInput);
 
       /** Populate links with predefined data */
-      this.populateInputFields(data)
+      const draft = this.web()?.draft<UserDefinedLink>(data.month);
+      this.populateInputFields(draft ? { ...data, rawInput: draft } : data);
       this.savedFormValues = this.linkArray.getRawValue() as UserDefinedLink[];
-      this.hasChanges = false;
+      this.hasChanges = !!draft;
+      if (draft) this.web()?.storeDraft(data.month, this.linkArray.value);
       this.linkForm.markAsPristine();
       this.entrySaveStatus.set(data.lastUpdated && data.lastUpdated !== '-' ? 'Saved' : '');
       // IPC completion can happen outside Angular's event handlers. Publish only
@@ -380,6 +387,7 @@ export class InputListComponent extends BasePageComponent implements OnInit, OnD
   protected updateSavedFormValuesOnFormChanges() {
     this.savedFormValues = this.linkArray.getRawValue() as UserDefinedLink[];
     this.hasChanges = true;
+    if (this.dataMonth) this.web()?.storeDraft(this.dataMonth, this.linkArray.value);
     this.entrySaveStatus.set('');
   }
 
@@ -659,7 +667,7 @@ export class InputListComponent extends BasePageComponent implements OnInit, OnD
           this.restoreSelectedMonth();
           return;
         }
-        await this.processMonthBeforeMonthChanges(this.dataMonth, this.linkArray.getRawValue() as UserDefinedLink[]);
+        await this.processMonthBeforeMonthChanges(this.dataMonth, (this.web() ? this.linkArray.value : this.linkArray.getRawValue()) as UserDefinedLink[]);
         this.hasChanges = false;
       }
       if (request !== this.monthRequest || this.destroyRef.destroyed) return;
@@ -1265,7 +1273,7 @@ export class InputListComponent extends BasePageComponent implements OnInit, OnD
     if (!this.linkForm.valid) return;
     // Persist without rebuilding the editor, preserving focus and draft row state.
     const entries = this.savedFormValues;
-    const saved = await this.dataService.saveMonthDraft(entries, this.dataMonth, { emitObservable: false });
+    const saved = await this.dataService.saveMonthDraft(this.web() ? this.linkArray.value : entries, this.dataMonth, { emitObservable: false });
     if (saved && entries === this.savedFormValues) this.entrySaveStatus.set('Saved');
   }
 
@@ -1502,11 +1510,11 @@ export class InputListComponent extends BasePageComponent implements OnInit, OnD
   //#endregion
 
   // Submit form and emit the data (to parent component or a service)
-  async onSubmit(): Promise<void> {
+  async onSubmit() {
     if (!this.linkForm.valid || !/^\d{4}-(0[1-9]|1[0-2])$/.test(this.dataMonth)) return;
 
     const formData: UserDefinedLink[] = this.linkForm.value.links;
-    await this.dataService.saveMonthDraft(formData, this.dataMonth);
+    return this.dataService.saveMonthDraft(formData, this.dataMonth);
   }
 
   protected suggestEntryNames(input: HTMLInputElement, event: Event): void {
@@ -1591,7 +1599,13 @@ export class InputListComponent extends BasePageComponent implements OnInit, OnD
   async flushPendingEdits():Promise<boolean> {
     if(!this.hasChanges && !this.linkForm.dirty)return true;
     if(!this.linkForm.valid){this.uiService.showSnackBar('Correct the current entries before leaving.');return false;}
-    try {await this.onSubmit();this.hasChanges=false;this.linkForm.markAsPristine();return true;}
+    try {
+      const result = await this.onSubmit();
+      if (this.web() && (!result || this.web()?.draft(this.dataMonth))) return false;
+      this.hasChanges = false;
+      this.linkForm.markAsPristine();
+      return true;
+    }
     catch {this.uiService.showSnackBar('Could not save your edits. They have been retained.');return false;}
   }
   override async ngOnDestroy(): Promise<void> {

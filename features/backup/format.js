@@ -1,6 +1,6 @@
 const { createHash } = require('node:crypto');
 const { isDeepStrictEqual } = require('node:util');
-const defaults = require('./default-categories.json');
+const defaults = require('../database/default-categories.json');
 
 const deviceKeys = ['themeSettings', 'entryView', 'fixCostSort'];
 

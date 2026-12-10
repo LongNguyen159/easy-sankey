@@ -11,10 +11,19 @@
                 {{ backLabel }}
             </button>
         }
-        @if (syncWarning(); as warning) {
-            <button type="button" class="app-navbar-sync-warning" [title]="warning.message"
-                    [attr.aria-label]="warning.label + '. Open Google Drive settings'"
-                    (click)="$event.stopPropagation(); dialogService.openSettingsDialog('drive')">{{ warning.label }}</button>
+        @let chip = syncChip();
+        @if (chip?.opensSettings) {
+            <button type="button" class="app-navbar-status app-navbar-sync-warning"
+                    [class.app-navbar-status-error]="chip?.tone === 'error'"
+                    [class.app-navbar-status-warning]="chip?.tone === 'warning'" [title]="chip?.message ?? ''"
+                    [attr.aria-label]="chip?.label + '. Open Google Drive settings'"
+                    (click)="$event.stopPropagation(); dialogService.openSettingsDialog('drive')">{{ chip?.label }}</button>
+        } @else {
+            <span role="status" [class.app-navbar-status]="chip"
+                  [class.app-navbar-status-success]="chip?.tone === 'success'"
+                  [class.app-navbar-status-warning]="chip?.tone === 'warning'"
+                  [class.app-navbar-status-error]="chip?.tone === 'error'"
+                  [title]="chip?.message ?? ''">{{ chip?.label }}</span>
         }
         <!-- @if (showLogo) {
             <div class="app-navbar-logo max-[36rem]:hidden!">
@@ -90,7 +99,19 @@
                 <mat-icon fontSet="material-symbols-outlined">settings</mat-icon>
                 <span>Settings</span>
             </button>
-        
+
+            @if (web(); as runtime) {
+                <button mat-menu-item (click)="confirmSignOut()">
+                    <mat-icon fontSet="material-symbols-outlined">logout</mat-icon>
+                    <span class="app-navbar-sign-out-label">
+                        <span>Sign out</span>
+                        @if (runtime.email(); as email) {
+                            <small>{{ email }}</small>
+                        }
+                    </span>
+                </button>
+            }
+
             <!-- Help and Features trigger button for nested menu -->
             <button mat-menu-item [matMenuTriggerFor]="helpAndFeatures" class="flex flex-row justify-center items-center gap-2 z-50">
                 <mat-icon fontSet="material-symbols-outlined">menu</mat-icon>

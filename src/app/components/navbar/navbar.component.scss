@@ -54,20 +54,48 @@
     justify-self: start;
 }
 
-.app-navbar-sync-warning {
-    cursor: pointer;
-    flex-shrink: 0;
+.app-navbar-status {
+    display: inline-flex;
+    align-items: center;
     border-radius: 9999px;
-    padding: 0.25rem 0.5rem;
+    padding: 0.3rem 0.625rem;
     font-size: 0.75rem;
     font-weight: 600;
     line-height: 1.25;
-    background: #fef0b3;
-    color: #594000;
+    background: var(--app-surface-container-highest);
+    color: var(--mat-sys-on-surface-variant);
+}
 
-    .app-navbar-dark & {
-        background: #594400;
-        color: #ffeda5;
+.app-navbar-sync-warning {
+    cursor: pointer;
+    flex-shrink: 0;
+}
+
+.app-navbar-status-success {
+    background: light-dark(#dcefe1, #244732);
+    color: light-dark(#1d512e, #c0ebcb);
+}
+
+.app-navbar-status-warning {
+    background: light-dark(#fef0b3, #594400);
+    color: light-dark(#594000, #ffeda5);
+}
+
+.app-navbar-status-error {
+    background: var(--mat-sys-error-container);
+    color: var(--mat-sys-on-error-container);
+}
+
+.app-navbar-sign-out-label {
+    display: grid;
+    gap: 0.125rem;
+    padding-block: 0.375rem;
+    line-height: 1.25;
+
+    small {
+        color: var(--mat-sys-on-surface-variant);
+        font-size: 0.75rem;
+        overflow-wrap: anywhere;
     }
 }
 

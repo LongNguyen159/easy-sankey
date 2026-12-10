@@ -393,3 +393,22 @@ html :is(.mat-mdc-select-panel, .mat-mdc-autocomplete-panel)
     -webkit-text-security: disc;
   }
 }
+
+.web-sync-notice a,
+.web-sync-notice button {
+  text-decoration: underline;
+  margin-inline-end: 1rem;
+}
+
+.web-sync-notice {
+  position: fixed;
+  inset: auto 1rem 1rem;
+  z-index: 1100;
+  max-width: 46rem;
+  margin-inline: auto;
+  padding: .8rem 1rem;
+  border-radius: .75rem;
+  background: light-dark(#eef3ff, #293447);
+  color: light-dark(#172648, #eff4ff);
+  box-shadow: 0 2px 12px #0003;
+}

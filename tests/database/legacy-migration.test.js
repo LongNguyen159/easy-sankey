@@ -3,7 +3,7 @@ const assert = require("node:assert/strict");
 const { mkdtempSync, rmSync, unlinkSync } = require("node:fs");
 const { join } = require("node:path");
 const { tmpdir } = require("node:os");
-const { openDatabase } = require("../../electron/database");
+const { openDatabase } = require("../../features/database/database");
 async function fixture(run) {
   const dir = mkdtempSync(join(tmpdir(), "legacy-"));
   let store;

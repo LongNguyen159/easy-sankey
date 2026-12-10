@@ -1,1 +1,27 @@
 <router-outlet></router-outlet>
+
+@if (web(); as runtime) {
+  @if (runtime.notice(); as notice) {
+    <div class="web-sync-notice" role="status">
+      {{ notice }}
+      @if (runtime.status()?.recoveryAvailable && runtime.status()?.writable) {
+        <button type="button" (click)="runtime.syncNow('recreate')">Recreate Drive backup</button>
+      }
+      @if (runtime.status()?.phase === 'auth') {
+        <a href="/oauth/login">Reconnect Google Drive</a>
+      }
+      @if (runtime.status()?.pending) {
+        <button type="button" (click)="runtime.exportBackup()">Export full JSON backup</button>
+        @if (runtime.status()?.conflictSnapshot) {
+          <button type="button" (click)="runtime.syncNow('download')">Load Drive backup</button>
+        } @else if (runtime.status()?.writable && !runtime.status()?.recoveryAvailable && runtime.status()?.phase !== 'auth') {
+          <button type="button" (click)="runtime.syncNow()">Retry sync</button>
+        }
+      }
+      @if (runtime.reviewRequired()) {
+        <a href="/" target="_blank" rel="noopener">Open latest copy</a>
+        <button type="button" (click)="runtime.discardDraft()">Discard draft and reload</button>
+      }
+    </div>
+  }
+}

@@ -1,6 +1,6 @@
 # Database API
 
-The live typed contract is `electron/api.ts`. Calls are asynchronous and available
+The shared typed contract is `features/database/operations.ts`. Electron adds desktop commands in `electron/api.ts`. Calls are asynchronous and available
 as `window.electronAPI.database`, or through `DATABASE_CLIENT` in Angular. The
 Electron build bundles the contract into the main/preload code automatically.
 No generated client registry or manually duplicated method interface is needed.

@@ -57,8 +57,11 @@
           <div class="settings-drive-details" aria-live="polite">
             <p class="settings-label">
               @switch (status.phase) {
-                @case ('disconnected') { Drive disconnected }
-                @case ('synced') { Synced automatically }
+                @case ('disconnected') { Google Drive disconnected }
+                @case ('synced') {
+                  <img class="settings-drive-logo" src="./assets/google-drive-logo.png" width="20" height="20" alt="">
+                  Synced automatically
+                }
                 @default { {{ status.message }} }
               }
             </p>
@@ -77,8 +80,10 @@
           <div class="settings-actions">
             @if (status.phase === 'disconnected' || status.phase === 'auth' || status.phase === 'config' ||
                 (!status.email && status.phase !== 'connecting')) {
-              <button mat-flat-button [disabled]="busy" (click)="driveAction('connect')">
-                {{ status.phase === 'auth' || status.email ? 'Reconnect' : 'Connect Google Drive' }}
+              @let connectLabel = status.phase === 'auth' || status.email ? 'Reconnect Google Drive' : 'Connect Google Drive';
+              <button mat-stroked-button [disabled]="busy" [title]="connectLabel" (click)="driveAction('connect')">
+                <img class="settings-drive-logo" src="./assets/google-drive-logo.png" width="20" height="20" alt="">
+                {{ connectLabel }}
               </button>
             } @else if (canReview) {
               <button mat-flat-button [disabled]="busy" (click)="driveAction('review')">Review changes</button>

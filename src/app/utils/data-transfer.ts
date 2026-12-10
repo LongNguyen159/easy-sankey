@@ -1,5 +1,5 @@
 import {BudgetEnvelope,ExpenseCategoryDetails,UserDefinedLink} from '../components/models';
-import {envelopes as validateEnvelopes,canonical,entries as validateEntries,sourceData} from '../../../electron/import-export';
+import {envelopes as validateEnvelopes,canonical,entries as validateEntries,sourceData} from '../../../features/backup/import-export';
 
 type JsonObject=Record<string,unknown>;
 function readTransfer(text:string,type:'full'|'month'):JsonObject {

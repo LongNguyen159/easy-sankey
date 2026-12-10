@@ -2,7 +2,7 @@ import { Component, inject, signal } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MAT_DIALOG_DATA, MatDialog, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
 import { MatRadioModule } from '@angular/material/radio';
-import type { DriveStatus } from '../../../../../electron/api';
+import type { DriveStatus } from '../../../../../features/drive-sync/status';
 
 @Component({
   selector: 'app-drive-attention-dialog',
