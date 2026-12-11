@@ -33,3 +33,16 @@ No domain purchase needed. Tailscale gives the server a private HTTPS URL.
 | Bring the deployment down | `docker compose down` |
 | Follow logs | `make web-logs` |
 | Show status | `docker compose ps` |
+
+## Automatic updates on the Pi
+
+1. In the deployment folder, run `pwd` to get its full path. If GHCR is private, use `sudo docker login ghcr.io -u YOUR_GITHUB_USERNAME` with your read token so the scheduled job can pull.
+2. Run `sudo crontab -e` and add this line. Replace `/home/pi/easy-sankey` with the path from `pwd`.
+
+   ```cron
+   */15 * * * * cd /home/pi/easy-sankey && /usr/bin/docker compose up -d web >> /var/log/easy-sankey-update.log 2>&1
+   ```
+
+3. Publish with `make web-publish` on your Mac. With the Pi tracking `latest`, it checks GHCR every 15 minutes and applies a new image automatically. For a test deployment tracking `web-test`, publish with `make web-publish-test`.
+
+To keep the app stopped for maintenance, remove or comment out the cron line before running `docker compose down`.

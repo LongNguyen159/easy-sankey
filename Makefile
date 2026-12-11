@@ -28,3 +28,6 @@ web-stop:
 
 web-logs:
 	docker compose logs -f web
+
+pi-update:
+	ssh admin@192.168.188.187 'cd /home/admin/easy-sankey && docker compose up -d web'
