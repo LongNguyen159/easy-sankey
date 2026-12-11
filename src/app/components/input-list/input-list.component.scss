@@ -195,7 +195,7 @@ app-input-list .entry-sticky-header {
 
 .entry-clipboard-name {
   display: inline-block;
-  max-width: min(34ch, 55vw);
+  max-width: min(34ch, 55dvw);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;

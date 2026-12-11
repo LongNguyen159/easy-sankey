@@ -4,7 +4,7 @@ main {
   display: grid;
   min-height: 100dvh;
   place-items: center;
-  padding: clamp(1rem, 5vw, 3rem);
+  padding: clamp(1rem, 5dvw, 3rem);
   background:
     radial-gradient(ellipse at 18% 12%, light-dark(#dce9ff, #253249), transparent 60%),
     radial-gradient(ellipse at 85% 85%, light-dark(#dcefe9, #1d3834), transparent 58%),
@@ -23,7 +23,7 @@ mat-card {
   ));
 
   mat-card-content {
-    padding: clamp(1.5rem, 6vw, 3rem);
+    padding: clamp(1.5rem, 6dvw, 3rem);
   }
 }
 
@@ -35,7 +35,7 @@ mat-card {
 h1 {
   margin: 0;
   color: var(--mat-sys-on-surface);
-  font-size: clamp(2rem, 7vw, 2.75rem);
+  font-size: clamp(2rem, 7dvw, 2.75rem);
   font-weight: 650;
   line-height: 1.1;
   letter-spacing: -0.035em;

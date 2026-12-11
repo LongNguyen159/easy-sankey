@@ -1,5 +1,6 @@
 import { afterNextRender, ChangeDetectionStrategy, Component, computed, effect, ElementRef, inject, Injector, Input, OnChanges, OnInit, SimpleChanges, signal, viewChild, ViewEncapsulation } from '@angular/core';
 import { MatMenuModule } from '@angular/material/menu';
+import { MatCardModule } from '@angular/material/card';
 import { MatButtonModule } from '@angular/material/button';
 import { CommonModule } from '@angular/common';
 import { MatIconModule } from '@angular/material/icon';
@@ -7,7 +8,12 @@ import {MatChipsModule} from '@angular/material/chips';
 import { MatDividerModule } from '@angular/material/divider';
 import { DataService } from '../../services/data.service';
 import { DifferenceItem, MonthlyData, SingleMonthData, TreeNode } from '../../components/models';
-import { takeUntil } from 'rxjs';
+import { map, takeUntil } from 'rxjs';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { ActivatedRoute } from '@angular/router';
+import { CategoryService } from '../../services/category.service';
+import { MobileLayoutService } from '../../services/mobile-layout.service';
+import { MobileEntryService } from '../../services/mobile-entry.service';
 import { BasePageComponent } from '../../base-components/base-page/base-page.component';
 import { NavbarComponent } from "../../components/navbar/navbar.component";
 import { ColorService } from '../../services/color.service';
@@ -28,13 +34,13 @@ import { MatTooltipModule } from '@angular/material/tooltip';
 @Component({
     selector: 'app-main-page',
     imports: [SankeyChartComponent, IncomeDistributionChartComponent,
-        MatButtonModule, CommonModule, MatIconModule, MatMenuModule, MatDividerModule,
+        MatButtonModule, MatCardModule, CommonModule, MatIconModule, MatMenuModule, MatDividerModule,
         NavbarComponent, MonthPickerComponent,
         MatChipsModule, BudgetRadarChartComponent,
         MatSlideToggleModule, FormsModule,
         MatTooltipModule],
     templateUrl: './main-page.component.html',
-    styleUrl: './main-page.component.scss',
+    styleUrls: ['./main-page.component.scss', './main-page-mobile.scss'],
     encapsulation: ViewEncapsulation.None,
     changeDetection: ChangeDetectionStrategy.Eager
 })
@@ -50,6 +56,17 @@ export class MainPageComponent extends BasePageComponent implements OnInit, OnCh
   dialogService = inject(DialogsService)
 
   private readonly dialog = inject(MatDialog);
+
+  protected readonly mobile = inject(MobileLayoutService).active;
+  protected readonly mobileEntries = inject(MobileEntryService);
+  protected readonly categories = inject(CategoryService);
+  protected readonly showSankey = toSignal(inject(ActivatedRoute).queryParamMap.pipe(
+    map(params => params.get('view') === 'sankey'),
+  ), { initialValue: false });
+  protected readonly recentEntries = computed(() => {
+    const entries = this.monthData()?.rawInput ?? [];
+    return this.dataService.isDemo() ? [] : [...entries].sort((a, b) => (b.lastEditedAt ?? 0) - (a.lastEditedAt ?? 0));
+  });
 
   protected readonly currencyService = inject(CurrencyService);
   private readonly monthData = signal<SingleMonthData>(undefined!);
@@ -167,10 +184,15 @@ export class MainPageComponent extends BasePageComponent implements OnInit, OnCh
     })).filter(envelope => envelope.spent > 0);
   });
 
+  protected openChartEntry(id: string): void {
+    if (this.mobile()) void this.mobileEntries.edit(this.entriesOfOneMonth.month, id);
+    else this.dialogService.openInputListDialog(id);
+  }
+
   protected manageBudgets(): void {
     const data = this.monthData();
     if (!data?.month) return;
-    this.dialog.open(EnvelopeDialogComponent, {data, width: '44rem', maxWidth: '95vw'});
+    this.dialog.open(EnvelopeDialogComponent, {data, width: '44rem', maxWidth: '95dvw'});
   }
 
 

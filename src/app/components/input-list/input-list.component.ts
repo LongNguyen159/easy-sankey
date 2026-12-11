@@ -457,7 +457,7 @@ export class InputListComponent extends BasePageComponent implements OnInit, OnD
       if (!data?.month) return;
       const ids = row ? [row.get('id')?.value] : [...this.selectedEntryIds];
       const result = await firstValueFrom(this.dialog.open(EnvelopeDialogComponent, {
-        data: {...data, createEnvelope: true}, width: '44rem', maxWidth: '95vw',
+        data: {...data, createEnvelope: true}, width: '44rem', maxWidth: '95dvw',
       }).afterClosed());
       if (this.destroyRef.destroyed || data.month !== this.dataMonth) return;
       this.bulkBusy.set(false);
@@ -526,7 +526,7 @@ export class InputListComponent extends BasePageComponent implements OnInit, OnD
     const data = this.singleMonthData();
     if (!data?.month) return;
     this.finishEditing();
-    this.dialog.open(EnvelopeDialogComponent, {data, width: '44rem', maxWidth: '95vw'});
+    this.dialog.open(EnvelopeDialogComponent, {data, width: '44rem', maxWidth: '95dvw'});
   }
 
   protected _createLinkGroup(link?: UserDefinedLink, initialType: EntryType | '' = ''): FormGroup {

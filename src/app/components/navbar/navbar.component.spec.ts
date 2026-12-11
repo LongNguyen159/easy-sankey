@@ -1,5 +1,8 @@
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { DatePipe } from '@angular/common';
+import { signal } from '@angular/core';
+import { MobileLayoutService } from '../../services/mobile-layout.service';
+import { MobileEntryService } from '../../services/mobile-entry.service';
 import { provideRouter, Router } from '@angular/router';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { testDatabase } from '../../testing/database';
@@ -14,11 +17,13 @@ describe('NavbarComponent', () => {
   let component: NavbarComponent;
   let fixture: ComponentFixture<NavbarComponent>;
   let database: ReturnType<typeof testDatabase>;
+  const mobile = signal(false);
 
   beforeEach(async () => {
+    mobile.set(false);
     database = testDatabase();
     await TestBed.configureTestingModule({
-      providers: [DatePipe, provideNoopAnimations(), provideRouter([]), { provide: MAT_DIALOG_DATA, useValue: {} }, { provide: MatDialogRef, useValue: { close: () => {} } }, ...database.providers],
+      providers: [{ provide: MobileLayoutService, useValue: { active: mobile } }, DatePipe, provideNoopAnimations(), provideRouter([]), { provide: MAT_DIALOG_DATA, useValue: {} }, { provide: MatDialogRef, useValue: { close: () => {} } }, ...database.providers],
       imports: [NavbarComponent]
     })
     .compileComponents();
@@ -68,6 +73,75 @@ describe('NavbarComponent', () => {
     await fixture.whenStable();
     expect(selectMonth).toHaveBeenCalledOnceWith('2027-01');
     expect(openEditor).toHaveBeenCalledOnceWith('coffee');
+  });
+
+  it('opens the compact editor from mobile search using the result month and ID', async () => {
+    mobile.set(true);
+    spyOn(database.api.entries, 'search').and.resolveTo([
+      { month: '2000-01', id: 'coffee', name: 'Coffee', amount: 4, categoryId: null },
+    ]);
+    const edit = spyOn(TestBed.inject(MobileEntryService), 'edit').and.resolveTo();
+    fixture.autoDetectChanges();
+    await fixture.whenStable();
+    const host: HTMLElement = fixture.nativeElement;
+    const dialog = host.querySelector<HTMLDialogElement>('dialog')!;
+    const input = dialog.querySelector<HTMLInputElement>('input')!;
+    const trigger = host.querySelector<HTMLButtonElement>('.app-mobile-tab-bar button[aria-label="Search all entries"]')!;
+    const rootTop = document.documentElement.style.top;
+    expect(dialog.open).toBeFalse();
+    trigger.click();
+    expect(dialog.open).toBeTrue();
+    expect(document.activeElement).toBe(input);
+    expect(document.documentElement.style.top).toBe(rootTop);
+    input.value = 'coffee';
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    await new Promise(resolve => setTimeout(resolve, 220));
+    await fixture.whenStable();
+
+    const option = dialog.querySelector<HTMLButtonElement>('.app-mobile-search-result');
+    expect(option?.textContent).toContain('Jan 2000');
+    option?.click();
+    await fixture.whenStable();
+    expect(dialog.open).toBeFalse();
+    expect(document.activeElement).toBe(trigger);
+    expect(edit).toHaveBeenCalledOnceWith('2000-01', 'coffee');
+  });
+
+  it('moves only the search panel with the visual viewport and restores its position on dismissal', () => {
+    mobile.set(true);
+    fixture.detectChanges();
+    const viewport = window.visualViewport!;
+    const height = spyOnProperty(viewport, 'height').and.returnValue(window.innerHeight);
+    const offset = spyOnProperty(viewport, 'offsetTop').and.returnValue(0);
+    const host: HTMLElement = fixture.nativeElement;
+    const dialog = host.querySelector<HTMLDialogElement>('dialog')!;
+    const trigger = host.querySelector<HTMLButtonElement>('.app-mobile-tab-bar button[aria-label="Search all entries"]')!;
+    const toolbarTop = trigger.getBoundingClientRect().top;
+    trigger.click();
+    expect(dialog.style.getPropertyValue('--search-viewport-bottom')).toBe('0px');
+
+    height.and.returnValue(window.innerHeight - 300);
+    offset.and.returnValue(60);
+    viewport.dispatchEvent(new Event('resize'));
+    expect(dialog.style.getPropertyValue('--search-viewport-bottom')).toBe('240px');
+    expect(trigger.getBoundingClientRect().top).toBe(toolbarTop);
+
+    height.and.returnValue(window.innerHeight);
+    offset.and.returnValue(0);
+    viewport.dispatchEvent(new Event('scroll'));
+    expect(dialog.style.getPropertyValue('--search-viewport-bottom')).toBe('0px');
+
+    dialog.querySelector<HTMLButtonElement>('[aria-label="Close search"]')!.click();
+    expect(dialog.open).toBeFalse();
+    expect(document.activeElement).toBe(trigger);
+    const button = trigger.getBoundingClientRect();
+    expect(trigger.contains(document.elementFromPoint(button.x + button.width / 2, button.y + button.height / 2))).toBeTrue();
+
+    trigger.click();
+    expect(dialog.open).toBeTrue();
+    dialog.click();
+    expect(dialog.open).toBeFalse();
+    expect(document.activeElement).toBe(trigger);
   });
 
   it('preserves navbar height through modal scroll restoration and page size changes', () => {

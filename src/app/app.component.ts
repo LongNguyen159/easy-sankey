@@ -14,6 +14,7 @@ import { MatDialog } from '@angular/material/dialog';
 import { DriveAttentionDialogComponent } from './components/dialogs/drive-attention-dialog/drive-attention-dialog.component';
 import { WebDriveConflictDialogComponent } from './components/dialogs/drive-attention-dialog/web-drive-conflict-dialog.component';
 import { UiService } from './services/ui.service';
+import { MobileLayoutService } from './services/mobile-layout.service';
 
 declare const SHOW_WHATS_NEW: boolean;
 
@@ -21,6 +22,7 @@ declare const SHOW_WHATS_NEW: boolean;
     selector: 'app-root',
     host: {
         '[class.mac-title-bar]': 'usesMacTitleBar',
+        '[class.app-mobile-layout]': 'mobile()',
     },
     imports: [RouterOutlet, MatMenuModule, MatIconModule, MatButtonModule, RouterModule
     ],
@@ -30,6 +32,7 @@ declare const SHOW_WHATS_NEW: boolean;
 })
 export class AppComponent implements OnInit {
   protected readonly usesMacTitleBar = window.electronAPI?.usesMacTitleBar === true;
+  protected readonly mobile = inject(MobileLayoutService).active;
   private readonly preferences = inject(SettingsService);
   private readonly sessionStore = inject(SessionStore);
   private readonly dialog = inject(MatDialog);
@@ -68,11 +71,7 @@ export class AppComponent implements OnInit {
 
   protected openWebDriveConflict() {
     const runtime = this.web();
-    if (!runtime || this.dialog.getDialogById('web-drive-conflict')) return;
-    this.dialog.open(WebDriveConflictDialogComponent, {
-      id: 'web-drive-conflict', data: runtime, width: '56rem',
-      maxWidth: 'calc(100vw - 32px)', autoFocus: 'dialog', disableClose: true,
-    });
+    if (runtime) WebDriveConflictDialogComponent.open(this.dialog, runtime);
   }
 
   async ngOnInit(): Promise<void> {

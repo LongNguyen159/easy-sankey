@@ -1,7 +1,7 @@
 import { DriveChangesComponent } from './drive-changes.component';
 import { Component, computed, effect, inject, signal, viewChild } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
-import { MAT_DIALOG_DATA, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
+import { MAT_DIALOG_DATA, MatDialog, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
 import type { WebRuntime } from '../../../data/web-runtime';
 
 @Component({
@@ -41,6 +41,15 @@ import type { WebRuntime } from '../../../data/web-runtime';
   `,
 })
 export class WebDriveConflictDialogComponent {
+  static open(dialog: MatDialog, runtime: WebRuntime): void {
+    const id = 'web-drive-conflict';
+    if (dialog.getDialogById(id)) return;
+    dialog.open(WebDriveConflictDialogComponent, {
+      id, data: runtime, width: '56rem',
+      maxWidth: 'calc(100dvw - 32px)', autoFocus: 'dialog', disableClose: true,
+    });
+  }
+
   protected readonly runtime = inject<WebRuntime>(MAT_DIALOG_DATA);
   private readonly changes = viewChild(DriveChangesComponent);
   private readonly latest = computed(() => {

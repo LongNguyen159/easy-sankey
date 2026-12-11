@@ -1,8 +1,6 @@
-<router-outlet></router-outlet>
-
 @if (web(); as runtime) {
   @if (runtime.notice(); as notice) {
-    <div class="web-sync-notice" role="status">
+    <div id="web-sync-notice" class="web-sync-notice" role="status" tabindex="-1">
       {{ notice }}
       @if (runtime.status()?.recoveryAvailable && runtime.status()?.writable) {
         <button type="button" (click)="runtime.syncNow('recreate')">Recreate Drive backup</button>
@@ -24,3 +22,5 @@
     </div>
   }
 }
+
+<router-outlet></router-outlet>

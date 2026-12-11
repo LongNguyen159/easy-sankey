@@ -33,7 +33,7 @@ export interface FeaturePreview {
   styles: `
     :host {
       display: grid;
-      gap: clamp(2.5rem, 8vw, 7rem);
+      gap: clamp(2.5rem, 8dvw, 7rem);
       width: min(100%, 1240px);
     }
 
@@ -42,7 +42,7 @@ export interface FeaturePreview {
       grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
       grid-template-areas: "copy image";
       align-items: center;
-      gap: clamp(1rem, 4vw, 3rem);
+      gap: clamp(1rem, 4dvw, 3rem);
     }
 
     .feature-card.text-only .feature-copy {

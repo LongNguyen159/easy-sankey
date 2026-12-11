@@ -2,7 +2,7 @@ import { webRuntime } from '../../../data/web-runtime';
 import { GlassSwitchBarDirective } from '../../../base-components/glass-switch-bar.directive';
 import {DATABASE_CLIENT} from '../../../data/database';
 import { SessionStore } from '../../../services/session.service';
-import { Component, computed, DestroyRef, ElementRef, inject, OnInit, signal, viewChild, ChangeDetectionStrategy } from '@angular/core';
+import { Component, computed, DestroyRef, ElementRef, inject, OnInit, signal, viewChild, ChangeDetectionStrategy, TemplateRef } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
 import { MAT_DIALOG_DATA, MatDialog, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
@@ -67,7 +67,7 @@ export class SettingsDialogComponent implements OnInit{
   readonly driveStatus = signal<DriveStatus | undefined>(undefined);
   readonly driveBusy = signal(false);
   private readonly destroyRef = inject(DestroyRef);
-  private readonly data = inject<{ section?: 'drive' }>(MAT_DIALOG_DATA, { optional: true });
+  protected readonly data = inject<{ section?: 'drive'; navigation?: TemplateRef<unknown> }>(MAT_DIALOG_DATA, { optional: true });
   private readonly driveSection = viewChild('driveSection', { read: ElementRef<HTMLElement> });
 
   private async refreshDriveStatus(): Promise<void> {
@@ -90,7 +90,7 @@ export class SettingsDialogComponent implements OnInit{
           message: 'This device will stop syncing. Its data and the Drive backup will still be available.',
           confirmLabel: 'Disconnect',
           cancelLabel: 'Cancel',
-        }, 'min(30rem, 90vw)', 'auto'));
+        }, 'min(30rem, 90dvw)', 'auto'));
         if (confirmed) await this.drive.disconnect();
       } else if (action === 'export' && id) {
         await this.drive.export({ id });
@@ -192,7 +192,7 @@ export class SettingsDialogComponent implements OnInit{
         confirmLabel: 'Replace all data',
         confirmColor: 'warn',
         cancelLabel: 'Cancel'
-      }, 'min(30rem, 90vw)', 'auto'));
+      }, 'min(30rem, 90dvw)', 'auto'));
       if (!confirmed) return;
 
       try {

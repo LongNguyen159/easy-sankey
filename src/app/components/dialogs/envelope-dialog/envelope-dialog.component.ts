@@ -168,7 +168,7 @@ export class EnvelopeDialogComponent {
     this.dialog.open<EnvelopeDialogComponent, typeof this.data, BudgetEnvelope>(EnvelopeDialogComponent, {
       data: {...this.data, envelopes: this.rows.getRawValue(), createEnvelope: 'draft'},
       width: '32rem',
-      maxWidth: '95vw',
+      maxWidth: '95dvw',
     }).afterClosed().pipe(takeUntilDestroyed(this.destroyRef)).subscribe(budget => {
       if (!budget) return;
       this.rows.push(this.group(budget));

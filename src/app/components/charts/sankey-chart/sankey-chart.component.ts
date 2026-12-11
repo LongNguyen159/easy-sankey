@@ -48,7 +48,7 @@ export class SankeyChartComponent extends BaseChartComponent implements OnChange
 
 
   /** Chart Configs input */
-  @Input() chartHeight: string = '75vh'
+  @Input() chartHeight: string = '75dvh'
   @Input() orientation: 'horizontal' | 'vertical' = 'horizontal'
   @Input() showTooltip: boolean = true
   @Input() allowInteractiveEdit: boolean = true

@@ -64,7 +64,7 @@ export class DriveAttentionDialogComponent {
       id: 'drive-attention',
       data: status,
       width: this.canChooseCopy(status) ? '56rem' : '30rem',
-      maxWidth: 'calc(100vw - 32px)',
+      maxWidth: 'calc(100dvw - 32px)',
       autoFocus: 'dialog',
       disableClose: true,
     });

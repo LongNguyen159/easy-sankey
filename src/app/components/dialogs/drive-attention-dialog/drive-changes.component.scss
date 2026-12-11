@@ -15,7 +15,7 @@
     align-items: center;
     gap: 10px;
     min-height: 48px;
-    padding: 12px clamp(1rem, 3vw, 1.5rem);
+    padding: 12px clamp(1rem, 3dvw, 1.5rem);
     cursor: pointer;
     font-weight: 600;
     list-style: none;
@@ -69,7 +69,7 @@
   th,
   td {
     overflow-wrap: anywhere;
-    padding: 12px clamp(1rem, 3vw, 1.5rem);
+    padding: 12px clamp(1rem, 3dvw, 1.5rem);
     vertical-align: top;
     text-align: start !important;
     border-top: 1px solid color-mix(in srgb, var(--mat-sys-outline-variant), transparent 45%);

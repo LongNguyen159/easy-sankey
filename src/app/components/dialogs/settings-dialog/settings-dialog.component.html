@@ -6,6 +6,12 @@
 </header>
 
 <mat-dialog-content class="settings-content">
+  @if (data?.navigation; as navigation) {
+    <nav class="settings-card settings-actions" aria-label="App navigation">
+      <ng-container *ngTemplateOutlet="navigation" />
+    </nav>
+  }
+
   <div class="settings-preferences">
     <section class="settings-card" aria-labelledby="settings-appearance-label">
       <h3 id="settings-appearance-label" class="settings-card-title">

@@ -77,7 +77,7 @@ import { UiService } from '../../services/ui.service';
     h2 { margin:0; font-size:1rem; font-weight:600; overflow-wrap:anywhere; }
     .monthly-limit { margin:0; display:flex; flex-wrap:wrap; align-items:baseline; gap:.25rem; }
     .monthly-limit strong {
-      font-size:clamp(1.75rem, 4vw, 2.25rem); font-weight:700; line-height:1.1;
+      font-size:clamp(1.75rem, 4dvw, 2.25rem); font-weight:700; line-height:1.1;
       font-variant-numeric:tabular-nums; overflow-wrap:anywhere;
     }
     .monthly-limit span, .schedule { font-size:.875rem; color:var(--mat-sys-on-surface-variant); }
@@ -119,7 +119,7 @@ export class GlobalEnvelopeManagerComponent implements OnInit {
   }
 
   protected openEditor(budget: BudgetEnvelope | null = null): void {
-    this.dialog.open(RecurringBudgetDialogComponent, {data:budget, width:'32rem', maxWidth:'95vw'});
+    this.dialog.open(RecurringBudgetDialogComponent, {data:budget, width:'32rem', maxWidth:'95dvw'});
   }
 
   protected remove(budget: BudgetEnvelope): void {

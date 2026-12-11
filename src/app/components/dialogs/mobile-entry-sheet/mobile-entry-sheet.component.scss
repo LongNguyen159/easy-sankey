@@ -1,0 +1,148 @@
+@use '@angular/material' as mat;
+
+:host {
+  display: block;
+}
+
+.entry-form {
+  display: flex;
+  flex-direction: column;
+  max-height: calc(var(--entry-viewport-height, 100dvh) - 0.75rem);
+}
+
+header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.75rem 1rem 0.5rem;
+
+  h2 {
+    padding: 0;
+    overflow-wrap: anywhere;
+
+    &::before {
+      display: none;
+    }
+  }
+
+  p {
+    color: var(--mat-sys-on-surface-variant);
+    margin: 0;
+  }
+}
+
+.entry-heading {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  min-inline-size: 0;
+
+  mat-form-field {
+    inline-size: 100%;
+  }
+}
+
+header button {
+  flex-shrink: 0;
+}
+
+mat-dialog-content {
+  overscroll-behavior: contain;
+  max-height: none;
+  --mat-dialog-with-actions-content-padding: 0.5rem 1rem;
+}
+
+.entry-fields, .entry-details {
+  display: grid;
+  gap: 0.75rem;
+  min-inline-size: 0;
+}
+
+.entry-choice {
+  display: grid;
+  gap: 0.375rem;
+  font-weight: 500;
+}
+
+input[matInput] {
+  font-size: 1rem;
+}
+
+.entry-choice .entry-types {
+  inline-size: 100%;
+  flex-wrap: nowrap;
+
+  mat-button-toggle {
+    flex: 1 1 0;
+    min-inline-size: 0;
+  }
+}
+
+.entry-select {
+  display: flex;
+  align-items: center;
+  min-block-size: 3rem;
+  padding-inline: 0.875rem;
+}
+
+.entry-category-value {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  max-inline-size: 100%;
+  vertical-align: middle;
+
+  mat-icon {
+    flex-shrink: 0;
+  }
+
+  span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+}
+
+.entry-more.mat-expansion-panel {
+  background: var(--app-surface-container);
+  border-radius: var(--app-radius);
+  box-shadow: none;
+
+  mat-expansion-panel-header {
+    padding-inline: 1rem;
+  }
+}
+
+.entry-details button {
+  justify-self: start;
+  min-block-size: 2.75rem;
+}
+
+mat-dialog-actions {
+  display: grid;
+  gap: 0.25rem;
+  padding: 0.5rem 1rem max(0.75rem, env(safe-area-inset-bottom));
+
+  button {
+    min-height: 3rem;
+  }
+}
+
+.entry-error {
+  color: var(--mat-sys-error);
+  margin: 0;
+}
+
+.entry-form {
+  @include mat.form-field-overrides((
+    filled-container-color: var(--app-surface-container),
+    filled-active-indicator-height: 0px,
+    filled-focus-active-indicator-height: 0px,
+  ));
+
+  mat-form-field:focus-within {
+    border-radius: var(--app-radius-compact);
+    outline: 2px solid var(--mat-sys-primary);
+    outline-offset: -2px;
+  }
+}

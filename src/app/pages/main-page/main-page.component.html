@@ -1,7 +1,56 @@
 <div class="flex flex-col">
-  <app-navbar [showBackButton]="false" [searchPreferredMonth]="entriesOfOneMonth?.month">
-    <app-month-picker (monthSelected)="onMonthChanges($event)" [highlightedMonths]="highlightMonths()"></app-month-picker>
+  <app-navbar [showBackButton]="mobile() && showSankey()" backLink="/" backLabel="Back to entries"
+              [searchPreferredMonth]="mobile() ? undefined : entriesOfOneMonth?.month" [showMobileCenter]="false">
+    @if (!mobile()) {
+      <app-month-picker (monthSelected)="onMonthChanges($event)" [highlightedMonths]="highlightMonths()"></app-month-picker>
+    }
   </app-navbar>
+  @if (mobile() && !showSankey()) {
+    <main class="mobile-home">
+      <app-month-picker class="mobile-month-picker app-glass" (monthSelected)="onMonthChanges($event)" [highlightedMonths]="highlightMonths()" />
+      @if (entriesOfOneMonth?.month ? entriesOfOneMonth : undefined; as month) {
+        @let currency = currencyService.getSelectedCurrency();
+        <mat-card appearance="filled" class="mobile-month-summary">
+          <dl aria-label="Month summary">
+            <div>
+              <dt>Net income</dt>
+              <dd data-sensitive-data>{{ (dataService.isDemo() ? 0 : month.totalUsableIncome) | currency: currency }}</dd>
+            </div>
+            <div>
+              <dt>Expenses</dt>
+              <dd data-sensitive-data>{{ (dataService.isDemo() ? 0 : month.totalExpenses) | currency: currency }}</dd>
+            </div>
+          </dl>
+        </mat-card>
+        <h1>Recent entries</h1>
+        <ul class="mobile-recent-entries">
+          @for (entry of recentEntries(); track entry.id) {
+            <li>
+              <button mat-button disableRipple type="button" (click)="mobileEntries.edit(month.month, entry.id)">
+                <span class="mobile-entry-row">
+                  <span class="mobile-entry-description" data-sensitive-data>
+                    <strong>{{ entry.target }}</strong>
+                    <small>
+                      {{ entry.type | titlecase }}
+                      @if (categories.get(entry.source ?? ''); as category) { · {{ category.label }} }
+                    </small>
+                  </span>
+                  <span class="mobile-entry-amount" data-sensitive-data>{{ entry.value | currency: currency }}</span>
+                </span>
+              </button>
+            </li>
+          } @empty {
+            <li>No entries this month.</li>
+          }
+        </ul>
+      }
+    </main>
+  } @else if (entriesOfOneMonth) {
+  @if (mobile()) {
+    <div class="mobile-sankey-controls">
+      <app-month-picker class="mobile-month-picker app-glass" (monthSelected)="onMonthChanges($event)" [highlightedMonths]="highlightMonths()" />
+    </div>
+  }
   <div class="p-4 pt-0">
     <div [ngClass]="isVerticalLayout ? 'flex flex-col p-4' : 'grid grid-cols-2 gap-8 p-4'">
       <!-- CHART SECTION -->
@@ -35,7 +84,7 @@
           <app-sankey-chart
             [sankeyData]="entriesOfOneMonth.sankeyData"
             [entries]="entriesOfOneMonth.rawInput"
-            (entryClicked)="dialogService.openInputListDialog($event)"
+            (entryClicked)="openChartEntry($event)"
             [remainingBalance]="entriesOfOneMonth.remainingBalance"
             [savings]="entriesOfOneMonth.savings"
             [surplusAfterBudgets]="entriesOfOneMonth.surplusAfterBudgets"
@@ -132,4 +181,5 @@
       </div>
     </div>
   </div>
+  }
 </div>

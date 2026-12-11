@@ -1,3 +1,4 @@
+import type { TemplateRef } from '@angular/core';
 import type { MainPageDialogData } from '../components/dialogs/main-page-dialog/main-page-dialog.component';
 import { inject, Injectable } from '@angular/core';
 import { MatDialog } from '@angular/material/dialog';
@@ -23,14 +24,14 @@ export class DialogsService {
     this.dialog.open(DidYouKnowDialogComponent);
   }
 
-  openSettingsDialog(section?: 'drive') {
+  openSettingsDialog(section?: 'drive', navigation?: TemplateRef<unknown>) {
     if (this.dialog.getDialogById('settings')) return;
     this.dialog.open(SettingsDialogComponent, {
         id: 'settings',
         width: '45rem',
-        maxWidth: '98vw',
+        maxWidth: '98dvw',
         maxHeight: largeDialogMaxHeight,
-        data: { section },
+        data: { section, navigation },
         ...(section === 'drive' ? { autoFocus: '#settings-drive' } : {}),
     })
   }
@@ -39,9 +40,9 @@ export class DialogsService {
   openTrackerSelectorDialog() {
     const dialogRef = this.dialog.open(TrackerSelectorDialogComponent, {
       width: '75rem',
-      height: '83vh',
+      height: '83dvh',
       maxHeight: largeDialogMaxHeight,
-      maxWidth: '98vw',
+      maxWidth: '98dvw',
     })
 
     return dialogRef.afterClosed();
@@ -53,16 +54,16 @@ export class DialogsService {
   openTrackerDialog() {
     this.dialog.open(TrackerDialogComponent, {
       width: '75rem',
-      height: '83vh',
+      height: '83dvh',
       maxHeight: largeDialogMaxHeight,
-      maxWidth: '98vw',
+      maxWidth: '98dvw',
     })
   }
 
   openInsightsDialog() {
     this.dialog.open(InsightsDialogComponent, {
       width: '55rem',
-        maxWidth: '70vw',
+        maxWidth: '70dvw',
         height: '35rem',
         maxHeight: largeDialogMaxHeight,
     })
@@ -77,7 +78,7 @@ export class DialogsService {
       data,
       width: '75rem',
       height: '90dvh',
-      maxWidth: 'calc(100vw - 32px)',
+      maxWidth: 'calc(100dvw - 32px)',
       maxHeight: largeDialogMaxHeight,
     });
   }
@@ -89,9 +90,9 @@ export class DialogsService {
           panelClass: 'app-entry-editor-panel',
           // exitAnimationDuration: 0,
           width: '75rem',
-          height: '83vh',
+          height: '83dvh',
           maxHeight: largeDialogMaxHeight,
-          maxWidth: '90vw',
+          maxWidth: '90dvw',
           disableClose: false
       });
   }

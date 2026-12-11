@@ -249,3 +249,51 @@ describe('web Drive refresh with an open editor', () => {
     subscription.unsubscribe();
   });
 });
+
+describe('compact entry saves', () => {
+  it('inserts a retry once and uses the latest month when another entry was saved', async () => {
+    const fake = testDatabase();
+    const month = '2026-12';
+    const groceries = { id: 'food', target: 'Groceries', value: 12.5, type: EntryType.Expense };
+    const salary = { id: 'salary', target: 'Salary', value: 500, type: EntryType.Income };
+    const lunch = { id: 'lunch', target: 'Lunch', value: 8, type: EntryType.Expense };
+    const create = jasmine.createSpy().and.callFake(async ({ entry }: { entry: typeof lunch }) => {
+      const current = fake.months.get(month)!;
+      current.entries.push(entry);
+      return { value: entry };
+    });
+    fake.api.entries.create = create;
+    TestBed.configureTestingModule({ providers: [...fake.providers, DatePipe] });
+    const data = TestBed.inject(DataService);
+
+    await Promise.all([data.saveSingleEntry(month, groceries), data.saveSingleEntry(month, groceries)]);
+    const stored = fake.months.get(month)!;
+    stored.entries.push(salary); // A change written after the first save, outside this DataService.
+    await data.saveSingleEntry(month, lunch);
+    expect(create).toHaveBeenCalledOnceWith({ month, entry: lunch });
+    expect(stored.entries).toEqual([groceries, salary, lunch]);
+    expect(data.monthlyData[month].rawInput).toEqual([groceries, salary, lunch]);
+
+    await expectAsync(data.saveSingleEntry(month, { ...lunch, id: 'duplicate', target: 'lunch' }))
+      .toBeRejectedWithError('An entry with this name already exists in this month.');
+    expect(create).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps the original revision check and reports an unconfirmed update', async () => {
+    const fake = testDatabase();
+    const month = '2026-11';
+    const entry = { id: 'lunch', target: 'Lunch', value: 8, type: EntryType.Expense, isFixCost: true, lastEditedAt: 1 };
+    await fake.api.months.save({ month, entries: [entry], lastUpdated: '-' });
+    const update = jasmine.createSpy().and.resolveTo({ value: null });
+    fake.api.entries.update = update;
+    TestBed.configureTestingModule({ providers: [...fake.providers, DatePipe] });
+    const data = TestBed.inject(DataService);
+    await expectAsync(data.saveSingleEntry(month, { ...entry, value: 10 }, entry))
+      .toBeRejectedWithError('The entry could not be saved. Try again.');
+    expect(update).toHaveBeenCalledOnceWith({
+      month, id: entry.id, expected: entry,
+      changes: { target: 'Lunch', value: 10, type: EntryType.Expense, source: undefined, envelopeId: undefined },
+    });
+    expect(data.monthlyData[month].rawInput).toEqual([entry]);
+  });
+});

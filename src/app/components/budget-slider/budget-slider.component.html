@@ -42,7 +42,7 @@
             @if (essentialSliders) {
                 <p class="text-base mb-4 mt-2" [ngClass]="colorService.isDarkMode() ? 'text-neutral-400!' : 'text-gray-500' ">Selected: <span data-sensitive-data>{{ essentialSliders.length }}</span></p>
             }
-            <div class="max-h-[60vh] overflow-auto">
+            <div class="max-h-[60dvh] overflow-auto">
                 <mat-selection-list #essentialCategoryList (selectionChange)="onEssentialCategoriesChange($event)">
                     @for (category of allCategories; track $index) {
                         <mat-list-option [togglePosition]="'before'" [value]="category" [selected]="essentialCategories.includes(category)">
@@ -72,7 +72,7 @@
             <mat-step>
             <ng-template matStepLabel>Essential Categories Adjustment</ng-template>
             <p class="my-4">Based on historical data, here are your average monthly expenses on the essential categories:</p>
-            <div class="flex flex-row gap-2 flex-wrap max-h-[70vh] overflow-auto">
+            <div class="flex flex-row gap-2 flex-wrap max-h-[70dvh] overflow-auto">
     
                 <!-- Essential Categories Input -->
                 @if (essentialSliders.length == 0) {
@@ -120,7 +120,7 @@
             @if (categoriesToInclude) {
                 <p class="text-base mb-4 mt-2" [ngClass]="colorService.isDarkMode() ? 'text-neutral-400!' : 'text-gray-500' ">Selected: <span data-sensitive-data>{{ categoriesToInclude.length }}</span></p>
             }
-            <div class="max-h-[60vh] overflow-auto">
+            <div class="max-h-[60dvh] overflow-auto">
                 <mat-selection-list #nonEssentialCategoryList (selectionChange)="onNonEssentialCategoriesChange($event)">
                     @for (category of nonEssentialCategories; track category) {
                         <mat-list-option [togglePosition]="'before'" [value]="category" [selected]="visibleSlidersName.includes(category)">
@@ -364,7 +364,7 @@
                         <span class="text-center" [ngClass]="colorService.isDarkMode() ? 'text-neutral-400!' : 'text-gray-500' ">No categories selected. Click 'Open Planner' to select desired categories</span>
                     </div>
                 }
-                <div class="grid grid-cols-2 gap-x-10 w-full max-h-[70vh] overflow-auto">
+                <div class="grid grid-cols-2 gap-x-10 w-full max-h-[70dvh] overflow-auto">
                     @for (slider of visibleSliders; track slider.name) {
                         <div class="flex flex-col">
                             <div class="flex flex-row items-center gap-2">
@@ -434,7 +434,7 @@
                 <!-- Lazy Load Content with @if render -->
                 @if (panelOpenState()) {
                     <!-- Hidden Sliders (The remaining sliders) -->
-                    <div class="grid grid-cols-2 gap-x-10 max-h-[70vh] overflow-auto mt-6">
+                    <div class="grid grid-cols-2 gap-x-10 max-h-[70dvh] overflow-auto mt-6">
                         @for (slider of hiddenSliders; track slider.name) {
                             <div class="flex flex-col">
                                 <div class="flex flex-row items-center gap-2">

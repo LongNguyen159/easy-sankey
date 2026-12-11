@@ -1,8 +1,13 @@
 import { firstValueFrom } from 'rxjs';
 import { webRuntime } from '../../data/web-runtime';
-import { Component, DestroyRef, inject, Input, ChangeDetectionStrategy, OnDestroy, signal, ElementRef, viewChild, afterNextRender, Renderer2 } from '@angular/core';
+import { Component, DestroyRef, effect, inject, Input, ChangeDetectionStrategy, OnDestroy, signal, ElementRef, viewChild, afterNextRender, Renderer2 } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
+import { MobileLayoutService } from '../../services/mobile-layout.service';
+import { MobileEntryService } from '../../services/mobile-entry.service';
+import { MobileViewportService } from '../../services/mobile-viewport.service';
+import { EntrySearchResult } from '../../data/database';
+import { formatDateToYYYYMM } from '../../utils/utils';
 import { MatMenuModule } from '@angular/material/menu';
 import { MatAutocompleteOrigin } from '@angular/material/autocomplete';
 import { Router, RouterModule } from '@angular/router';
@@ -23,7 +28,8 @@ const collapseDistance = 64;
     host: {
       class: 'navbar app-navbar-host',
       '[style.--navbar-collapse]': 'navbarCollapse()',
-      '[class.app-navbar-actions-hidden]': 'navbarCollapse() >= 0.5',
+      '[class.app-navbar-actions-hidden]': '!mobile() && navbarCollapse() >= 0.5',
+      '[class.app-navbar-mobile]': 'mobile()',
       '(window:scroll)': 'onScroll()',
     },
     imports: [MatMenuModule, MatIconModule, MatButtonModule, RouterModule,
@@ -35,6 +41,47 @@ const collapseDistance = 64;
 export class NavbarComponent implements OnDestroy {
   private readonly navbarSurface = viewChild<ElementRef<HTMLElement>>('navbarSurface');
   protected readonly web = webRuntime;
+  protected readonly mobile = inject(MobileLayoutService).active;
+  private readonly mobileViewport = inject(MobileViewportService);
+  private readonly mobileSearchButton = viewChild<unknown, ElementRef<HTMLButtonElement>>('mobileSearchButton', { read: ElementRef });
+  private readonly mobileSearchDialog = viewChild<ElementRef<HTMLDialogElement>>('mobileSearchDialog');
+  private readonly mobileSearch = viewChild<NavbarSearchComponent>('mobileSearch');
+  private stopWatchingSearchViewport?: () => void;
+  protected readonly mobileEntries = inject(MobileEntryService);
+  protected readonly currentMonth = signal(formatDateToYYYYMM(new Date()));
+
+  protected openMobileSearch(): void {
+    const dialog = this.mobileSearchDialog()?.nativeElement;
+    if (!dialog || dialog.open) return;
+
+    this.currentMonth.set(formatDateToYYYYMM(new Date()));
+    this.stopWatchingSearchViewport = this.mobileViewport.watch((height, bottom) => {
+      dialog.style.setProperty('--search-viewport-height', height);
+      dialog.style.setProperty('--search-viewport-bottom', `${bottom}px`);
+    });
+    // Let the dialog focus its close button first, then focus the input in the original tap.
+    dialog.showModal();
+    this.mobileSearch()?.focusInput();
+  }
+
+  protected closeMobileSearch(): void {
+    this.mobileSearch()?.resetQuery();
+    this.stopWatchingSearchViewport?.();
+    this.stopWatchingSearchViewport = undefined;
+    this.mobileSearchDialog()?.nativeElement.close();
+    this.mobileSearchButton()?.nativeElement.focus({ preventScroll: true });
+  }
+
+  protected selectMobileSearch(entry: EntrySearchResult): void {
+    this.closeMobileSearch();
+    void this.mobileEntries.edit(entry.month, entry.id);
+  }
+
+  protected activateSyncStatus(): void {
+    if (this.syncChip()?.opensSettings) this.dialogService.openSettingsDialog('drive');
+    else this.document.getElementById('web-sync-notice')?.focus();
+  }
+
   protected readonly syncChip = inject(SyncStatusService).indicator;
 
   protected async confirmSignOut(): Promise<void> {
@@ -50,7 +97,7 @@ export class NavbarComponent implements OnDestroy {
       confirmLabel: hasDrafts ? 'Discard drafts and sign out' : 'Sign out',
       confirmColor: 'warn',
       cancelLabel: hasDrafts ? 'Stay signed in' : 'Cancel',
-    }, 'min(26rem, calc(100vw - 2rem))', 'auto'));
+    }, 'min(26rem, calc(100dvw - 2rem))', 'auto'));
 
     if (!confirmed) return;
     try {
@@ -66,6 +113,11 @@ export class NavbarComponent implements OnDestroy {
   constructor() {
     const destroyRef = inject(DestroyRef);
     const renderer = inject(Renderer2);
+    effect(() => {
+      if (this.mobile()) return;
+      this.stopWatchingSearchViewport?.();
+      this.stopWatchingSearchViewport = undefined;
+    });
     afterNextRender(() => {
       const surface = this.navbarSurface()?.nativeElement;
       if (!surface) return;
@@ -124,6 +176,7 @@ export class NavbarComponent implements OnDestroy {
   }
 
   ngOnDestroy(): void {
+    this.stopWatchingSearchViewport?.();
     this.cancelExpansion();
     this.resizeObserver?.disconnect();
   }
@@ -135,6 +188,7 @@ export class NavbarComponent implements OnDestroy {
   }
 
   protected onScroll(): void {
+    if (this.mobile()) return;
     const root = this.document.documentElement;
     // CDK temporarily fixes the document in place while a modal locks scrolling.
     if (root.classList.contains('cdk-global-scrollblock')) return;
@@ -164,6 +218,7 @@ export class NavbarComponent implements OnDestroy {
   @Input() showStorage: boolean = true;
   @Input() showHighlights: boolean = true;
   @Input() searchPreferredMonth?: string;
+  @Input() showMobileCenter = true;
 
   @Input() backLink: string = '';
   @Input() backLabel: string = 'Back';

@@ -412,3 +412,49 @@ html :is(.mat-mdc-select-panel, .mat-mdc-autocomplete-panel)
   color: light-dark(#172648, #eff4ff);
   box-shadow: 0 2px 12px #0003;
 }
+
+.app-mobile-entry-panel .mat-mdc-dialog-surface {
+  border-radius: var(--app-radius-large) var(--app-radius-large) 0 0;
+  transform: none;
+}
+
+.app-mobile-layout {
+  .web-sync-notice {
+    position: relative;
+    inset: auto;
+    margin: max(0.5rem, env(safe-area-inset-top)) 0.75rem 0.5rem;
+  }
+}
+
+body:has(.app-mobile-layout) {
+  .centered-menu.mat-mdc-menu-panel {
+    max-width: calc(100dvw - 1rem) !important;
+  }
+
+  .centered-menu app-month-calendar {
+    max-width: calc(100dvw - 3rem);
+  }
+}
+
+.app-mobile-entry-panel .entry-types > mat-button-toggle > .mat-button-toggle-button {
+  inline-size: 100%;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .app-mobile-entry-panel .mat-mdc-dialog-surface {
+    animation: mobile-entry-in 280ms cubic-bezier(0.2, 0.75, 0.2, 1) backwards;
+  }
+
+  .app-mobile-entry-panel .mdc-dialog--closing .mat-mdc-dialog-surface {
+    animation: mobile-entry-out 180ms ease-in both;
+  }
+
+  @keyframes mobile-entry-in {
+    from { translate: 0 2rem; }
+    to { translate: 0 0; }
+  }
+
+  @keyframes mobile-entry-out {
+    to { translate: 0 2rem; }
+  }
+}

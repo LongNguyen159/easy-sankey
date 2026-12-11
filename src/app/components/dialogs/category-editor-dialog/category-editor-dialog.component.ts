@@ -16,7 +16,7 @@ import { createCategoryIconSearch } from './category-icon-search';
 
 export const CATEGORY_EDITOR_DIALOG_SIZE = {
   width: '850px',
-  maxWidth: 'calc(100vw - 24px)',
+  maxWidth: 'calc(100dvw - 24px)',
   maxHeight: '85dvh',
 } satisfies MatDialogConfig;
 

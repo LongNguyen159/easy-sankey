@@ -837,7 +837,7 @@ export class StorageManagerComponent extends BasePageComponent implements OnInit
       this.getMonthsDetails(selection.month, categoryId);
       return;
     }
-    this.dialog.open(template, { data: { ...selection, categoryId }, width: '900px', maxWidth: '95vw' });
+    this.dialog.open(template, { data: { ...selection, categoryId }, width: '900px', maxWidth: '95dvw' });
   }
 
   /** This function is used to get details of the corresponding month. It opens the main page dialog.

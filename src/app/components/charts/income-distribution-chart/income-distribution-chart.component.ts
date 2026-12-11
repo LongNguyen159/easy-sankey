@@ -56,7 +56,7 @@ export class IncomeDistributionChartComponent extends BaseChartComponent impleme
   @Input() totalExpenses: number = -1
   @Input() totalIncome: number = -1
 
-  @Input() chartHeight: string = '70vh'
+  @Input() chartHeight: string = '70dvh'
 
   @ViewChild('chartContent') private chartContent?: ElementRef<HTMLElement>;
   private chartFade?: Animation;

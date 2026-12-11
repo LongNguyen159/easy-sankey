@@ -1,5 +1,22 @@
 <!-- Navbar -->
 <div #navbarSurface class="app-navbar relative" [class.app-navbar-dark]="colorService.isDarkMode()">
+    @if (mobile()) {
+        <button mat-icon-button disableRipple type="button" class="app-navbar-island app-navbar-mobile-menu"
+                aria-label="Open menu" [matMenuTriggerFor]="mobileNavigation">
+            <mat-icon fontSet="material-symbols-outlined">menu</mat-icon>
+        </button>
+        @if (showBackButton || syncChip()) {
+            <div class="app-navbar-mobile-start flex flex-row items-center gap-2">
+                @if (showBackButton) {
+                    <button mat-icon-button disableRipple type="button" class="app-navbar-island app-navbar-mobile-back"
+                            [attr.aria-label]="backLabel" [title]="backLabel" (click)="navigateBack()">
+                        <mat-icon fontSet="material-symbols-outlined">arrow_back_ios</mat-icon>
+                    </button>
+                }
+                <ng-container *ngTemplateOutlet="navbarSyncStatus" />
+            </div>
+        }
+    } @else {
     <div class="app-navbar-drag-surface" aria-hidden="true"></div>
     <button mat-icon-button type="button" class="app-navbar-expand" aria-label="Expand toolbar">
         <mat-icon>expand_more</mat-icon>
@@ -11,20 +28,7 @@
                 {{ backLabel }}
             </button>
         }
-        @let chip = syncChip();
-        @if (chip?.opensSettings) {
-            <button type="button" class="app-navbar-status app-navbar-sync-warning"
-                    [class.app-navbar-status-error]="chip?.tone === 'error'"
-                    [class.app-navbar-status-warning]="chip?.tone === 'warning'" [title]="chip?.message ?? ''"
-                    [attr.aria-label]="chip?.label + '. Open Google Drive settings'"
-                    (click)="$event.stopPropagation(); dialogService.openSettingsDialog('drive')">{{ chip?.label }}</button>
-        } @else {
-            <span role="status" [class.app-navbar-status]="chip"
-                  [class.app-navbar-status-success]="chip?.tone === 'success'"
-                  [class.app-navbar-status-warning]="chip?.tone === 'warning'"
-                  [class.app-navbar-status-error]="chip?.tone === 'error'"
-                  [title]="chip?.message ?? ''">{{ chip?.label }}</span>
-        }
+        <ng-container *ngTemplateOutlet="navbarSyncStatus" />
         <!-- @if (showLogo) {
             <div class="app-navbar-logo max-[36rem]:hidden!">
                 <h1 class="m-0! whitespace-nowrap text-lg font-bold"
@@ -35,10 +39,12 @@
         } -->
     </div>
 
-    <div class="app-navbar-center app-navbar-island">
+    }
+    <div class="app-navbar-center app-navbar-island" [class.app-navbar-center-hidden]="mobile() && !showMobileCenter">
         <ng-content></ng-content>
     </div>
 
+    @if (!mobile()) {
     <div class="app-navbar-end flex items-center gap-2" matAutocompleteOrigin #searchOrigin="matAutocompleteOrigin">
         <app-navbar-search class="block w-44 min-w-0 max-[50rem]:w-32 max-[34rem]:w-24"
             [preferredMonth]="searchPreferredMonth" [origin]="searchOrigin" />
@@ -154,5 +160,116 @@
             <mat-icon fontSet="material-symbols-outlined">more_vert</mat-icon>
         </button>
         
-    </div> 
+    </div>
+    }
+
 </div>
+
+
+<ng-template #navbarSyncStatus>
+    @if (syncChip(); as chip) {
+        @if (chip.opensSettings || (mobile() && web()?.notice())) {
+            <button type="button" class="app-navbar-status app-navbar-sync-warning"
+                    [class.app-navbar-status-error]="chip.tone === 'error'"
+                    [class.app-navbar-status-warning]="chip.tone === 'warning'"
+                    [title]="chip.message ?? ''"
+                    [attr.aria-label]="chip.label + (chip.opensSettings ? '. Open Google Drive settings' : '. Show sync notice')"
+                    (click)="$event.stopPropagation(); activateSyncStatus()">{{ chip.label }}</button>
+        } @else {
+            <span role="status" class="app-navbar-status"
+                  [class.app-navbar-status-success]="chip.tone === 'success'"
+                  [class.app-navbar-status-warning]="chip.tone === 'warning'"
+                  [class.app-navbar-status-error]="chip.tone === 'error'"
+                  [title]="chip.message ?? ''">{{ chip.label }}</span>
+        }
+    }
+</ng-template>
+
+@if (mobile()) {
+    <nav class="app-mobile-tab-bar app-glass" aria-label="Mobile toolbar">
+        <button #mobileSearchButton mat-icon-button disableRipple type="button" aria-label="Search all entries"
+                aria-haspopup="dialog" (click)="openMobileSearch()">
+            <mat-icon fontSet="material-symbols-outlined">search</mat-icon>
+        </button>
+        <button mat-icon-button disableRipple type="button" class="mobile-add-entry"
+                aria-label="Add entry" aria-haspopup="dialog" (click)="mobileEntries.add()">
+            <mat-icon fontSet="material-symbols-outlined">add</mat-icon>
+        </button>
+        <button mat-icon-button disableRipple type="button" aria-label="Settings"
+                aria-haspopup="dialog" (click)="dialogService.openSettingsDialog(undefined, web() ? mobileSettingsLinks : undefined)">
+            <mat-icon fontSet="material-symbols-outlined">settings</mat-icon>
+        </button>
+    </nav>
+    <dialog #mobileSearchDialog class="app-mobile-search-panel" aria-label="Global entry search"
+            (cancel)="$event.preventDefault(); closeMobileSearch()"
+            (click)="$event.target === mobileSearchDialog && closeMobileSearch()">
+        <app-navbar-search #mobileSearch [mobile]="true" [preferredMonth]="currentMonth()"
+                (entrySelected)="selectMobileSearch($event)">
+            <button mat-icon-button disableRipple type="button" class="app-mobile-search-cancel app-glass"
+                    aria-label="Close search" autofocus
+                    (mousedown)="$event.preventDefault()" (click)="closeMobileSearch()">
+                <mat-icon fontSet="material-symbols-outlined">close</mat-icon>
+            </button>
+        </app-navbar-search>
+    </dialog>
+}
+
+<mat-menu #mobileNavigation="matMenu" class="app-menu" xPosition="before">
+    <a mat-menu-item [routerLink]="RoutePath.MainPage"
+            [routerLinkActive]="colorService.isDarkMode() ? 'active-link-dark' : 'active-link-light'" ariaCurrentWhenActive="page" [routerLinkActiveOptions]="{exact: true}">
+        <mat-icon fontSet="material-symbols-outlined">home</mat-icon>
+        <span>Home</span>
+    </a>
+    <a mat-menu-item [routerLink]="RoutePath.MainPage" [queryParams]="{ view: 'sankey' }"
+            [routerLinkActive]="colorService.isDarkMode() ? 'active-link-dark' : 'active-link-light'" ariaCurrentWhenActive="page" [routerLinkActiveOptions]="{exact: true}">
+        <mat-icon fontSet="material-symbols-outlined">account_tree</mat-icon>
+        <span>Sankey</span>
+    </a>
+    @if (showStorage) {
+        <a mat-menu-item [routerLink]="RoutePath.FinanceManagerPage"
+            [routerLinkActive]="colorService.isDarkMode() ? 'active-link-dark' : 'active-link-light'" ariaCurrentWhenActive="page">
+            <mat-icon fontSet="material-symbols-outlined">monitoring</mat-icon>
+            <span>Finance Manager</span>
+        </a>
+        <a mat-menu-item [routerLink]="RoutePath.BudgetsPage"
+            [routerLinkActive]="colorService.isDarkMode() ? 'active-link-dark' : 'active-link-light'" ariaCurrentWhenActive="page">
+            <mat-icon fontSet="material-symbols-outlined">savings</mat-icon>
+            <span>Budgets</span>
+        </a>
+        <a mat-menu-item [routerLink]="RoutePath.FixCostsPage"
+            [routerLinkActive]="colorService.isDarkMode() ? 'active-link-dark' : 'active-link-light'" ariaCurrentWhenActive="page">
+            <mat-icon fontSet="material-symbols-outlined">event_repeat</mat-icon>
+            <span>Monthly Recurring</span>
+        </a>
+        <a mat-menu-item [routerLink]="RoutePath.CategoriesPage"
+            [routerLinkActive]="colorService.isDarkMode() ? 'active-link-dark' : 'active-link-light'" ariaCurrentWhenActive="page">
+            <mat-icon fontSet="material-symbols-outlined">category</mat-icon>
+            <span>Categories</span>
+        </a>
+    }
+    @if (showOpenDocs || showUpdates || showHighlights) {
+        <hr class="mx-3 my-1 border-0 border-t border-current opacity-20">
+        <button mat-menu-item type="button" [matMenuTriggerFor]="mobileNavigationMore">More</button>
+    }
+</mat-menu>
+
+<mat-menu #mobileNavigationMore="matMenu" class="app-menu">
+    @if (showOpenDocs) {
+        <a mat-menu-item [routerLink]="RoutePath.Docs"
+            [routerLinkActive]="colorService.isDarkMode() ? 'active-link-dark' : 'active-link-light'" ariaCurrentWhenActive="page">How to use?</a>
+    }
+    @if (showUpdates) {
+        <a mat-menu-item [routerLink]="RoutePath.WhatsNewPage"
+            [routerLinkActive]="colorService.isDarkMode() ? 'active-link-dark' : 'active-link-light'" ariaCurrentWhenActive="page">What's New</a>
+    }
+    @if (showHighlights) {
+        <a mat-menu-item [routerLink]="RoutePath.HighlightedFeaturesPage"
+            [routerLinkActive]="colorService.isDarkMode() ? 'active-link-dark' : 'active-link-light'" ariaCurrentWhenActive="page">View Features</a>
+    }
+</mat-menu>
+
+<ng-template #mobileSettingsLinks>
+    @if (web()) {
+        <button mat-button type="button" (click)="confirmSignOut()">Sign out</button>
+    }
+</ng-template>

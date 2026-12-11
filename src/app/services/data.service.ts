@@ -399,6 +399,87 @@ export class DataService {
         return data;
     }
 
+    async readEntry(month: string, id: string): Promise<UserDefinedLink | null> {
+      await this.ready;
+      return this.database.api.entries.get({ month, id });
+    }
+
+    async saveSingleEntry(month: string, entry: UserDefinedLink, original?: UserDefinedLink): Promise<void> {
+      await this.ready;
+      if (!await this.flushEdits()) throw new Error('Save or correct the other open editor before continuing.');
+
+      const operation = this.inputSaveQueue.then(async () => {
+        const saved = await this.database.command(async () => {
+          const web = webRuntime();
+          web?.assertDraftCurrent(month);
+          if (web?.draft(month) || this.failedDrafts.has(month)) {
+            throw new Error('Open Edit input for this month and resolve its pending changes before saving.');
+          }
+
+          const source = await this.database.api.months.get(month);
+          const entries = source?.entries ?? [];
+          const current = entries.find(item => item.id === entry.id);
+          const { id, target, type, value, source: category, envelopeId } = entry;
+          // A previous attempt can have committed before the view could refresh.
+          const sameValues = current && current.target === entry.target && current.type === entry.type
+            && current.value === entry.value && (current.source || '') === (entry.source || '')
+            && (current.envelopeId || null) === (entry.envelopeId || null);
+          if (sameValues) return source!;
+          if (original) {
+            if (!current) throw new Error('This entry was deleted. Close the form and reopen the month.');
+            const fields = Object.keys({ ...current, ...original }) as (keyof UserDefinedLink)[];
+            if (fields.some(field => current[field] !== original[field])) throw new Error('Entry changed.');
+          } else if (current) {
+            throw new Error('This entry was already saved. Reopen it from the entry list.');
+          }
+          if (!entry.target.trim() || this.nonAllowedNames.includes(entry.target)) {
+            throw new Error('Choose a name that is not reserved.');
+          }
+          if (!Number.isFinite(entry.value) || entry.value < 0) throw new Error('Enter a valid amount.');
+          if (this.checkDuplicateNames([...entries.filter(item => item.id !== id), entry])) {
+            throw new Error('An entry with this name already exists in this month.');
+          }
+          if (entry.type === EntryType.Tax && entries.some(item => item.id !== id && item.type === EntryType.Tax)) {
+            throw new Error('This month already has a tax entry.');
+          }
+
+          if (envelopeId && !source?.envelopes?.some(budget => budget.id === envelopeId)) {
+            const globals = await this.database.api.envelopes.listGlobal();
+            if (!globals.some(budget => budget.id === envelopeId && (!budget.startsIn || budget.startsIn <= month))) {
+              throw new Error('Missing envelope for this month.');
+            }
+          }
+
+          if (!source) {
+            return (await this.database.api.months.save({
+              month, entries: [entry], lastUpdated: new Date().toISOString(), expectedRevision: null,
+            })).value;
+          }
+          const result = original
+            ? await this.database.api.entries.update({
+              month, id, changes: { target, type, value, source: category, envelopeId }, expected: original,
+            })
+            : await this.database.api.entries.create({ month, entry });
+          if (!result.value) throw new Error('The entry could not be saved. Try again.');
+          const updated = await this.database.api.months.get(month);
+          if (!updated) throw new Error('The saved month could not be loaded. Try again.');
+          return updated;
+        });
+
+        this.sources.set(month, saved);
+        const data = this.project(saved);
+        this.monthlyData = { ...this.monthlyData, [month]: data };
+        this.multiMonthEntries$.next(this.monthlyData);
+        if (this.processedSingleMonthEntries$.value.month === month) {
+          this.isDemo.set(false);
+          this.processedSingleMonthEntries$.next(data);
+        }
+        this.dataSaved$.next(true);
+      });
+      this.inputSaveQueue = operation.catch(() => {});
+      await operation;
+    }
+
     async updateEntryAmount(month:string,entry:UserDefinedLink,value:number,expression:string|number):Promise<void> {
       const source=this.sources.get(month);
       if(!source)throw new Error('Month is not loaded.');

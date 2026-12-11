@@ -71,11 +71,11 @@ export class UiService {
    * @param dialogData Data to be displayed in the dialog
    * @returns Observable<boolean> that emits true if confirmed, false if canceled.
    */
-  openConfirmDialog(dialogData: ConfirmDialogData, width: string = '50vw', height: string = '14rem') {
+  openConfirmDialog(dialogData: ConfirmDialogData, width: string = '50dvw', height: string = '14rem') {
     const dialogRef = this._dialog.open(ConfirmDialogComponent, {
       width: width,
       height: height,
-      maxHeight: '80vh',
+      maxHeight: '80dvh',
       data: dialogData
     });
 
