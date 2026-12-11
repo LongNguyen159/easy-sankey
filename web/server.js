@@ -140,6 +140,12 @@ function createServer({ origin, oauth, driveFor, desktopIdentity, desktopDrive, 
         (['download', 'keep'].includes(mode) && (!driveId(snapshot) || !localVersion(expected)))) throw invalid();
     res.json(await workspaces.withWorkspace(session.credential, workspace => workspace.syncNow(session, mode, snapshot, expected)));
   }));
+  server.post('/api/sync/compare', sameOrigin, json, asyncRoute(async (req, res) => {
+    const session = authenticate(req);
+    const { snapshot, expected } = req.body ?? {};
+    if (!driveId(snapshot) || !localVersion(expected)) throw invalid();
+    res.json(await workspaces.withWorkspace(session.credential, workspace => workspace.compareDrive(session, snapshot, expected)));
+  }));
   server.post('/api/recovery', sameOrigin, json, asyncRoute(async (req, res) => {
     const session = authenticate(req);
     const { id } = req.body ?? {};

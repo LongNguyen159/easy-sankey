@@ -7,3 +7,25 @@ export interface DriveStatus {
   email?: string;
   snapshots: { id: string; name: string; createdTime?: string }[];
 }
+
+export type DriveComparisonField =
+  | { kind?: undefined; label: string; month?: string; local?: unknown; drive?: unknown; highlightWhole?: boolean }
+  | { kind: 'month'; label: string; local?: string; drive?: string }
+  | { kind: 'order'; label: string; local: DriveOrderItem[]; drive: DriveOrderItem[] };
+
+type DriveOrderItem = { ID: string; Name: string };
+
+export interface DriveComparison {
+  showYear: boolean;
+  groups: {
+    name: string;
+    rows: {
+      key: string;
+      name: string;
+      month?: string;
+      local: boolean;
+      drive: boolean;
+      fields: DriveComparisonField[];
+    }[];
+  }[];
+}

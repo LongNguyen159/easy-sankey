@@ -1,3 +1,4 @@
+import type { DriveComparison } from '../../../features/drive-sync/status';
 import { computed, signal } from '@angular/core';
 import { databaseChannelPrefix, isOperation, operations, type DatabaseApi, type OperationTree } from '../../../features/database/operations';
 
@@ -314,18 +315,23 @@ export class WebRuntime {
     else if (!this.reviewRequired()) this.notice.set('');
   }
 
-  async syncNow(mode: 'retry' | 'recreate' | 'download' | 'keep' = 'retry', confirmedSnapshot?: string) {
-    const snapshot = this.status()?.conflictSnapshot;
-    if (confirmedSnapshot !== undefined && confirmedSnapshot !== snapshot) {
-      this.notice.set('The Drive copy changed. Review it before choosing again.');
+  compareDrive(snapshot: string, expected: string) {
+    return this.request<DriveComparison>('sync/compare', { snapshot, expected });
+  }
+
+  async syncNow(mode: 'retry' | 'recreate' | 'download' | 'keep' = 'retry', review?: { snapshot: string; expected: string }) {
+    const status = this.status();
+    const snapshot = status?.conflictSnapshot;
+    const expected = review?.expected ?? this.snapshot();
+    if (review && (review.snapshot !== snapshot || review.expected !== status?.snapshot)) {
+      this.notice.set('The copies changed. Review them before choosing again.');
       return false;
     }
-    const expected = this.snapshot();
     const reviewedDrafts = new Map(this.drafts());
     if (mode === 'download' && (!snapshot ||
-        confirmedSnapshot === undefined && !confirm('Load the Drive backup and discard the browser drafts currently loaded for this account? A recovery backup of committed changes will be saved in Settings.'))) return;
+        !review && !confirm('Load the Drive backup and discard the browser drafts currently loaded for this account? A recovery backup of committed changes will be saved in Settings.'))) return;
     if (mode === 'keep' && (!snapshot ||
-        confirmedSnapshot === undefined && !confirm('Replace the Google Drive backup with the saved workspace copy? Other devices will receive this copy.'))) return;
+        !review && !confirm('Replace the Google Drive backup with the saved workspace copy? Other devices will receive this copy.'))) return;
     try {
       const status = await this.request<WorkspaceStatus>('sync', { mode, snapshot, expected });
       if (Number(status.snapshot) >= Number(this.snapshot())) this.status.set(status);

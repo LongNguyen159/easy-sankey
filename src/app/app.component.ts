@@ -70,7 +70,7 @@ export class AppComponent implements OnInit {
     const runtime = this.web();
     if (!runtime || this.dialog.getDialogById('web-drive-conflict')) return;
     this.dialog.open(WebDriveConflictDialogComponent, {
-      id: 'web-drive-conflict', data: runtime, width: '38rem',
+      id: 'web-drive-conflict', data: runtime, width: '56rem',
       maxWidth: 'calc(100vw - 32px)', autoFocus: 'dialog', disableClose: true,
     });
   }

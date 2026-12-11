@@ -1,28 +1,26 @@
-import { Component, inject, signal } from '@angular/core';
+import { SyncStatusService } from '../../../services/sync-status.service';
+import { DriveChangesComponent } from './drive-changes.component';
+import { Component, computed, inject, signal, viewChild } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MAT_DIALOG_DATA, MatDialog, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
-import { MatRadioModule } from '@angular/material/radio';
 import type { DriveStatus } from '../../../../../features/drive-sync/status';
 
 @Component({
   selector: 'app-drive-attention-dialog',
-  imports: [MatButtonModule, MatDialogModule, MatRadioModule],
+  imports: [MatButtonModule, MatDialogModule, DriveChangesComponent],
+  styleUrl: './drive-conflict-dialog.scss',
   template: `
-    <h2 mat-dialog-title [class]="canChoose ? 'px-6! pt-6! sm:px-8! sm:pt-8!' : ''">{{ title }}</h2>
-    <mat-dialog-content [class]="canChoose ? 'px-6! pb-5! sm:px-8! sm:pb-6!' : ''">
+    <h2 mat-dialog-title class="conflict-title">{{ title }}</h2>
+    @if (staleNotice(); as notice) {
+      <div class="conflict-refresh">
+        <span role="status">{{ notice }}</span>
+        <button mat-stroked-button [disabled]="busy()" (click)="refreshChanges()">Refresh</button>
+      </div>
+    }
+    <mat-dialog-content class="conflict-content">
       @if (canChoose) {
-        <p class="mb-5! leading-relaxed">Drive and this device have different data. Choose which copy to keep.</p>
-        <mat-radio-group class="flex flex-col gap-4 sm:gap-5" aria-label="Copy to keep"
-                         [value]="choice()" (change)="choice.set($event.value)" [disabled]="busy()">
-          <mat-radio-button value="drive">
-            <strong>Use Drive data</strong>
-            <span class="mt-1 block text-sm leading-relaxed">Replace the data on this device with the copy from Google Drive.</span>
-          </mat-radio-button>
-          <mat-radio-button value="local">
-            <strong>Use this device’s data</strong>
-            <span class="mt-1 block text-sm leading-relaxed">Replace the copy in Google Drive. Other devices will sync with the data from this device.</span>
-          </mat-radio-button>
-        </mat-radio-group>
+        <p class="conflict-description">Your choice applies to the whole copy. The chosen copy replaces the other one.</p>
+        <app-drive-changes localLabel="Local" [load]="loadChanges" />
       } @else if (status().phase === 'missing') {
         <p>Recreate the backup from this device to resume syncing.</p>
       } @else {
@@ -30,11 +28,14 @@ import type { DriveStatus } from '../../../../../features/drive-sync/status';
       }
       @if (error()) { <p role="alert">{{ error() }}</p> }
     </mat-dialog-content>
-    <mat-dialog-actions align="end" [class]="canChoose ? 'gap-2 px-6! pb-6! sm:px-8! sm:pb-8!' : ''">
+    <mat-dialog-actions align="end" class="conflict-actions">
       <button mat-button [disabled]="busy()" (click)="act(true)">Ignore and pause sync</button>
-      @if (canChoose || status().phase === 'missing' || status().phase === 'invalid' || status().phase === 'auth') {
-        <button mat-flat-button [disabled]="busy() || (canChoose && !choice())" (click)="act(false)">
-          {{ canChoose ? 'Continue' : status().phase === 'missing' ? 'Recreate backup' : status().phase === 'auth' ? 'Reconnect' : 'Try again' }}
+      @if (canChoose) {
+        <button mat-stroked-button [disabled]="busy() || !!staleNotice()" (click)="act(false, 'local')">Keep local copy</button>
+        <button mat-stroked-button [disabled]="busy() || !!staleNotice()" (click)="act(false, 'drive')">Keep Google Drive</button>
+      } @else if (status().phase === 'missing' || status().phase === 'invalid' || status().phase === 'auth') {
+        <button mat-flat-button [disabled]="busy()" (click)="act(false)">
+          {{ status().phase === 'missing' ? 'Recreate backup' : status().phase === 'auth' ? 'Reconnect' : 'Try again' }}
         </button>
       }
       @if (status().phase === 'conflict') {
@@ -62,7 +63,7 @@ export class DriveAttentionDialogComponent {
     dialog.open(DriveAttentionDialogComponent, {
       id: 'drive-attention',
       data: status,
-      width: this.canChooseCopy(status) ? '38rem' : '30rem',
+      width: this.canChooseCopy(status) ? '56rem' : '30rem',
       maxWidth: 'calc(100vw - 32px)',
       autoFocus: 'dialog',
       disableClose: true,
@@ -80,14 +81,47 @@ export class DriveAttentionDialogComponent {
       : this.status().phase === 'missing' ? 'Your Drive backup was removed' : 'Google Drive sync needs attention';
   }
 
-  readonly choice = signal<'drive' | 'local' | null>(null);
   readonly busy = signal(false);
   readonly error = signal('');
   private readonly ref = inject(MatDialogRef<DriveAttentionDialogComponent>);
 
-  async act(ignore: boolean): Promise<void> {
+  private readonly changes = viewChild(DriveChangesComponent);
+  private readonly latestStatus = inject(SyncStatusService).desktopStatus;
+  protected readonly staleNotice = computed(() => {
+    const latest = this.latestStatus();
+    const reviewed = this.status();
+    if (!latest || !DriveAttentionDialogComponent.canChooseCopy(latest) ||
+        !DriveAttentionDialogComponent.canChooseCopy(reviewed)) return '';
+    if (latest.snapshots[0].id !== reviewed.snapshots[0].id) return 'Data on Google Drive has changed';
+    return latest.revision !== reviewed.revision ? 'Local data has changed' : '';
+  });
+
+  private compare(status: DriveStatus) {
+    const { snapshots, revision } = status;
     const drive = window.electronAPI?.database.drive;
-    if (!drive || this.busy()) return;
+    if (!drive || revision === undefined || !snapshots[0]) {
+      return Promise.reject(new Error('Open the latest conflict to compare the copies.'));
+    }
+    return drive.compare({ id: snapshots[0].id, revision });
+  }
+
+  protected readonly loadChanges = () => this.compare(this.status());
+
+  protected async refreshChanges() {
+    const latest = this.latestStatus();
+    if (!latest || !this.staleNotice() || this.busy()) return;
+    this.busy.set(true);
+    this.error.set('');
+    try {
+      if (await this.changes()?.refresh(() => this.compare(latest))) this.status.set(latest);
+    } finally {
+      this.busy.set(false);
+    }
+  }
+
+  async act(ignore: boolean, choice?: 'drive' | 'local'): Promise<void> {
+    const drive = window.electronAPI?.database.drive;
+    if (!drive || this.busy() || (choice && this.staleNotice())) return;
     this.busy.set(true);
     this.error.set('');
     try {
@@ -99,16 +133,15 @@ export class DriveAttentionDialogComponent {
         const id = this.status().snapshots[0].id;
         const revision = this.status().revision;
         if (revision === undefined) return;
-        if (this.choice() === 'drive') await drive.download({ id, revision });
-        else if (this.choice() === 'local') await drive.keepLocal({ id, revision });
+        if (choice === 'drive') await drive.download({ id, revision });
+        else if (choice === 'local') await drive.keepLocal({ id, revision });
       }
       const current = await drive.status();
       if (!DriveAttentionDialogComponent.needsReview(current)) {
         this.ref.close();
       } else if (current.phase !== this.status().phase || current.snapshots[0]?.id !== this.status().snapshots[0]?.id ||
           current.revision !== this.status().revision) {
-        this.status.set(current);
-        this.choice.set(null);
+        if (!choice || !DriveAttentionDialogComponent.canChooseCopy(current)) this.status.set(current);
       } else {
         this.error.set(current.message);
       }

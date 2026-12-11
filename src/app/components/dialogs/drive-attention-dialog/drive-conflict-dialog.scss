@@ -1,0 +1,41 @@
+:host {
+  --conflict-inset: clamp(16px, 4vw, 32px);
+}
+
+.conflict-title,
+.conflict-content,
+.conflict-actions {
+  padding-inline: var(--conflict-inset);
+}
+
+.conflict-title {
+  padding-block: 20px 10px;
+}
+
+.conflict-content {
+  padding-bottom: 20px;
+}
+
+.conflict-description {
+  margin-bottom: 16px;
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.conflict-actions {
+  gap: 8px;
+  padding-block: 16px 20px;
+  border-top: 1px solid color-mix(in srgb, var(--mat-sys-outline-variant), transparent 40%);
+}
+
+.conflict-refresh {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 0 var(--conflict-inset) 12px;
+  padding: 8px 12px;
+  border-radius: 12px;
+  background: var(--app-summary-card-background);
+  color: var(--mat-sys-on-surface);
+}

@@ -8,6 +8,7 @@ const liveDevelopment = development && process.argv.includes('--dev');
 const developmentURL = liveDevelopment ? 'http://127.0.0.1:4200/' : undefined;
 const storageSmoke = process.argv.includes('--storage-smoke-test');
 const usesMacTitleBar = process.platform === 'darwin';
+const traceInput = usesMacTitleBar && process.env.EASY_SANKEY_TRACE_INPUT === '1';
 if (storageSmoke) {
   if (!process.env.EASY_SANKEY_SMOKE_PROFILE) throw new Error('Smoke tests require an isolated profile');
   require('node:fs').mkdirSync(process.env.EASY_SANKEY_SMOKE_PROFILE, { recursive: true });
@@ -41,6 +42,43 @@ function isAppWindowRequest(event) {
     && (developmentURL
       ? [developmentURL,new URL('index.html',developmentURL).href].includes(event.senderFrame?.url.split(/[?#]/)[0])
       : event.senderFrame?.url.startsWith('file:'));
+}
+
+function logInputTrace(message) {
+  console.info(`[input-trace ${new Date().toISOString()}] ${message}`);
+}
+
+if (traceInput) {
+  const pageEvents = new Set(['focus', 'blur', 'pointerdown', 'keydown', 'wheel']);
+  ipcMain.on('window:input-trace', (event, type) => {
+    if (pageEvents.has(type) && isAppWindowRequest(event)) logInputTrace(`page ${type}`);
+  });
+}
+
+function attachInputTrace(window) {
+  const contents = window.webContents;
+  const lastInput = new Map();
+  const logInput = type => {
+    const now = performance.now();
+    if (now - (lastInput.get(type) ?? -Infinity) < 500) return;
+    lastInput.set(type, now);
+    logInputTrace(`native ${type}`);
+  };
+
+  logInputTrace(`Electron ${process.versions.electron}, Chromium ${process.versions.chrome}, Darwin ${require('node:os').release()}`);
+  window.on('focus', () => logInputTrace('window focus'));
+  window.on('blur', () => logInputTrace('window blur'));
+  contents.on('unresponsive', () => logInputTrace('renderer unresponsive'));
+  contents.on('responsive', () => logInputTrace('renderer responsive'));
+  contents.on('render-process-gone', (_event, { reason, exitCode }) => {
+    logInputTrace(`renderer exited: ${reason} (${exitCode})`);
+  });
+  contents.on('before-mouse-event', (_event, { type }) => {
+    if (type === 'mouseDown' || type === 'mouseWheel') logInput(type);
+  });
+  contents.on('before-input-event', (_event, { type }) => {
+    if (type === 'keyDown') logInput(type);
+  });
 }
 
 ipcMain.handle('application:restart', event => {
@@ -90,6 +128,7 @@ function createWindow() {
     webPreferences: {
       preload: path.join(__dirname, 'preload.cjs'),
       additionalArguments: [
+        ...(traceInput ? ['--trace-page-input'] : []),
         ...(smokeLegacySeed ? ['--storage-smoke-legacy=' + encodeURIComponent(JSON.stringify({
           firstTime:'false',appVersion:version,selectedCurrency:'USD',budgetView:'list',
           monthlyData:JSON.stringify({'2024-01':{month:'2024-01',lastUpdated:'2024-01-15T12:00:00.000Z',
@@ -108,6 +147,8 @@ function createWindow() {
     }),
     resizable: true,     // Allow resizing the window (optional)
   });
+
+  if (traceInput) attachInputTrace(win);
 
   // Load the Angular app (dist folder)
   const loading = developmentURL

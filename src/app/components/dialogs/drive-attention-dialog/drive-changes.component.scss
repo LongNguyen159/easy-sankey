@@ -1,0 +1,125 @@
+:host {
+  --diff-blue: light-dark(#155aac, #a5cbff);
+  --diff-green: light-dark(#17683b, #9be0b0);
+  --diff-red: light-dark(#a32a38, #ffafb7);
+  display: block;
+}
+
+.changes-group {
+  border-radius: 1.5rem;
+  background: var(--app-summary-card-background);
+  overflow: clip;
+
+  summary {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 48px;
+    padding: 12px clamp(1rem, 3vw, 1.5rem);
+    cursor: pointer;
+    font-weight: 600;
+    list-style: none;
+
+    &::-webkit-details-marker {
+      display: none;
+    }
+
+    &:hover {
+      background: var(--mat-sys-surface-container);
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--mat-sys-primary);
+      outline-offset: -2px;
+    }
+  }
+
+  .group-chevron {
+    color: var(--mat-sys-on-surface-variant);
+    transform: rotate(-90deg);
+  }
+
+  &[open] .group-chevron {
+    transform: none;
+  }
+}
+
+.group-count {
+  display: flex;
+  gap: 4px;
+  margin-inline-start: auto;
+  font-variant-numeric: tabular-nums;
+  font-size: 0.75rem;
+
+  span {
+    padding-inline: 6px;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--diff-tone), transparent 88%);
+  }
+}
+
+.comparison-table {
+  width: 100%;
+  min-width: 440px;
+  table-layout: fixed;
+  border-collapse: collapse;
+  text-align: start;
+  font-size: 0.875rem;
+
+  th,
+  td {
+    overflow-wrap: anywhere;
+    padding: 12px clamp(1rem, 3vw, 1.5rem);
+    vertical-align: top;
+    text-align: start !important;
+    border-top: 1px solid color-mix(in srgb, var(--mat-sys-outline-variant), transparent 45%);
+  }
+
+  thead th {
+    color: var(--mat-sys-on-surface-variant);
+    background: var(--mat-sys-surface-container);
+    font-weight: 600;
+  }
+}
+
+.item-month,
+.field-label,
+.absent-copy {
+  color: var(--mat-sys-on-surface-variant);
+  font-weight: 400;
+}
+
+.field-label {
+  font-size: 0.75rem;
+}
+
+.field-value {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  font-weight: 600;
+}
+
+.changed,
+.added,
+.removed {
+  color: var(--diff-tone);
+}
+
+.field-value :is(.changed, .added, .removed) {
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--diff-tone) 18%, transparent);
+}
+
+.changed { --diff-tone: var(--diff-blue); }
+.added { --diff-tone: var(--diff-green); }
+.removed { --diff-tone: var(--diff-red); }
+
+.colour-swatch {
+  width: 12px;
+  height: 12px;
+  flex: none;
+  border: 1px solid var(--mat-sys-outline);
+  border-radius: 50%;
+}

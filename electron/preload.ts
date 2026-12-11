@@ -4,6 +4,20 @@ import {operations} from './api';
 
 const usesMacTitleBar = process.platform === 'darwin';
 
+if (process.isMainFrame && process.argv.includes('--trace-page-input')) {
+  for (const type of ['focus', 'blur']) {
+    window.addEventListener(type, () => ipcRenderer.send('window:input-trace', type));
+  }
+  for (const type of ['pointerdown', 'keydown', 'wheel']) {
+    let lastInput = -Infinity;
+    window.addEventListener(type, event => {
+      if (!event.isTrusted || event.timeStamp - lastInput < 500) return;
+      lastInput = event.timeStamp;
+      ipcRenderer.send('window:input-trace', type);
+    }, { capture: true, passive: true });
+  }
+}
+
 if (usesMacTitleBar && process.isMainFrame) {
   let lastZoomFactor: number | undefined;
   const syncWindowButtons = () => {

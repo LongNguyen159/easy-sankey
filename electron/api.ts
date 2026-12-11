@@ -1,6 +1,6 @@
 import { id, none, object, operationFor, operations as databaseOperations } from '../features/database/operations';
 import type { Context as DatabaseContext, ClientOf } from '../features/database/operations';
-import type { DriveStatus } from '../features/drive-sync/status';
+import type { DriveComparison, DriveStatus } from '../features/drive-sync/status';
 import type { DatabaseSnapshot } from '../src/app/data/database';
 
 interface DriveSync {
@@ -12,6 +12,7 @@ interface DriveSync {
   download(id: string, revision: number): Promise<unknown>;
   recreate(): Promise<unknown>;
   keepLocal(id: string, revision: number): Promise<unknown>;
+  compare(id: string, revision: number): Promise<DriveComparison>;
   export(id: string): Promise<unknown>;
 }
 
@@ -49,6 +50,8 @@ export const operations = {
       'drive:acknowledge-pull', 'Confirm whether local editors are ready to apply Drive changes.',
       input => id(input) && typeof input['ready'] === 'boolean',
       (context, input) => context.acknowledgeDrivePull(input.id, input.ready)),
+    compare: operation<ReviewedCopy, DriveComparison>('drive:compare', 'Compare the offered Drive copy with the workspace.', reviewedCopy,
+      ({ drive }, input) => drive.compare(input.id, input.revision)),
     export: operation<{ id: string }, void>('drive:export', 'Export a selected Drive snapshot.', id,
       async ({ drive }, input) => { await drive.export(input.id); }),
   },

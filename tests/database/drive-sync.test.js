@@ -300,7 +300,14 @@ test('a concurrent local edit guards restore and leaves both copies exportable',
   await b.sync.now();
   assert.deepEqual(await b.ids(), ['local']);
   await until(() => b.sync.status().phase === 'conflict');
-  await b.sync.export(b.sync.status().snapshots[0].id);
+  const { snapshots: [remote], revision } = b.sync.status();
+  const comparison = await b.sync.compare(remote.id, revision);
+  assert.deepEqual(comparison.groups[0].rows.map(row => [row.name, row.local, row.drive]), [
+    ['local', true, false],
+    ['remote', false, true],
+  ]);
+  await assert.rejects(b.sync.compare(remote.id, revision - 1), { status: 409 });
+  await b.sync.export(remote.id);
   assert.equal(b.exports.length, 1);
   assert.equal(JSON.parse(b.exports[0]).data.monthlyData['2026-12'].rawInput[0].id, 'remote');
 });
@@ -745,4 +752,146 @@ test('lagging Drive metadata after a confirmed upload preserves follow-up deskto
   await until(() => a.sync.status().phase === 'synced');
   assert.equal(server.uploads.length, 3);
   assert.equal(server.uploads.at(-1).parent, baseline.id);
+});
+
+test('Drive comparison groups differences and shows years when month names could repeat', () => {
+  const { comparisonCopy, compareCopies } = require('../../features/drive-sync/changes');
+  const { backupText } = require('../../features/backup/format');
+  const category = { value: 'food@__system/category__', label: 'Food', icon: 'restaurant', colorLight: '#ffeeee' };
+  const entry = { id: 'coffee', target: 'Coffee', type: 'expense', value: 10, source: category.value };
+  const month = (month, rawInput) => ({ month, rawInput, lastUpdated: '-' });
+  const globalBudget = { id: 'food', name: 'Food budget', budget: 50, isGlobal: true };
+  const data = {
+    expenseCategories: [category], globalEnvelopes: [globalBudget], fixCosts: [],
+    trackedCategories: { targetSurplus: 0, trackingCategories: [] }, essentialCategories: [], logs: {},
+    monthlyData: { '2025-01': month('2025-01', [entry]) },
+  };
+  const local = comparisonCopy(backupText(data));
+  function compare(laterMonth) {
+    return compareCopies(local, comparisonCopy(backupText({
+      ...data,
+      expenseCategories: [{ ...category, colorLight: '#aabbcc' }],
+      globalEnvelopes: [{ ...globalBudget, budget: 60 }],
+      monthlyData: {
+        '2025-01': month('2025-01', [{ ...entry, value: 12, lastEditedAt: 123 }]),
+        [laterMonth]: month(laterMonth, [{ ...entry, id: 'tea', target: 'Tea' }]),
+      },
+    })));
+  }
+
+  const result = compare('2026-02');
+  assert.deepEqual(result.groups.map(group => group.name), ['Entries', 'Budgets', 'Categories']);
+  assert.deepEqual(result.groups[0].rows[0].fields, [{ label: 'Amount', local: 10, drive: 12 }]);
+  assert.equal(result.groups[0].rows[1].local, false);
+  assert.deepEqual(result.groups[1].rows[0].fields, [{ label: 'Limit', local: 50, drive: 60 }]);
+  assert.deepEqual(result.groups[2].rows[0].fields, [{ label: 'Light colour', local: '#ffeeee', drive: '#aabbcc' }]);
+  assert.equal(result.showYear, true);
+  assert.equal(compare('2026-01').showYear, true);
+  assert.equal(compare('2025-12').showYear, false);
+  const historyOnly = comparisonCopy(backupText({
+    ...data, logs: { '2025-01': { coffee: [{ timestamp: '2025-01-15', value: 8 }] } },
+  }));
+  assert.deepEqual(compareCopies(local, historyOnly).groups, []);
+
+  const withLimits = limits => comparisonCopy(backupText({
+    ...data, globalEnvelopes: [{ ...globalBudget, ...limits }],
+  }));
+  const limits = compareCopies(
+    withLimits({ limitChanges: { '2025-01': 100, '2026-12': 230 } }),
+    withLimits({ limitChanges: { '2025-01': 100, '2026-12': 250 }, monthlyOverrides: { '2026-12': 275 } }),
+  );
+  assert.deepEqual(limits.groups[0].rows[0].fields, [
+    { label: 'Limit from', month: '2026-12', local: 230, drive: 250 },
+    { label: 'One-time limit for', month: '2026-12', local: 'Uses recurring limit (230)', drive: 275 },
+  ]);
+  assert.deepEqual(compareCopies(local, withLimits({ limitChanges: { '2026-12': 230 } })).groups[0].rows[0].fields, [
+    { label: 'Limit from', month: '2026-12', local: undefined, drive: 230 },
+  ]);
+  assert.deepEqual(compareCopies(
+    withLimits({ startsIn: '2026-12' }), withLimits({ startsIn: '2027-01' }),
+  ).groups[0].rows[0].fields, [
+    { kind: 'month', label: 'Starts in', local: '2026-12', drive: '2027-01' },
+  ]);
+});
+
+test('Drive comparison names tracking settings and distinguishes entry and budget assignments', () => {
+  const { comparisonCopy, compareCopies } = require('../../features/drive-sync/changes');
+  const { backupText } = require('../../features/backup/format');
+  const food = 'food@__system/category__';
+  const otherFood = 'other-food@__system/category__';
+  const parent = { id: 'parent', target: 'Meals', type: 'expense', value: 10 };
+  const coffee = { id: 'coffee', target: 'Coffee', type: 'expense', value: 5 };
+  const rawInput = (source, envelopeId, snackSource) => [
+    parent, { ...coffee, source, envelopeId }, { ...coffee, id: 'snack', target: 'Snack', source: snackSource },
+  ];
+  const copy = (currency, avgIncome, targetSpending, essentialCategories, entries) => comparisonCopy(backupText({
+    selectedCurrency: currency,
+    expenseCategories: [{ value: food, label: 'Food' }, { value: otherFood, label: 'Food' }],
+    trackedCategories: {
+      targetSurplus: 0, avgIncome, trackingCategories: [{ name: food, targetSpending }, { name: 'Rent', targetSpending: 500 }],
+    },
+    essentialCategories, fixCosts: [], logs: {},
+    globalEnvelopes: [{ id: 'recurring', name: 'Meals', budget: 50 }],
+    monthlyData: {
+      '2026-12': {
+        month: '2026-12', lastUpdated: '-', rawInput: entries,
+        envelopes: [{ id: 'monthly', name: 'Meals', budget: 50 }],
+      },
+    },
+  }));
+  const result = compareCopies(
+    copy('EUR', 1000, 100, [], rawInput(food, 'recurring', food)),
+    copy('USD', 1200, 120, [food], rawInput('Meals', 'monthly', otherFood)),
+  );
+  const [entries, other] = result.groups;
+  assert.deepEqual(entries.rows.map(row => row.fields), [
+    [
+      { label: 'Category', local: { ID: food, Name: 'Food', context: 'Category 1' }, drive: undefined },
+      { label: 'Linked entry', local: undefined, drive: 'Meals' },
+      { label: 'Budget', local: 'Meals (Recurring)', drive: 'Meals (This month)' },
+    ],
+    [{ label: 'Category', local: 'Food (Category 1)', drive: 'Food (Category 2)' }],
+  ]);
+  assert.deepEqual(other.rows.map(({ name, fields }) => ({ name, fields })), [
+    { name: 'Food', fields: [{ label: 'Spending target', local: 100, drive: 120 }] },
+    { name: 'Settings and tracking', fields: [
+      { label: 'Currency', local: 'EUR', drive: 'USD' },
+      { label: 'Average income', local: 1000, drive: 1200 },
+      { kind: 'order', label: 'Essential categories', local: [], drive: [{ ID: food, Name: 'Food' }] },
+    ] },
+  ]);
+});
+
+test('Drive comparison reports display order separately for each reordered month', () => {
+  const { comparisonCopy, compareCopies } = require('../../features/drive-sync/changes');
+  const { backupText } = require('../../features/backup/format');
+  const month = (month, ...names) => ({
+    month,
+    lastUpdated: '-',
+    rawInput: names.map(name => ({ id: name, target: name, type: 'expense', value: 10 })),
+  });
+  const copy = (...months) => comparisonCopy(backupText({
+    expenseCategories: [], globalEnvelopes: [], fixCosts: [],
+    trackedCategories: { targetSurplus: 0, trackingCategories: [] }, essentialCategories: [], logs: {},
+    monthlyData: Object.fromEntries(months.map(data => [data.month, data])),
+  }));
+  const unchanged = month('2025-02', 'Fuel', 'Parking');
+  const local = copy(month('2025-01', 'Coffee', 'Tea'), unchanged, month('2026-03', 'Bus', 'Train'));
+  const drive = copy(month('2025-01', 'Tea', 'Coffee'), unchanged, month('2026-03', 'Train', 'Bus'));
+
+  const result = compareCopies(local, drive);
+  assert.equal(result.showYear, true);
+  const order = (month, local, drive) => {
+    const items = names => names.map(Name => ({ ID: JSON.stringify([month, Name]), Name }));
+    return { kind: 'order', label: 'Order', local: items(local), drive: items(drive) };
+  };
+  assert.deepEqual(result.groups, [{
+    name: 'Entries',
+    rows: [
+      { key: 'order:2025-01', name: 'Display order', month: '2025-01', local: true, drive: true,
+        fields: [order('2025-01', ['Coffee', 'Tea'], ['Tea', 'Coffee'])] },
+      { key: 'order:2026-03', name: 'Display order', month: '2026-03', local: true, drive: true,
+        fields: [order('2026-03', ['Bus', 'Train'], ['Train', 'Bus'])] },
+    ],
+  }]);
 });

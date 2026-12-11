@@ -1,7 +1,8 @@
 const { randomUUID } = require('node:crypto');
-const { parseBackup } = require('../backup/validation');
 const { DriveError } = require('./google-drive-api');
 const { digest } = require('../backup/format');
+const { parseBackup } = require('../backup/validation');
+const { comparisonCopy, compareCopies } = require('./changes');
 
 function snapshotTip(files) {
   const byId = new Map(files.map(file => [file.id, file]));
@@ -63,6 +64,7 @@ function createDriveSync({ database, drive, confirmAccount, saveRecovery, export
   let lastTransfer;
   let localRevision;
   let pendingRefresh;
+  let reviewedBackup;
   let lastOutcome = 'disconnected';
   let status = { phase: 'disconnected', message: 'Google Drive is disconnected.', snapshots: [] };
 
@@ -138,11 +140,13 @@ function createDriveSync({ database, drive, confirmAccount, saveRecovery, export
   }
 
   async function readBackup(file) {
+    const accountId = credential.accountId;
     const text = await drive.download(credential, file.fileId);
     // Another device may replace this file while its JSON is being downloaded.
     if ((await drive.find(credential, file.fileId))?.id !== file.id) {
       throw new DriveError('Drive changed during download. Checking again.', 'retry');
     }
+    reviewedBackup = { accountId, id: file.id, fileId: file.fileId, text };
     return text;
   }
 
@@ -227,8 +231,11 @@ function createDriveSync({ database, drive, confirmAccount, saveRecovery, export
       return;
     }
     if ((downloadId || keepId) && (downloadId ?? keepId) !== tip?.id) {
-      set('waiting', 'The Drive backup changed. Review the latest copy before choosing.');
-      schedule(0, true);
+      if (tip) conflict([tip], 'The Drive backup changed. Review the latest copy before choosing.');
+      else {
+        set('waiting', 'The Drive backup changed. Review the latest copy before choosing.');
+        schedule(0, true);
+      }
       return;
     }
     const snapshots = view(tip ? [tip] : []);
@@ -467,6 +474,34 @@ function createDriveSync({ database, drive, confirmAccount, saveRecovery, export
     },
     recreate: () => run(() => sync({ recreate: true, manual: true }), true),
     keepLocal: (id, expectedRevision) => run(() => sync({ keepId: id, expectedRevision, manual: true }), true),
+    async compare(id, revision) {
+      await credentialsReady;
+      const available = () => credential && !stop.signal.aborted &&
+        ['conflict', 'setup'].includes(status.phase) && status.snapshots.some(snapshot => snapshot.id === id);
+      const changed = () => new DriveError('The copies changed. Review the latest conflict and try again.', 'conflict', 409);
+      if (!available()) throw changed();
+      const local = await database.capture();
+      if (local.revision !== revision || local.sync?.accountId !== credential?.accountId) throw changed();
+      const cached = reviewedBackup;
+      let text;
+      if (cached?.accountId === local.sync.accountId && cached.id === id) {
+        // Preview the exact snapshot offered by the sync check. The resolution
+        // still checks the current Drive snapshot before changing either copy.
+        text = cached.text;
+      } else {
+        const { tip } = resolveTip
+          ? await resolveTip(local.sync)
+          : await readDriveTip(drive, credential, local.sync.fileId, local.sync.id, true);
+        if (tip?.id !== id) throw changed();
+        text = await readBackup(tip);
+      }
+      const remote = comparisonCopy(text);
+      const current = await database.capture();
+      if (!available() || current.revision !== revision ||
+          current.sync?.accountId !== local.sync.accountId || current.sync?.id !== local.sync.id) throw changed();
+      const copy = comparisonCopy(local.text);
+      return compareCopies(copy, remote);
+    },
     export: id => run(async () => {
       if (!credential) return;
       const files = await drive.list(credential);
@@ -494,6 +529,7 @@ function createDriveSync({ database, drive, confirmAccount, saveRecovery, export
       await drive.credentials.save(next);
       drive.clearAccess();
       if (credential?.accountId !== next.accountId) lastTransfer = undefined;
+      reviewedBackup = undefined;
       credential = next;
       await sync({ manual: true });
     }, true),
@@ -501,6 +537,7 @@ function createDriveSync({ database, drive, confirmAccount, saveRecovery, export
       await drive.credentials.clear();
       drive.clearAccess();
       credential = undefined;
+      reviewedBackup = undefined;
       lastTransfer = undefined;
       clearTimeout(timer);
       clearTimeout(focusTimer);

@@ -182,6 +182,11 @@ function createWorkspaces({ writer, driveFor, canWrite, directory, pollInterval,
           return response;
         });
       },
+      async compareDrive(session, snapshot, expected) {
+        if (!session.valid() || disposed) throw expired();
+        lastUse = Date.now();
+        return engine.compare(snapshot, Number(expected));
+      },
       async syncNow(session, mode, snapshot, expected) {
         if (!session.valid() || disposed) throw expired();
         if (!canWrite(accountId)) throw readonly();

@@ -227,6 +227,37 @@ test('authorizes finance operations and shares initialization, defaults, and han
   assert.equal((await json(await b.op('months:get', month), 401)).phase, 'session');
 });
 
+test('a Drive update during review requires comparing the new snapshot before resolution', async t => {
+  const f = await fixture(t);
+  const browser = f.browser(await f.signIn('alice'));
+  const { snapshot } = await browser.activity();
+  const saved = await json(await browser.op('months:save', newMonth, snapshot));
+  const initial = f.drive.uploads[0];
+  const replace = async (parent, currency) => {
+    const data = JSON.parse(initial.text);
+    data.data.selectedCurrency = currency;
+    const candidate = { ...initial, id: randomUUID(), parent, text: JSON.stringify(data) };
+    assert.equal((await f.desktop('alice', candidate, true)).status, 204);
+    return candidate;
+  };
+
+  const first = await replace(initial.id, 'EUR');
+  await json(await browser.post('sync', { mode: 'retry' }));
+  const review = { snapshot: first.id, expected: saved.snapshot };
+  await json(await browser.post('sync/compare', review));
+
+  const latest = await replace(first.id, 'GBP');
+  const stale = await json(await browser.post('sync', { ...review, mode: 'download' }));
+  assert.equal(stale.conflictSnapshot, latest.id);
+  assert.equal(stale.snapshot, saved.snapshot);
+  assert.equal(stale.recovery, undefined);
+  assert.equal((await browser.post('sync/compare', review)).status, 409);
+
+  const refreshed = await json(await browser.post('sync/compare', { ...review, snapshot: latest.id }));
+  const settings = refreshed.groups.find(group => group.name === 'Other changes');
+  assert.ok(settings.rows.some(row => row.fields.some(field => field.drive === 'GBP')));
+});
+
 test('preserves local edits when a desktop upload advances Drive and rejects stale browser edits', async t => {
   const f = await fixture(t);
   const browser = f.browser(await f.signIn('alice'));
@@ -243,6 +274,19 @@ test('preserves local edits when a desktop upload advances Drive and rejects sta
   assert.equal(conflict.phase, 'conflict');
   assert.equal(conflict.pending, true);
   assert.equal(conflict.conflictSnapshot, candidate.id);
+  const compare = { snapshot: candidate.id, expected: saved.snapshot };
+  const downloads = f.drive.downloads.get('alice');
+  const listRequests = f.drive.lists.get('alice');
+  const comparison = await json(await browser.post('sync/compare', compare));
+  assert.equal(f.drive.downloads.get('alice'), downloads);
+  assert.equal(f.drive.lists.get('alice'), listRequests);
+  assert.deepEqual(comparison.groups.map(group => group.name), ['Entries', 'Other changes']);
+  const [entry] = comparison.groups[0].rows;
+  assert.equal(entry.name, 'Coffee');
+  assert.equal(entry.local, true);
+  assert.equal(entry.drive, false);
+  assert.equal((await browser.post('sync/compare', { ...compare, expected: snapshot })).status, 409);
+
   let releaseCheck;
   let startCheck;
   const gate = new Promise(resolve => { releaseCheck = resolve; });

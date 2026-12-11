@@ -38,6 +38,7 @@ const syncLabels = { checking: 'Checking Drive', syncing: 'Syncing…', synced: 
 @Injectable({ providedIn: 'root' })
 export class SyncStatusService {
   private readonly driveStatus = signal<DriveStatus | undefined>(undefined);
+  readonly desktopStatus = this.driveStatus.asReadonly();
 
   constructor() {
     const destroyRef = inject(DestroyRef);
