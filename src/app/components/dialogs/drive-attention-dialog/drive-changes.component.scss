@@ -107,9 +107,18 @@
   color: var(--diff-tone);
 }
 
+.copy-badge,
 .field-value :is(.changed, .added, .removed) {
   border-radius: 2px;
   background: color-mix(in srgb, var(--diff-tone) 18%, transparent);
+}
+
+.copy-badge {
+  display: inline-block;
+  margin-bottom: 4px;
+  padding: 2px 6px;
+  border-radius: 6px;
+  font-weight: 600;
 }
 
 .changed { --diff-tone: var(--diff-blue); }

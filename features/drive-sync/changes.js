@@ -1,4 +1,5 @@
 const { isDeepStrictEqual } = require('node:util');
+const { digest } = require('../backup/format');
 const { parseBackup } = require('../backup/validation');
 const { recurringLimit } = require('../budgets/limits');
 const defaultCategories = require('../database/default-categories.json');
@@ -147,10 +148,22 @@ function changedSettingsFields(local, drive) {
   return fields;
 }
 
-function compareCopies(local, drive) {
+function rowDigest(row) {
+  return digest({ fields: row.fields, essential: row.essential, trackingOrder: row.trackingOrder });
+}
+
+function comparisonKeys(copy) {
+  return Object.fromEntries(Object.entries(copy).map(([group, rows]) =>
+    [group, rows.map(row => [row.key, rowDigest(row)])]));
+}
+
+function compareCopies(local, drive, baseline) {
   const groups = Object.entries(local).flatMap(([name, records]) => {
     const left = new Map(records.map(row => [row.key, row]));
     const right = new Map(drive[name].map(row => [row.key, row]));
+    // Previous installations stored IDs without fingerprints.
+    const previous = baseline?.[name] && new Map(baseline[name].map(item =>
+      typeof item === 'string' ? [item, undefined] : item));
     const rows = [...new Set([...left.keys(), ...right.keys()])].flatMap(key => {
       const l = left.get(key);
       const r = right.get(key);
@@ -160,7 +173,19 @@ function compareCopies(local, drive) {
       else if (name === 'Other changes' && key === 'settings') fields = changedSettingsFields(l, r);
       else fields = changedFields(l?.fields, r?.fields);
       if (l && r && !fields.length) return [];
-      return [{ key, name: row.name, month: row.month, local: !!l, drive: !!r, fields }];
+      let difference;
+      if ((!l || !r) && previous) {
+        difference = previous.has(key)
+          ? { kind: 'deleted', side: l ? 'drive' : 'local' }
+          : { kind: 'added', side: l ? 'local' : 'drive' };
+      }
+      const original = previous?.get(key);
+      const editedSides = original && {
+        local: !!l && rowDigest(l) !== original,
+        drive: !!r && rowDigest(r) !== original,
+      };
+      return [{ key, name: row.name, month: row.month, local: !!l, drive: !!r, fields,
+        ...(difference && { difference }), ...(editedSides && { editedSides }) }];
     });
     if (name !== 'Other changes') {
       const leftByMonth = Map.groupBy([...left.keys()].filter(key => right.has(key)), key => left.get(key).month);
@@ -168,7 +193,13 @@ function compareCopies(local, drive) {
       for (const [month, leftOrder] of leftByMonth) {
         const rightOrder = rightByMonth.get(month);
         if (isDeepStrictEqual(leftOrder, rightOrder)) continue;
-        rows.push({ key: month ? `order:${month}` : 'order', name: 'Display order', month, local: true, drive: true, fields: [{
+        const members = new Set(leftOrder);
+        const original = previous && [...previous.keys()].filter(key => members.has(key));
+        const editedSides = original?.length === leftOrder.length ? {
+          local: !isDeepStrictEqual(leftOrder, original),
+          drive: !isDeepStrictEqual(rightOrder, original),
+        } : undefined;
+        rows.push({ ...(editedSides && { editedSides }), key: month ? `order:${month}` : 'order', name: 'Display order', month, local: true, drive: true, fields: [{
           kind: 'order',
           label: 'Order',
           local: leftOrder.map(key => ({ ID: key, Name: left.get(key).name })),
@@ -185,4 +216,4 @@ function compareCopies(local, drive) {
   return { groups, showYear: months.length > 1 && monthNumber(months.at(-1)) - monthNumber(months[0]) >= 12 };
 }
 
-module.exports = { comparisonCopy, compareCopies };
+module.exports = { comparisonCopy, comparisonKeys, compareCopies };

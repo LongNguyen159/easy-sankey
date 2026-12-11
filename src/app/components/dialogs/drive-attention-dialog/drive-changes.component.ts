@@ -91,6 +91,9 @@ function highlightDifferences(left: DiffToken[], right: DiffToken[], separator =
       </button>
       @if (error()) { <p class="mt-2!" role="alert">{{ error() }}</p> }
       @if (shown() && comparison(); as result) {
+        @if (hasUnclassifiedItems()) {
+          <p>Some items are only in one copy. The last shared sync is unavailable, so their addition or deletion cannot be determined.</p>
+        }
         @for (group of groups(); track group.name; let first = $first) {
           <details class="changes-group" [open]="first">
             <summary>
@@ -113,8 +116,8 @@ function highlightDifferences(left: DiffToken[], right: DiffToken[], separator =
                 <thead>
                   <tr>
                     <th scope="col" class="w-1/4">Item</th>
-                    <th scope="col">{{ localLabel() }}</th>
-                    <th scope="col">Google Drive</th>
+                    <th scope="col">Keep local copy</th>
+                    <th scope="col">Keep Google Drive</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -148,11 +151,6 @@ function highlightDifferences(left: DiffToken[], right: DiffToken[], separator =
 
     <ng-template #copy let-row let-side="side" let-showYear="showYear">
       @if (row[side]) {
-        <!-- @if (row.local !== row.drive) {
-          <span class="copy-badge" [class]="side === 'local' ? 'added' : 'removed'">
-            {{ side === 'local' ? '+ Only in local' : '− Only in Google Drive' }}
-          </span>
-        } -->
         <div class="grid gap-2">
           @for (field of row.fields; track field.label + (field.month ?? '')) {
             <div class="grid justify-items-start gap-0.5">
@@ -168,34 +166,48 @@ function highlightDifferences(left: DiffToken[], right: DiffToken[], separator =
                 @if (field.label.endsWith('colour') && field[side]) {
                   <span class="colour-swatch" [style.background-color]="field[side]" aria-hidden="true"></span>
                 }
-                <span>@for (part of field.highlight[side]; track $index) {<span [class]="part.changed ? field.tone[side] : ''">{{ part.text }}</span>}</span>
+                <span>@for (part of field.highlight[side]; track $index) {<span [class]="part.changed ? row.highlightClass[side] : ''">{{ part.text }}</span>}</span>
               </strong>
             </div>
           }
         </div>
+      } @else if (row.difference?.kind === 'deleted' && row.difference.side === side) {
+        <span class="copy-badge removed">Deleted</span>
       } @else {
-        <span class="absent-copy" aria-label="Absent from this copy">—</span>
+        <span class="absent-copy">Absent</span>
       }
     </ng-template>
   `,
 })
 export class DriveChangesComponent {
   private readonly locale = inject(LOCALE_ID);
-  readonly localLabel = input.required<string>();
   readonly load = input.required<() => Promise<DriveComparison>>();
   protected readonly shown = signal(false);
   protected readonly loading = signal(false);
   protected readonly error = signal('');
   protected readonly comparison = signal<DriveComparison | null>(null);
   protected readonly groups = computed(() => this.comparison()?.groups.map(group => {
-    const added = group.rows.filter(row => row.local && !row.drive).length;
-    const removed = group.rows.filter(row => !row.local && row.drive).length;
+    const added = group.rows.filter(row => row.difference?.kind === 'added').length;
+    const removed = group.rows.filter(row => row.difference?.kind === 'deleted').length;
     const rows = group.rows.map(row => ({
       ...row,
+      highlightClass: {
+        local: this.highlightClass(row, 'local'),
+        drive: this.highlightClass(row, 'drive'),
+      },
       fields: row.fields.map(field => this.highlight(field)),
     }));
-    return { ...group, rows, added, removed, changed: group.rows.length - added - removed };
+    return { ...group, rows, added, removed, changed: group.rows.filter(row => row.local && row.drive).length };
   }) ?? []);
+
+  protected readonly hasUnclassifiedItems = computed(() => this.groups().some(group =>
+    group.rows.some(row => row.local !== row.drive && !row.difference)));
+
+  private highlightClass(row: DriveComparison['groups'][number]['rows'][number], side: 'local' | 'drive') {
+    if (row.difference?.kind === 'added' && row.difference.side === side) return 'added';
+    if (row.editedSides?.[side] ?? (row.local && row.drive)) return 'changed';
+    return '';
+  }
 
   private highlight(field: DriveComparisonField) {
     if (field.kind === 'order') {
@@ -205,7 +217,6 @@ export class DriveChangesComponent {
       if (!field.drive.length) highlight.drive = [{ text: 'None', changed: false }];
       return {
         ...field,
-        tone: { local: field.drive.length ? 'changed' : 'added', drive: field.local.length ? 'changed' : 'removed' },
         highlight,
       };
     }
@@ -217,14 +228,10 @@ export class DriveChangesComponent {
     const present = (value: unknown) => value !== undefined && value !== null && value !== '';
     const hasLocal = present(field.local);
     const hasDrive = present(field.drive);
-    const tone = {
-      local: hasDrive ? 'changed' : 'added',
-      drive: hasLocal ? 'changed' : 'removed',
-    };
     const highlight = hasLocal && hasDrive && !(field.kind === undefined && field.highlightWhole)
       ? highlightDifferences(wordTokens(local), wordTokens(drive))
       : { local: [{ text: local, changed: hasLocal }], drive: [{ text: drive, changed: hasDrive }] };
-    return { ...field, tone, highlight };
+    return { ...field, highlight };
   }
 
   protected display(value: unknown): string {

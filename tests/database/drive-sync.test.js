@@ -302,6 +302,10 @@ test('a concurrent local edit guards restore and leaves both copies exportable',
   await until(() => b.sync.status().phase === 'conflict');
   const { snapshots: [remote], revision } = b.sync.status();
   const comparison = await b.sync.compare(remote.id, revision);
+  assert.deepEqual(comparison.groups[0].rows.map(row => row.difference), [
+    { kind: 'added', side: 'local' },
+    { kind: 'added', side: 'drive' },
+  ]);
   assert.deepEqual(comparison.groups[0].rows.map(row => [row.name, row.local, row.drive]), [
     ['local', true, false],
     ['remote', false, true],
@@ -310,6 +314,31 @@ test('a concurrent local edit guards restore and leaves both copies exportable',
   await b.sync.export(remote.id);
   assert.equal(b.exports.length, 1);
   assert.equal(JSON.parse(b.exports[0]).data.monthlyData['2026-12'].rawInput[0].id, 'remote');
+});
+
+test('a legacy workspace captures its shared copy before editing and classifies a later conflict', async t => {
+  const { a, b } = await fixture(t);
+  await a.sync.connect();
+  await a.add('deleted locally');
+  await a.sync.now();
+  await adopt(b);
+
+  await b.db.driveSync.update(undefined, current => ({ ...current, comparisonKeys: undefined }));
+  await b.db.crud.entries.delete({ month: '2026-12', id: 'deleted locally' });
+  await b.add('added locally');
+  await a.add('added on Drive');
+  await a.sync.now();
+  await b.sync.now();
+
+  const { snapshots: [remote], revision, phase } = b.sync.status();
+  assert.equal(phase, 'conflict');
+  const comparison = await b.sync.compare(remote.id, revision);
+  assert.deepEqual(comparison.groups.find(group => group.name === 'Entries').rows.map(row =>
+    [row.name, row.difference]), [
+    ['added locally', { kind: 'added', side: 'local' }],
+    ['added on Drive', { kind: 'added', side: 'drive' }],
+    ['deleted locally', { kind: 'deleted', side: 'local' }],
+  ]);
 });
 
 test('simultaneous uploads replace the same file and the receiving device can resolve the conflict', async t => {
@@ -894,4 +923,39 @@ test('Drive comparison reports display order separately for each reordered month
         fields: [order('2026-03', ['Bus', 'Train'], ['Train', 'Bus'])] },
     ],
   }]);
+});
+
+test('comparison attributes deletions to the side that removed a synced item', () => {
+  const { comparisonKeys, compareCopies } = require('../../features/drive-sync/changes');
+  const entry = name => ({ key: name, name, fields: { Name: name } });
+  const baseline = comparisonKeys({ Entries: [entry('Coffee'), entry('Fuel')] });
+  const local = { Entries: [entry('Fuel'), entry('Groceries')] };
+  const drive = { Entries: [entry('Coffee'), entry('Parking')] };
+  assert.deepEqual(compareCopies(local, drive, baseline).groups[0].rows.map(row => [row.name, row.difference]), [
+    ['Coffee', { kind: 'deleted', side: 'local' }],
+    ['Fuel', { kind: 'deleted', side: 'drive' }],
+    ['Groceries', { kind: 'added', side: 'local' }],
+    ['Parking', { kind: 'added', side: 'drive' }],
+  ]);
+  assert(compareCopies(local, drive).groups[0].rows.every(row => row.difference === undefined));
+});
+
+test('comparison highlights edits on the side that changed each synced item', () => {
+  const { comparisonKeys, compareCopies } = require('../../features/drive-sync/changes');
+  const entry = (name, Amount) => ({ key: name, name, fields: { Amount } });
+  const baseline = comparisonKeys({ Entries: [entry('Coffee', 2), entry('Fuel', 30), entry('Lunch', 10)] });
+  const local = { Entries: [entry('Coffee', 3), entry('Fuel', 30), entry('Lunch', 12)] };
+  const drive = { Entries: [entry('Coffee', 2), entry('Fuel', 40)] };
+  const rows = compareCopies(local, drive, baseline).groups[0].rows;
+  assert.deepEqual(rows.map(row => [row.name, row.editedSides]), [
+    ['Coffee', { local: true, drive: false }],
+    ['Fuel', { local: false, drive: true }],
+    ['Lunch', { local: true, drive: false }],
+  ]);
+  assert.deepEqual(rows[2].difference, { kind: 'deleted', side: 'drive' });
+
+  const previous = { Entries: ['Coffee', 'Fuel', 'Lunch'] };
+  const legacyRows = compareCopies(local, drive, previous).groups[0].rows;
+  assert.equal(legacyRows[0].editedSides, undefined);
+  assert.deepEqual(legacyRows[2].difference, { kind: 'deleted', side: 'drive' });
 });

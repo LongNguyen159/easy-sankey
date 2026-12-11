@@ -25,6 +25,8 @@ export interface DriveComparison {
       month?: string;
       local: boolean;
       drive: boolean;
+      difference?: { kind: 'added' | 'deleted'; side: 'local' | 'drive' };
+      editedSides?: { local: boolean; drive: boolean };
       fields: DriveComparisonField[];
     }[];
   }[];

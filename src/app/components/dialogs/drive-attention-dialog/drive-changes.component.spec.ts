@@ -12,7 +12,7 @@ describe(DriveChangesComponent.name, () => {
       groups: [{
         name: 'Entries',
         rows: [
-          { key: 'name', name: 'Coffee', local: true, drive: true, fields: [
+          { key: 'name', name: 'Coffee', local: true, drive: true, editedSides: { local: true, drive: false }, fields: [
             { label: 'Name', local: 'Coffee beans', drive: 'Toffee beans' },
           ] },
           { key: 'order', name: 'Display order', local: true, drive: true, fields: [
@@ -23,18 +23,53 @@ describe(DriveChangesComponent.name, () => {
       }],
     };
     const fixture = TestBed.createComponent(DriveChangesComponent);
-    fixture.componentRef.setInput('localLabel', 'Local');
     fixture.componentRef.setInput('load', () => Promise.resolve(comparison));
     await fixture.componentInstance.refresh(() => Promise.resolve(comparison));
     fixture.detectChanges();
 
     const table: HTMLTableElement = fixture.nativeElement.querySelector('table');
+    expect(Array.from(table.querySelectorAll('thead th'), header => header.textContent)).toEqual([
+      'Item', 'Keep local copy', 'Keep Google Drive',
+    ]);
     const cells = Array.from(table.querySelectorAll('td'));
+    expect(cells[0].querySelector('.copy-badge')).toBeNull();
+    expect(cells[1].querySelector('.copy-badge')).toBeNull();
     expect(cells.map(cell => cell.querySelector('.field-value')?.textContent)).toEqual([
       'Coffee beans', 'Toffee beans', 'Car fuel, Car insurance, Car parking', 'Insurance, Car parking, Car fuel',
     ]);
     expect(cells.map(cell => Array.from(cell.querySelectorAll('.field-value .changed'), span => span.textContent))).toEqual([
-      ['Coffee'], ['Toffee'], ['Car fuel'], ['Car fuel'],
+      ['Coffee'], [], ['Car fuel'], ['Car fuel'],
     ]);
+  });
+
+  it('marks a deletion in the column where the item was removed', async () => {
+    const comparison: DriveComparison = {
+      showYear: false,
+      groups: [{
+        name: 'Entries',
+        rows: [{
+          key: 'coffee', name: 'Coffee', local: false, drive: true,
+          difference: { kind: 'deleted', side: 'local' },
+          fields: [{ label: 'Name', drive: 'Coffee' }],
+        }, {
+          key: 'fuel', name: 'Fuel', local: false, drive: true,
+          difference: { kind: 'added', side: 'drive' },
+          fields: [{ label: 'Name', drive: 'Fuel' }],
+        }],
+      }],
+    };
+    const fixture = TestBed.createComponent(DriveChangesComponent);
+    fixture.componentRef.setInput('load', () => Promise.resolve(comparison));
+    await fixture.componentInstance.refresh(() => Promise.resolve(comparison));
+    fixture.detectChanges();
+
+    const table: HTMLTableElement = fixture.nativeElement.querySelector('table');
+    const cells = table.querySelectorAll('td');
+    expect(cells[0].querySelector('.removed')?.textContent).toBe('Deleted');
+    expect(cells[1].querySelector('.field-value')?.textContent).toBe('Coffee');
+    expect(cells[1].querySelector('.removed, .added, .changed')).toBeNull();
+    expect(cells[2].querySelector('.absent-copy')?.textContent).toBe('Absent');
+    expect(cells[3].querySelector('.copy-badge')).toBeNull();
+    expect(cells[3].querySelector('.field-value .added')?.textContent).toBe('Fuel');
   });
 });

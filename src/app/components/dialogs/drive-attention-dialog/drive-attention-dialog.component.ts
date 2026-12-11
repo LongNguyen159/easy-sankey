@@ -20,7 +20,7 @@ import type { DriveStatus } from '../../../../../features/drive-sync/status';
     <mat-dialog-content class="conflict-content">
       @if (canChoose) {
         <p class="conflict-description">Your choice applies to the whole copy. The chosen copy replaces the other one.</p>
-        <app-drive-changes localLabel="Local" [load]="loadChanges" />
+        <app-drive-changes [load]="loadChanges" />
       } @else if (status().phase === 'missing') {
         <p>Recreate the backup from this device to resume syncing.</p>
       } @else {

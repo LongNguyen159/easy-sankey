@@ -61,7 +61,7 @@
     <section #driveSection id="settings-drive" class="settings-card" tabindex="-1"
              aria-labelledby="settings-drive-title">
       <h3 id="settings-drive-title" class="settings-card-title">
-        <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">cloud</mat-icon>
+        <img src="./assets/google-drive-logo.png" width="20" height="20" alt="">
         Google Drive
       </h3>
       @if (driveStatus(); as status) {
@@ -75,10 +75,7 @@
               @switch (status.phase) {
                 @case ('disconnected') { Google Drive disconnected }
                 @case ('checking') { Checking Drive }
-                @case ('synced') {
-                  <img class="settings-drive-logo" src="./assets/google-drive-logo.png" width="20" height="20" alt="">
-                  Synced automatically
-                }
+                @case ('synced') { Synced automatically }
                 @default { {{ status.message }} }
               }
             </p>

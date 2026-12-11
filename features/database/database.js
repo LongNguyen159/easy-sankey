@@ -19,6 +19,7 @@ const {
 const defaults = require("./default-categories.json");
 const { deviceKeys, digest, hasUserData, backupText } = require("../backup/format");
 const { parseBackup } = require("../backup/validation");
+const { comparisonCopy, comparisonKeys } = require("../drive-sync/changes");
 function openDatabase(filename, { onQuery, onChange, pauseDriveOnLocalReplace = true } = {}) {
   const missing =
     !fs.existsSync(filename) && fs.existsSync(`${filename}.initialized`);
@@ -70,6 +71,15 @@ function openDatabase(filename, { onQuery, onChange, pauseDriveOnLocalReplace = 
           payload.revision !== current.revision
         )
           throw new Error("CONFLICT: Data changed. Reload before saving.");
+        // Preserve the shared copy before a legacy workspace's first edit, even
+        // if the editor saves before the sync engine's initial check finishes.
+        const sync = await readDriveState(db);
+        if (sync?.id && sync.hash && !sync.comparisonKeys) {
+          const { data } = await snapshot(db);
+          if (digest(data) === sync.hash) {
+            await writeDriveState(db, { ...sync, comparisonKeys: comparisonKeys(comparisonCopy(backupText(data))) });
+          }
+        }
         const result = await work(db);
         if (result.changed !== false)
           await db.importState.update({

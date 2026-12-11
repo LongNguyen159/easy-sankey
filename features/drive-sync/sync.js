@@ -1,8 +1,7 @@
 const { randomUUID } = require('node:crypto');
 const { DriveError } = require('./google-drive-api');
 const { digest } = require('../backup/format');
-const { parseBackup } = require('../backup/validation');
-const { comparisonCopy, compareCopies } = require('./changes');
+const { comparisonCopy, comparisonKeys, compareCopies } = require('./changes');
 
 function snapshotTip(files) {
   const byId = new Map(files.map(file => [file.id, file]));
@@ -146,7 +145,7 @@ function createDriveSync({ database, drive, confirmAccount, saveRecovery, export
     if ((await drive.find(credential, file.fileId))?.id !== file.id) {
       throw new DriveError('Drive changed during download. Checking again.', 'retry');
     }
-    reviewedBackup = { accountId, id: file.id, fileId: file.fileId, text };
+    reviewedBackup = { accountId, id: file.id, fileId: file.fileId, parent: file.parent, text };
     return text;
   }
 
@@ -162,7 +161,7 @@ function createDriveSync({ database, drive, confirmAccount, saveRecovery, export
     const baseline = { accountId: local.sync.accountId, id: file.id, fileId: file.fileId };
     let recovery;
     try {
-      parseBackup(text, true);
+      baseline.comparisonKeys = comparisonKeys(comparisonCopy(text));
       const payload = JSON.parse(text);
       if ((preserveDevicePreferences || matching) && payload?.app === 'easy-sankey' && payload.type === 'full' &&
           [1, 2].includes(payload.version) && digest(payload.data) === local.hash) {
@@ -315,7 +314,12 @@ function createDriveSync({ database, drive, confirmAccount, saveRecovery, export
       return;
     }
     if (!dirty && !pending && !keepId && tip) {
-      await database.update(local.revision, current => current);
+      if (!syncState.comparisonKeys || Object.values(syncState.comparisonKeys).some(rows => typeof rows[0] === 'string')) {
+        const keys = comparisonKeys(comparisonCopy(local.text));
+        await database.update(local.revision, current => ({ ...current, comparisonKeys: keys }));
+      } else {
+        await database.update(local.revision, current => current);
+      }
       settled();
       return;
     }
@@ -407,9 +411,11 @@ function createDriveSync({ database, drive, confirmAccount, saveRecovery, export
   }
 
   async function complete(pending, file) {
+    const keys = comparisonKeys(comparisonCopy(pending.text));
     await database.update(undefined, current => {
       if (current?.pending?.id !== pending.id) return current;
-      return { ...current, id: file.id, fileId: file.fileId, hash: pending.hash, pushedFrom: pending.parent, pending: null };
+      return { ...current, id: file.id, fileId: file.fileId, hash: pending.hash, pushedFrom: pending.parent, pending: null,
+        comparisonKeys: keys, parentComparisonKeys: pending.parent === current.id ? current.comparisonKeys : undefined };
     });
     lastTransfer = { direction: 'upload', at: new Date().toISOString(), directFallback: pending.route === 'fallback' };
   }
@@ -484,23 +490,37 @@ function createDriveSync({ database, drive, confirmAccount, saveRecovery, export
       if (local.revision !== revision || local.sync?.accountId !== credential?.accountId) throw changed();
       const cached = reviewedBackup;
       let text;
+      let parent;
       if (cached?.accountId === local.sync.accountId && cached.id === id) {
         // Preview the exact snapshot offered by the sync check. The resolution
         // still checks the current Drive snapshot before changing either copy.
         text = cached.text;
+        parent = cached.parent;
       } else {
         const { tip } = resolveTip
           ? await resolveTip(local.sync)
           : await readDriveTip(drive, credential, local.sync.fileId, local.sync.id, true);
         if (tip?.id !== id) throw changed();
         text = await readBackup(tip);
+        parent = tip.parent;
       }
       const remote = comparisonCopy(text);
       const current = await database.capture();
       if (!available() || current.revision !== revision ||
           current.sync?.accountId !== local.sync.accountId || current.sync?.id !== local.sync.id) throw changed();
       const copy = comparisonCopy(local.text);
-      return compareCopies(copy, remote);
+      let baseline = local.sync.comparisonKeys;
+      if (id === local.sync.id) {
+        // This is the last acknowledged copy, even when its parent is pushedFrom.
+        baseline = comparisonKeys(remote);
+      } else if (local.sync.pushedFrom != null && parent === local.sync.pushedFrom) {
+        // Different uploads started from the same previous snapshot.
+        baseline = local.sync.parentComparisonKeys;
+      } else if (!baseline && local.sync.hash) {
+        if (digest(JSON.parse(text).data) === local.sync.hash) baseline = comparisonKeys(remote);
+        else if (local.hash === local.sync.hash) baseline = comparisonKeys(copy);
+      }
+      return compareCopies(copy, remote, baseline);
     },
     export: id => run(async () => {
       if (!credential) return;

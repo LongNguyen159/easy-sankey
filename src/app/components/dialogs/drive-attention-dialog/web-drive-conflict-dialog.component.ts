@@ -19,7 +19,7 @@ import type { WebRuntime } from '../../../data/web-runtime';
     <mat-dialog-content class="conflict-content">
       @if (conflictSnapshot()) {
         <p class="conflict-description">Your choice applies to the whole saved copy. Keeping Google Drive backs up the saved workspace and discards the drafts loaded in this tab.</p>
-        <app-drive-changes localLabel="Local" [load]="loadChanges" />
+        <app-drive-changes [load]="loadChanges" />
       } @else if (runtime.reviewRequired()) {
         <p>A newer copy is available. You can compare it in another tab while keeping your draft here.</p>
       } @else {
