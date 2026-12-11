@@ -1,6 +1,7 @@
 services:
   web:
-    image: ghcr.io/longnguyen159/easy-sankey:${EASY_SANKEY_IMAGE_TAG:?Set EASY_SANKEY_IMAGE_TAG in .env}
+    image: ghcr.io/longnguyen159/easy-sankey:${EASY_SANKEY_IMAGE_TAG:-latest}
+    pull_policy: always
     env_file: .env
     ports:
       - "${WEB_BIND_ADDRESS:-127.0.0.1}:8080:8080"

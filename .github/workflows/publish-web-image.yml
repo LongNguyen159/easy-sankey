@@ -36,3 +36,9 @@ jobs:
             --tag "$image:$version" .
           docker push "$image:$version"
           printf 'Published `%s:%s`\n' "$image" "$version" >> "$GITHUB_STEP_SUMMARY"
+
+          if [[ "$GITHUB_EVENT_NAME" == push && "$GITHUB_REF_TYPE" == tag && "$version" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            docker tag "$image:$version" "$image:latest"
+            docker push "$image:latest"
+            printf 'Published `%s:latest`\n' "$image" >> "$GITHUB_STEP_SUMMARY"
+          fi

@@ -43,24 +43,23 @@ Terminate HTTPS at your reverse proxy and forward to port 8080. Forward the orig
 
 ## Deploy a GitHub Container Registry image
 
-GitHub Actions publishes the Linux ARM64 image to `ghcr.io/longnguyen159/easy-sankey` when you push a `v*` Git tag. It runs on Apple Silicon through Docker. Once the workflow is on the default branch, you can also run **Publish Web Image** manually from the Actions tab. A tag-triggered run uses the Git tag as the image tag. A manual run from a branch uses the full commit SHA. The image reference appears in the workflow summary.
+GitHub Actions publishes the Linux ARM64 image to `ghcr.io/longnguyen159/easy-sankey` when you push a `v*` Git tag. A stable release tag such as `v3.2.0` also publishes the same image as `latest`. A prerelease tag such as `v3.2.0-beta` publishes only its version tag. Once the workflow is on the default branch, you can also run **Publish Web Image** manually from the Actions tab. A manual run from a branch uses the full commit SHA. The published image references appear in the workflow summary.
 
-Copy `compose.deploy.yaml` to the server as `compose.yaml`. Create a server-side `.env` with the deployment's `PUBLIC_ORIGIN`, OAuth settings from above, and `EASY_SANKEY_IMAGE_TAG` set to the tag shown in the workflow summary.
+Copy `compose.deploy.yaml` to the server as `compose.yaml`. Create a server-side `.env` with the deployment's `PUBLIC_ORIGIN` and OAuth settings from above. Compose defaults to `latest` when `EASY_SANKEY_IMAGE_TAG` is unset. Set a specific version tag to pin the deployment to that release, or remove an existing tag setting to follow `latest`.
 
 For a private package, authenticate on the server with a GitHub classic personal access token with `read:packages` and an account that can read the package. Run `docker login ghcr.io -u YOUR_GITHUB_USERNAME` and paste the token at the password prompt. Public packages allow anonymous pulls.
 
 ```sh
-docker compose pull
 docker compose up -d
 ```
 
-For each update, publish a new image, change `EASY_SANKEY_IMAGE_TAG` in the server's `.env`, and repeat the two commands. To roll back, restore the previous image tag and repeat them. Compose preserves the workspace and upload journal volume. Port 8080 binds to loopback by default for a reverse proxy running on the same host.
+Compose checks the registry for the configured image each time you run `docker compose up -d`. Run it on the server after a stable release is published to apply the update. For a pinned deployment or rollback, first set `EASY_SANKEY_IMAGE_TAG` to the version you want. Compose preserves the workspace and upload journal volume. Port 8080 binds to loopback by default for a reverse proxy running on the same host.
 
-### Publish a test image from your Mac
+### Publish an image from your Mac
 
-Start Docker and log in with `docker login ghcr.io -u LongNguyen159` using a classic personal access token with `write:packages` and access to publish to the package. Run `make web-publish` from the repository root. It builds the current working tree, including uncommitted changes in the Docker build context, and pushes the Linux ARM64 image as `ghcr.io/longnguyen159/easy-sankey:web-test`.
+Start Docker and log in with `docker login ghcr.io -u LongNguyen159` using a classic personal access token with `write:packages` and access to publish to the package. Run `make web-publish` from the repository root to build the current working tree, including uncommitted changes in the Docker build context, and push the Linux ARM64 image as `ghcr.io/longnguyen159/easy-sankey:latest`. This command works without a Git tag.
 
-Set `EASY_SANKEY_IMAGE_TAG=web-test` in the deployment folder's `.env` once. After each successful publish, run `docker compose pull` and `docker compose up -d` from the deployment folder. The `web-test` tag moves to each new build.
+To publish to a test deployment, run `make web-publish-test` and set `EASY_SANKEY_IMAGE_TAG=web-test` in that deployment's `.env`. After publishing either image, run `docker compose up -d` from the corresponding deployment folder to pull and apply it.
 
 ## Verify shared Drive access and cut over desktop
 
