@@ -1,3 +1,8 @@
+.category-row,
+.category-drag-preview {
+  --category-text-color: var(--mat-sys-on-surface, CanvasText);
+}
+
 .category-row {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;
@@ -8,13 +13,21 @@
 }
 
 .category-row-mobile {
-  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.category-swipe-content {
+  display: grid;
+  grid-template-columns: 2.75rem minmax(0, 1fr);
+  align-items: center;
+  inline-size: 100%;
 }
 
 .category-edit {
   inline-size: 100%;
   min-block-size: 2.75rem;
-  color: CanvasText;
+  --mat-button-text-label-text-color: var(--category-text-color);
+  --mat-button-text-state-layer-color: var(--category-text-color);
   text-align: start;
   border-radius: var(--app-radius-large);
 }
@@ -22,17 +35,76 @@
 .category-label {
   display: grid;
   inline-size: 100%;
-  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-columns: auto minmax(0, 1fr);
   align-items: center;
   gap: 0.75rem;
+}
 
-  mat-icon:last-child {
-    color: var(--mat-sys-on-surface-variant);
-  }
+.category-label-mobile {
+  grid-template-columns: auto minmax(0, 1fr) auto;
+}
+
+.category-chevron {
+  color: var(--mat-sys-on-surface-variant);
+  font-size: 1.125rem;
+  line-height: 1.5rem;
+  text-align: center;
 }
 
 .category-name {
+  color: var(--category-text-color);
   overflow-wrap: anywhere;
+}
+
+.category-drag-preview {
+  box-sizing: border-box;
+  padding-inline-end: 0.875rem;
+  font: 500 1.0625rem -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+
+  &:not(.cdk-drag-animating) {
+    animation: category-preview-fade-in 160ms ease-out both;
+  }
+}
+
+@keyframes category-preview-fade-in {
+  from { opacity: 0.65; }
+  to { opacity: 1; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .category-list:has(> .cdk-drag-placeholder) > .category-row-mobile:not(.cdk-drag-placeholder) {
+    transition: transform 120ms ease-out;
+  }
+
+  .category-drag-preview:not(.cdk-drag-animating) {
+    animation-name: category-preview-lift;
+  }
+
+  .category-drag-preview.cdk-drag-animating {
+    transition-duration: 160ms;
+  }
+
+  @keyframes category-preview-lift {
+    from {
+      opacity: 0.8;
+      scale: 1;
+      box-shadow: none;
+    }
+
+    to {
+      opacity: 1;
+      scale: 1.015;
+      box-shadow: var(--mat-sys-level2);
+    }
+  }
+}
+
+.category-preview-handle {
+  justify-self: center;
+  color: var(--mat-sys-on-surface-variant);
+  font-size: 1.125rem;
+  line-height: 1.5rem;
+  text-align: center;
 }
 
 .reorder-handle {
@@ -46,4 +118,69 @@
 
 .category-row.cdk-drag-placeholder {
   opacity: 0;
+}
+
+.category-manager-mobile-page {
+  max-inline-size: 34rem;
+  margin-inline: auto;
+  font-family: -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+
+  .category-heading {
+    flex-wrap: nowrap;
+    margin-block: 0.875rem 0.625rem;
+    padding-block-end: 0;
+    padding-inline-start: 0.875rem;
+
+    h1 {
+      font-size: 2rem;
+      font-weight: 700;
+      letter-spacing: -0.035em;
+    }
+
+    button {
+      flex: none;
+      min-block-size: 2.75rem;
+      --mat-icon-button-icon-color: CanvasText;
+      --mat-icon-button-state-layer-color: CanvasText;
+    }
+  }
+
+  .category-list {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .category-row {
+    gap: 0;
+    padding: 0;
+    border-bottom: 0;
+    --app-mobile-entry-row-radius: 0px;
+  }
+
+  .category-row + .category-row {
+    border-block-start: 1px solid color-mix(in srgb, CanvasText 12%, transparent);
+  }
+
+  .category-edit {
+    min-block-size: 4.5rem;
+    padding: 1.125rem 0.875rem 1.125rem 0;
+    border-radius: 0;
+    font: inherit;
+    font-size: 1.0625rem;
+    font-weight: 500;
+    letter-spacing: normal;
+  }
+
+  .reorder-handle {
+    display: grid;
+    place-items: center;
+    inline-size: 100%;
+    block-size: 100%;
+    padding: 0;
+    border-radius: 0;
+    --mat-icon-button-icon-size: 1.125rem;
+    --mat-icon-button-icon-color: var(--mat-sys-on-surface-variant);
+    --mat-icon-button-state-layer-color: CanvasText;
+  }
 }

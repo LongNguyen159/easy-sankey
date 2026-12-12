@@ -86,6 +86,10 @@
 
   .entry-category-section {
     padding-block: 0;
+
+    + .entry-category-section {
+      margin-block-start: 0.75rem;
+    }
   }
 
   .category-section-heading {

@@ -1,40 +1,64 @@
-<section class="category-manager" [attr.aria-labelledby]="showHeading() ? 'categories-heading' : null">
-  <header class="flex flex-wrap items-center justify-between gap-3 pb-4">
+<section class="category-manager" [class.category-manager-mobile-page]="mobile() && showHeading()"
+    [attr.aria-labelledby]="showHeading() ? 'categories-heading' : null">
+  <header class="category-heading flex flex-wrap items-center justify-between gap-3 pb-4">
     @if (showHeading()) {
       <h1 id="categories-heading" class="m-0! text-2xl font-bold">Categories</h1>
     }
-    <button mat-flat-button type="button" class="ml-auto" (click)="openEditor()">
-      <mat-icon fontSet="material-symbols-outlined">add</mat-icon>
-      Add category
-    </button>
+    @if (mobile() && showHeading()) {
+      <button mat-icon-button disableRipple type="button" aria-label="Add category" (click)="openEditor()">
+        <mat-icon fontSet="material-symbols-outlined">add</mat-icon>
+      </button>
+    } @else {
+      <button mat-flat-button type="button" class="ml-auto" (click)="openEditor()">
+        <mat-icon fontSet="material-symbols-outlined">add</mat-icon>
+        Add category
+      </button>
+    }
   </header>
 
   <ul class="category-list" cdkDropList [cdkDropListData]="categories()" [cdkDropListDisabled]="!!pendingOrder()" (cdkDropListDropped)="drop($event)">
     @for (category of categories(); track category.value; let index = $index) {
       <li class="category-row" [class.category-row-mobile]="mobile()" cdkDrag [cdkDragData]="category">
-        <button mat-icon-button type="button" class="reorder-handle" cdkDragHandle
-          [attr.aria-label]="'Reorder ' + category.label"
-          aria-description="Use Up and Down arrow keys to move this category"
-          (keydown.arrowup)="moveWithKeyboard($event, category, index - 1)"
-          (keydown.arrowdown)="moveWithKeyboard($event, category, index + 1)">
-          <mat-icon fontSet="material-symbols-outlined">drag_indicator</mat-icon>
-        </button>
+        <ng-template #reorderHandle>
+          <button mat-icon-button type="button" class="reorder-handle" cdkDragHandle
+            [attr.aria-label]="'Reorder ' + category.label"
+            aria-description="Use Up and Down arrow keys to move this category"
+            (keydown.arrowup)="moveWithKeyboard($event, category, index - 1)"
+            (keydown.arrowdown)="moveWithKeyboard($event, category, index + 1)">
+            <mat-icon fontSet="material-symbols-outlined">drag_indicator</mat-icon>
+          </button>
+        </ng-template>
+        <ng-template #categoryLabel>
+          <span class="category-label" [class.category-label-mobile]="mobile()">
+            <mat-icon fontSet="material-symbols-outlined" [style.color]="colorService.isDarkMode() ? category.colorDark : category.colorLight">{{ category.icon }}</mat-icon>
+            <span class="category-name" data-sensitive-data>{{ category.label }}</span>
+            @if (mobile()) {
+              <mat-icon class="category-chevron" fontSet="material-symbols-outlined" aria-hidden="true">chevron_right</mat-icon>
+            }
+          </span>
+        </ng-template>
         <ng-template #categoryEdit>
           <button mat-button disableRipple type="button" class="category-edit" [attr.aria-label]="'Edit ' + category.label"
               (click)="openEditor(category)" (keydown.delete)="remove(category)">
-            <span class="category-label">
-              <mat-icon fontSet="material-symbols-outlined" [style.color]="colorService.isDarkMode() ? category.colorDark : category.colorLight">{{ category.icon }}</mat-icon>
-              <span class="category-name" data-sensitive-data>{{ category.label }}</span>
-              <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">chevron_right</mat-icon>
-            </span>
+            <ng-container [ngTemplateOutlet]="categoryLabel" />
           </button>
         </ng-template>
         @if (mobile()) {
+          <ng-template cdkDragPreview [matchSize]="true">
+            <div class="category-swipe-content category-drag-preview" aria-hidden="true">
+              <mat-icon class="category-preview-handle" fontSet="material-symbols-outlined">drag_indicator</mat-icon>
+              <ng-container [ngTemplateOutlet]="categoryLabel" />
+            </div>
+          </ng-template>
           <app-entry-swipe-row presentation="list" [deleteLabel]="'Delete ' + category.label"
               (deleteRequested)="remove(category)">
-            <ng-container [ngTemplateOutlet]="categoryEdit" />
+            <div class="category-swipe-content">
+              <ng-container [ngTemplateOutlet]="reorderHandle" />
+              <ng-container [ngTemplateOutlet]="categoryEdit" />
+            </div>
           </app-entry-swipe-row>
         } @else {
+          <ng-container [ngTemplateOutlet]="reorderHandle" />
           <ng-container [ngTemplateOutlet]="categoryEdit" />
           <button mat-icon-button type="button" class="app-button-warn" [attr.aria-label]="'Delete ' + category.label" (click)="remove(category)">
             <mat-icon fontSet="material-symbols-outlined">delete</mat-icon>
