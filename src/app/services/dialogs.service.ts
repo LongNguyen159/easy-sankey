@@ -1,4 +1,3 @@
-import type { TemplateRef } from '@angular/core';
 import type { MainPageDialogData } from '../components/dialogs/main-page-dialog/main-page-dialog.component';
 import { inject, Injectable } from '@angular/core';
 import { MatDialog } from '@angular/material/dialog';
@@ -24,14 +23,14 @@ export class DialogsService {
     this.dialog.open(DidYouKnowDialogComponent);
   }
 
-  openSettingsDialog(section?: 'drive', navigation?: TemplateRef<unknown>) {
+  openSettingsDialog(section?: 'drive') {
     if (this.dialog.getDialogById('settings')) return;
     this.dialog.open(SettingsDialogComponent, {
         id: 'settings',
         width: '45rem',
         maxWidth: '98dvw',
         maxHeight: largeDialogMaxHeight,
-        data: { section, navigation },
+        data: { section },
         ...(section === 'drive' ? { autoFocus: '#settings-drive' } : {}),
     })
   }

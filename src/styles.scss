@@ -234,6 +234,7 @@ html.dark-theme {
 
 /* Surface shapes */
 :root {
+  --mobile-motion-ease: cubic-bezier(0.22, 1, 0.36, 1);
   --app-radius-compact: 12px;
   --app-radius: 16px;
   --app-radius-large: 24px;
@@ -445,16 +446,7 @@ body:has(.app-mobile-layout) {
     animation: mobile-entry-in 280ms cubic-bezier(0.2, 0.75, 0.2, 1) backwards;
   }
 
-  .app-mobile-entry-panel .mdc-dialog--closing .mat-mdc-dialog-surface {
-    animation: mobile-entry-out 180ms ease-in both;
-  }
-
   @keyframes mobile-entry-in {
-    from { translate: 0 2rem; }
-    to { translate: 0 0; }
-  }
-
-  @keyframes mobile-entry-out {
-    to { translate: 0 2rem; }
+    from { opacity: 0; }
   }
 }

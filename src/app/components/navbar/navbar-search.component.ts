@@ -1,3 +1,4 @@
+import { AnimateContentHeightDirective } from '../../directives/animate-content-height.directive';
 import { CurrencyPipe, NgTemplateOutlet } from '@angular/common';
 import { Component, computed, ElementRef, inject, input, output, signal, viewChild } from '@angular/core';
 import { toObservable, toSignal } from '@angular/core/rxjs-interop';
@@ -16,49 +17,72 @@ import { RoutePath } from '../models';
 
 @Component({
   selector: 'app-navbar-search',
-  imports: [CurrencyPipe, MatAutocompleteModule, MatIconModule, NgTemplateOutlet],
+  imports: [AnimateContentHeightDirective, CurrencyPipe, MatAutocompleteModule, MatIconModule, NgTemplateOutlet],
   template: `
     @if (mobile()) {
       <div class="app-mobile-search-row">
         <div class="app-mobile-search-field app-glass w-full gap-2 px-3 focus-within:outline-2 focus-within:outline-(--mat-sys-primary)">
           <ng-container *ngTemplateOutlet="searchIcon" />
           <input #searchInput class="min-w-0 w-full bg-transparent text-(--mat-sys-on-surface) outline-none"
-            aria-label="Search all entries" placeholder="Search" type="search" autocomplete="off" [value]="query()"
+            aria-label="Search all entries" placeholder="Search" type="search"
+            [attr.enterkeyhint]="firstMobileResult() ? 'go' : 'done'" autocomplete="off" [value]="query()"
+            (keydown.enter)="finishMobileSearch($event, searchInput)" (blur)="closeEmptyMobileSearch($event, searchInput)"
             (input)="onInput($event, searchInput.value)" (compositionend)="query.set(searchInput.value)">
           <ng-container *ngTemplateOutlet="clearButton" />
         </div>
         <ng-content />
       </div>
       @let results = searchState();
-      @if (results.status !== 'idle') {
-        <div class="app-mobile-search-results" role="region" aria-label="Search results">
-          @switch (results.status) {
-            @case ('ready') {
-              @if (localResults().length) {
-                <div class="app-mobile-search-heading">{{ localHeading() }}</div>
-                @for (entry of localResults(); track entry.id) {
-                  <ng-container *ngTemplateOutlet="mobileResult; context: { $implicit: entry }" />
+      <div class="app-mobile-search-results-clip" appAnimateContentHeight>
+        <div class="app-mobile-search-results-content">
+          @if (results.status !== 'idle') {
+            <div class="app-mobile-search-results" role="region" aria-label="Search results">
+              @switch (results.status) {
+                @case ('ready') {
+                  @if (localResults().length) {
+                    <div class="app-mobile-search-heading font-semibold text-(--mat-sys-on-surface)">{{ localHeading() }}</div>
+                    @for (entry of localResults(); track entry.id) {
+                      <ng-container *ngTemplateOutlet="mobileResult; context: { $implicit: entry }" />
+                    }
+                  }
+                  @if (collapseOtherMonths() && !localResults().length && otherResults().length) {
+                    <p class="app-mobile-search-heading" role="status">No matching entries in the selected month</p>
+                  }
+                  @if (otherResults().length) {
+                    <div class="app-mobile-search-heading"
+                      [class.app-search-section-break]="collapseOtherMonths() || localResults().length > 0">
+                      @if (collapseOtherMonths()) {
+                        <button type="button" class="flex w-full cursor-pointer items-center justify-between gap-2 text-start"
+                          [attr.aria-expanded]="otherMonthsExpanded()" aria-controls="mobile-search-other-months"
+                          (mousedown)="$event.preventDefault()" (click)="otherMonthsExpanded.update(value => !value)">
+                          Other months
+                          <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">expand_more</mat-icon>
+                        </button>
+                      } @else {
+                        Other months
+                      }
+                    </div>
+                    <div id="mobile-search-other-months" [hidden]="collapseOtherMonths() && !otherMonthsExpanded()">
+                      @for (entry of otherResults(); track entry.month + ':' + entry.id) {
+                        <ng-container *ngTemplateOutlet="mobileResult; context: { $implicit: entry }" />
+                      }
+                    </div>
+                  }
+                  @if (!results.entries.length) {
+                    <p class="app-mobile-search-heading" role="status">No matching entries</p>
+                  }
                 }
-                @if (otherResults().length) {
-                  <div class="app-mobile-search-heading">Other months</div>
+                @case ('loading') {
+                  <p class="app-mobile-search-heading" role="status">Searching entries…</p>
+                }
+                @case ('error') {
+                  <p class="app-mobile-search-heading" role="status">Could not search entries</p>
                 }
               }
-              @for (entry of otherResults(); track entry.month + ':' + entry.id) {
-                <ng-container *ngTemplateOutlet="mobileResult; context: { $implicit: entry }" />
-              }
-              @if (!results.entries.length) {
-                <p class="app-mobile-search-heading" role="status">No matching entries</p>
-              }
-            }
-            @case ('loading') {
-              <p class="app-mobile-search-heading" role="status">Searching entries…</p>
-            }
-            @case ('error') {
-              <p class="app-mobile-search-heading" role="status">Could not search entries</p>
-            }
+            </div>
           }
         </div>
-      }
+      </div>
     } @else {
       <div class="app-navbar-island w-full gap-2 px-3 max-[34rem]:gap-1 max-[34rem]:px-2 focus-within:outline-2 focus-within:outline-(--mat-sys-primary)">
         <ng-container *ngTemplateOutlet="searchIcon" />
@@ -69,7 +93,7 @@ import { RoutePath } from '../models';
           (input)="onInput($event, searchInput.value)" (compositionend)="query.set(searchInput.value)">
         <ng-container *ngTemplateOutlet="clearButton; context: { closePanel: searchTrigger }" />
       </div>
-      <mat-autocomplete #resultsPanel="matAutocomplete" panelWidth="min(24rem, calc(100dvw - 2rem))"
+      <mat-autocomplete #resultsPanel="matAutocomplete" autoActiveFirstOption panelWidth="min(24rem, calc(100dvw - 2rem))"
         [displayWith]="emptyInput" (optionSelected)="openEntry($event.option.value)">
         @let results = searchState();
         @if (results.status === 'ready') {
@@ -81,7 +105,7 @@ import { RoutePath } from '../models';
             </mat-optgroup>
           }
           @if (localResults().length && otherResults().length) {
-            <mat-optgroup label="Other months">
+            <mat-optgroup label="Other months" class="app-search-section-break">
               @for (entry of otherResults(); track entry.month + ':' + entry.id) {
                 <mat-option [value]="entry"><ng-container *ngTemplateOutlet="entryLabel; context: { $implicit: entry }" /></mat-option>
               }
@@ -115,7 +139,9 @@ import { RoutePath } from '../models';
       }
     </ng-template>
     <ng-template #mobileResult let-entry>
-      <button type="button" class="app-mobile-search-result" (mousedown)="$event.preventDefault()" (click)="openEntry(entry)">
+      <button type="button" class="app-mobile-search-result"
+        [class.app-mobile-search-result-active]="entry === firstMobileResult()"
+        (mousedown)="$event.preventDefault()" (click)="openEntry(entry)">
         <ng-container *ngTemplateOutlet="entryLabel; context: { $implicit: entry }" />
       </button>
     </ng-template>
@@ -133,9 +159,12 @@ import { RoutePath } from '../models';
 export class NavbarSearchComponent {
   readonly mobile = input(false);
   readonly entrySelected = output<EntrySearchResult>();
+  readonly searchCancelled = output<void>();
   readonly origin = input<MatAutocompleteOrigin>();
   readonly preferredMonth = input<string>();
+  readonly collapseOtherMonths = input(false);
   protected readonly query = signal('');
+  protected readonly otherMonthsExpanded = signal(false);
   protected readonly categories = inject(CategoryService);
   protected readonly currency = inject(CurrencyService);
   protected readonly monthLabel = formatYearMonthToLongDate;
@@ -147,8 +176,34 @@ export class NavbarSearchComponent {
     this.searchInput().nativeElement.focus({ preventScroll: true });
   }
 
+  protected finishMobileSearch(event: Event, field: HTMLInputElement): void {
+    if (event instanceof KeyboardEvent && event.isComposing) return;
+    event.preventDefault();
+    if (!field.value.trim()) {
+      this.searchCancelled.emit();
+      return;
+    }
+
+    const firstResult = this.firstMobileResult();
+    if (firstResult) {
+      void this.openEntry(firstResult);
+      return;
+    }
+    field.blur();
+  }
+
+  protected closeEmptyMobileSearch(event: Event, field: HTMLInputElement): void {
+    const dialog = field.closest('dialog');
+    const next = event instanceof FocusEvent ? event.relatedTarget : null;
+    // Some mobile keyboards dismiss through blur without sending Enter.
+    if (dialog?.open && !field.value.trim() && !(next instanceof Node && dialog.contains(next))) {
+      this.searchCancelled.emit();
+    }
+  }
+
   resetQuery(): void {
     this.query.set('');
+    this.otherMonthsExpanded.set(false);
     this.searchInput().nativeElement.value = '';
   }
 
@@ -168,17 +223,23 @@ export class NavbarSearchComponent {
       ? of({ status: 'idle' as const, entries: [] })
       : timer(180).pipe(
         switchMap(() => this.database.api.entries.search(request)),
-        map(entries => ({ status: 'ready' as const, entries })),
+        map(entries => ({ status: 'ready' as const, entries, request })),
         catchError(() => of({ status: 'error' as const, entries: [] })),
         startWith({ status: 'loading' as const, entries: [] }),
       )),
   ), { initialValue: { status: 'idle', entries: [] } });
   protected readonly localHeading = computed(() => {
     const month = this.preferredMonth();
-    return month ? (this.mobile() ? 'This month · ' : 'Viewing month · ') + this.monthLabel(month) : '';
+    return month ? (this.mobile() && !this.collapseOtherMonths() ? 'This month · ' : 'Viewing month · ') + this.monthLabel(month) : '';
   });
   protected readonly localResults = computed(() => this.searchState().entries.filter(entry => entry.month === this.preferredMonth()));
   protected readonly otherResults = computed(() => this.searchState().entries.filter(entry => entry.month !== this.preferredMonth()));
+  protected readonly firstMobileResult = computed(() => {
+    const results = this.searchState();
+    if (results.status !== 'ready' || results.request !== this.searchRequest()) return undefined;
+    return this.localResults()[0] ??
+      (this.collapseOtherMonths() && !this.otherMonthsExpanded() ? undefined : this.otherResults()[0]);
+  });
 
   protected onInput(event: Event, value: string): void {
     if (!(event instanceof InputEvent && event.isComposing)) this.query.set(value);

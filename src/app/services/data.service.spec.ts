@@ -3,7 +3,7 @@ import {WebRuntime, webRuntime} from '../data/web-runtime';
 import {TestBed} from '@angular/core/testing';
 import {DatePipe} from '@angular/common';
 import {testDatabase} from '../testing/database';
-import {DataService} from './data.service';
+import {DataService, DuplicateEntryError} from './data.service';
 import {SettingsService} from './settings.service';
 import {UiService} from './ui.service';
 import {EntryType, SingleMonthData} from '../components/models';
@@ -275,7 +275,9 @@ describe('compact entry saves', () => {
     expect(data.monthlyData[month].rawInput).toEqual([groceries, salary, lunch]);
 
     await expectAsync(data.saveSingleEntry(month, { ...lunch, id: 'duplicate', target: 'lunch' }))
-      .toBeRejectedWithError('An entry with this name already exists in this month.');
+      .toBeRejectedWith(jasmine.objectContaining({ existing: lunch }));
+    await expectAsync(data.saveSingleEntry(month, { ...lunch, id: 'duplicate', target: 'lunch' }))
+      .toBeRejectedWithError(DuplicateEntryError, 'An entry with this name already exists in this month.');
     expect(create).toHaveBeenCalledTimes(1);
   });
 

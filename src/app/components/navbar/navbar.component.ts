@@ -1,6 +1,6 @@
-import { firstValueFrom } from 'rxjs';
 import { webRuntime } from '../../data/web-runtime';
 import { Component, DestroyRef, effect, inject, Input, ChangeDetectionStrategy, OnDestroy, signal, ElementRef, viewChild, afterNextRender, Renderer2 } from '@angular/core';
+import { Overlay } from '@angular/cdk/overlay';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MobileLayoutService } from '../../services/mobile-layout.service';
@@ -43,6 +43,7 @@ export class NavbarComponent implements OnDestroy {
   protected readonly web = webRuntime;
   protected readonly mobile = inject(MobileLayoutService).active;
   private readonly mobileViewport = inject(MobileViewportService);
+  private readonly searchScroll = inject(Overlay).scrollStrategies.block();
   private readonly mobileSearchButton = viewChild<unknown, ElementRef<HTMLButtonElement>>('mobileSearchButton', { read: ElementRef });
   private readonly mobileSearchDialog = viewChild<ElementRef<HTMLDialogElement>>('mobileSearchDialog');
   private readonly mobileSearch = viewChild<NavbarSearchComponent>('mobileSearch');
@@ -54,22 +55,28 @@ export class NavbarComponent implements OnDestroy {
     const dialog = this.mobileSearchDialog()?.nativeElement;
     if (!dialog || dialog.open) return;
 
+    this.mobileSearch()?.resetQuery();
     this.currentMonth.set(formatDateToYYYYMM(new Date()));
-    this.stopWatchingSearchViewport = this.mobileViewport.watch((height, bottom) => {
+    this.stopWatchingSearchViewport = this.mobileViewport.watch(dialog, (height, bottom) => {
       dialog.style.setProperty('--search-viewport-height', height);
       dialog.style.setProperty('--search-viewport-bottom', `${bottom}px`);
     });
+    this.searchScroll.enable();
     // Let the dialog focus its close button first, then focus the input in the original tap.
     dialog.showModal();
     this.mobileSearch()?.focusInput();
   }
 
   protected closeMobileSearch(): void {
-    this.mobileSearch()?.resetQuery();
+    this.mobileSearchDialog()?.nativeElement.close();
+    this.releaseSearchViewport();
+    this.mobileSearchButton()?.nativeElement.focus({ preventScroll: true });
+  }
+
+  private releaseSearchViewport(): void {
     this.stopWatchingSearchViewport?.();
     this.stopWatchingSearchViewport = undefined;
-    this.mobileSearchDialog()?.nativeElement.close();
-    this.mobileSearchButton()?.nativeElement.focus({ preventScroll: true });
+    this.searchScroll.disable();
   }
 
   protected selectMobileSearch(entry: EntrySearchResult): void {
@@ -84,29 +91,6 @@ export class NavbarComponent implements OnDestroy {
 
   protected readonly syncChip = inject(SyncStatusService).indicator;
 
-  protected async confirmSignOut(): Promise<void> {
-    const runtime = this.web();
-    if (!runtime) return;
-
-    const hasDrafts = runtime.hasDrafts();
-    const confirmed = await firstValueFrom(this.uiService.openConfirmDialog({
-      title: 'Sign out?',
-      message: hasDrafts
-        ? 'This will discard unsaved editor drafts in this browser. You can stay signed in to save or retry.'
-        : 'You can sign back in to access your data.',
-      confirmLabel: hasDrafts ? 'Discard drafts and sign out' : 'Sign out',
-      confirmColor: 'warn',
-      cancelLabel: hasDrafts ? 'Stay signed in' : 'Cancel',
-    }, 'min(26rem, calc(100dvw - 2rem))', 'auto'));
-
-    if (!confirmed) return;
-    try {
-      await runtime.signOut(hasDrafts);
-    } catch (error) {
-      this.uiService.showSnackBar(error instanceof Error ? error.message : 'Could not sign out.');
-    }
-  }
-
   readonly visibleHeight = signal(0);
   private resizeObserver?: ResizeObserver;
 
@@ -115,8 +99,7 @@ export class NavbarComponent implements OnDestroy {
     const renderer = inject(Renderer2);
     effect(() => {
       if (this.mobile()) return;
-      this.stopWatchingSearchViewport?.();
-      this.stopWatchingSearchViewport = undefined;
+      this.releaseSearchViewport();
     });
     afterNextRender(() => {
       const surface = this.navbarSurface()?.nativeElement;
@@ -176,7 +159,7 @@ export class NavbarComponent implements OnDestroy {
   }
 
   ngOnDestroy(): void {
-    this.stopWatchingSearchViewport?.();
+    this.releaseSearchViewport();
     this.cancelExpansion();
     this.resizeObserver?.disconnect();
   }

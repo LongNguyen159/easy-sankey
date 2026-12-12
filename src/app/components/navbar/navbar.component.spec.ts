@@ -67,6 +67,7 @@ describe('NavbarComponent', () => {
       .toEqual(['Viewing month · Dec 2026', 'Other months']);
     expect(groups[0]?.textContent).toContain('Morning Coffee');
     expect(groups[0]?.textContent).toContain('Housing');
+    expect(input.getAttribute('aria-activedescendant')).toBe(groups[0]!.querySelector('mat-option')!.id);
     const futureOption = groups[1]?.querySelector<HTMLElement>('mat-option');
     expect(futureOption?.textContent).toContain('Jan 2027');
     futureOption?.click();
@@ -75,9 +76,11 @@ describe('NavbarComponent', () => {
     expect(openEditor).toHaveBeenCalledOnceWith('coffee');
   });
 
-  it('opens the compact editor from mobile search using the result month and ID', async () => {
+  it('opens the compact editor with Enter from mobile global search', async () => {
     mobile.set(true);
+    fixture.componentRef.setInput('searchPreferredMonth', '2000-01');
     spyOn(database.api.entries, 'search').and.resolveTo([
+      { month: '2000-02', id: 'other', name: 'Coffee beans', amount: 8, categoryId: null },
       { month: '2000-01', id: 'coffee', name: 'Coffee', amount: 4, categoryId: null },
     ]);
     const edit = spyOn(TestBed.inject(MobileEntryService), 'edit').and.resolveTo();
@@ -92,22 +95,23 @@ describe('NavbarComponent', () => {
     trigger.click();
     expect(dialog.open).toBeTrue();
     expect(document.activeElement).toBe(input);
-    expect(document.documentElement.style.top).toBe(rootTop);
     input.value = 'coffee';
     input.dispatchEvent(new Event('input', { bubbles: true }));
     await new Promise(resolve => setTimeout(resolve, 220));
     await fixture.whenStable();
 
-    const option = dialog.querySelector<HTMLButtonElement>('.app-mobile-search-result');
+    const option = dialog.querySelector<HTMLButtonElement>('.app-mobile-search-result-active');
     expect(option?.textContent).toContain('Jan 2000');
-    option?.click();
+    expect(document.activeElement).toBe(input);
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
     await fixture.whenStable();
     expect(dialog.open).toBeFalse();
     expect(document.activeElement).toBe(trigger);
+    expect(document.documentElement.style.top).toBe(rootTop);
     expect(edit).toHaveBeenCalledOnceWith('2000-01', 'coffee');
   });
 
-  it('moves only the search panel with the visual viewport and restores its position on dismissal', () => {
+  it('moves only the search panel and follows keyboard dismissal before the next viewport event', async () => {
     mobile.set(true);
     fixture.detectChanges();
     const viewport = window.visualViewport!;
@@ -118,6 +122,7 @@ describe('NavbarComponent', () => {
     const trigger = host.querySelector<HTMLButtonElement>('.app-mobile-tab-bar button[aria-label="Search all entries"]')!;
     const toolbarTop = trigger.getBoundingClientRect().top;
     trigger.click();
+    const lockedPageTop = document.documentElement.style.top;
     expect(dialog.style.getPropertyValue('--search-viewport-bottom')).toBe('0px');
 
     height.and.returnValue(window.innerHeight - 300);
@@ -128,10 +133,31 @@ describe('NavbarComponent', () => {
 
     height.and.returnValue(window.innerHeight);
     offset.and.returnValue(0);
-    viewport.dispatchEvent(new Event('scroll'));
+    await new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
+    expect(dialog.style.getPropertyValue('--search-viewport-bottom')).toBe('0px');
+    expect(document.documentElement.style.top).toBe(lockedPageTop);
+    expect(trigger.getBoundingClientRect().top).toBe(toolbarTop);
+
+    const input = dialog.querySelector<HTMLInputElement>('input')!;
+    height.and.returnValue(window.innerHeight - 300);
+    viewport.dispatchEvent(new Event('resize'));
+    expect(dialog.style.getPropertyValue('--search-viewport-bottom')).toBe('300px');
+    input.value = 'Coffee';
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    expect(dialog.open).toBeTrue();
+    expect(document.activeElement).not.toBe(input);
+    await new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
+    expect(dialog.style.getPropertyValue('--search-viewport-bottom')).toBe('0px');
+    viewport.dispatchEvent(new Event('resize'));
     expect(dialog.style.getPropertyValue('--search-viewport-bottom')).toBe('0px');
 
-    dialog.querySelector<HTMLButtonElement>('[aria-label="Close search"]')!.click();
+    height.and.returnValue(window.innerHeight);
+    input.focus({ preventScroll: true });
+    input.value = '';
+    expect(input.getAttribute('enterkeyhint')).toBe('done');
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', isComposing: true, bubbles: true }));
+    expect(dialog.open).toBeTrue();
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
     expect(dialog.open).toBeFalse();
     expect(document.activeElement).toBe(trigger);
     const button = trigger.getBoundingClientRect();
@@ -139,7 +165,7 @@ describe('NavbarComponent', () => {
 
     trigger.click();
     expect(dialog.open).toBeTrue();
-    dialog.click();
+    input.blur();
     expect(dialog.open).toBeFalse();
     expect(document.activeElement).toBe(trigger);
   });

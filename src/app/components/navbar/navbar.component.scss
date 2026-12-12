@@ -86,19 +86,6 @@
     color: var(--mat-sys-on-error-container);
 }
 
-.app-navbar-sign-out-label {
-    display: grid;
-    gap: 0.125rem;
-    padding-block: 0.375rem;
-    line-height: 1.25;
-
-    small {
-        color: var(--mat-sys-on-surface-variant);
-        font-size: 0.75rem;
-        overflow-wrap: anywhere;
-    }
-}
-
 .app-navbar-center {
     grid-area: center;
     justify-self: center;
@@ -315,14 +302,6 @@
         margin-top: 0;
     }
 
-    .app-navbar-mobile-menu {
-        grid-area: end;
-        align-self: center;
-        position: relative;
-        app-region: no-drag;
-        z-index: 1;
-    }
-
     .app-navbar-mobile-start {
         grid-area: start;
         align-self: center;
@@ -346,7 +325,7 @@
             app-region: no-drag;
 
             mat-icon {
-                margin-left: 0.1875rem;
+                margin-left: 0.5rem;
             }
         }
 
@@ -373,27 +352,34 @@ html:has(.app-mobile-tab-bar) {
 
 .app-mobile-tab-bar {
     position: fixed;
-    inset-inline: max(0.75rem, env(safe-area-inset-left)) max(0.75rem, env(safe-area-inset-right));
+    inset-inline: max(0.75rem, env(safe-area-inset-left), env(safe-area-inset-right));
     inset-block-end: calc(0.625rem + env(safe-area-inset-bottom));
     margin-inline: auto;
     max-inline-size: 24rem;
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    grid-template-rows: auto;
     align-items: center;
     justify-items: center;
     padding: 0.375rem;
     pointer-events: auto;
     background-color: color-mix(in srgb, var(--mat-sys-surface-container) 82%, transparent);
 
-    button.mat-mdc-icon-button {
-        inline-size: 3rem;
+    > .mat-mdc-icon-button {
+        grid-row: 1;
+        inline-size: min(100%, 3rem);
         block-size: 3rem;
         display: grid;
         place-items: center;
     }
 
+    .mobile-tab-active {
+        color: var(--mat-sys-primary);
+    }
+
     .mobile-add-entry.mat-mdc-icon-button {
-        inline-size: 3.5rem;
+        grid-column: 3;
+        inline-size: min(100%, 3.5rem);
         block-size: 3.5rem;
         border-radius: 50%;
         background: var(--mat-sys-primary-container);
@@ -403,8 +389,8 @@ html:has(.app-mobile-tab-bar) {
 }
 
 @media (prefers-reduced-motion: no-preference) {
-    .app-mobile-tab-bar button {
-        transition: scale 150ms ease-out;
+    .app-mobile-tab-bar .mat-mdc-icon-button {
+        transition: scale 150ms ease-out, color 180ms ease;
 
         &:active {
             scale: 0.94;
@@ -428,6 +414,11 @@ html:has(.app-mobile-tab-bar) {
     color: var(--mat-sys-on-surface);
     overflow: visible;
     pointer-events: auto;
+
+    &:not([open]),
+    &:not([open])::backdrop {
+        pointer-events: none;
+    }
 
     &::backdrop {
         background: transparent;
@@ -472,8 +463,7 @@ html:has(.app-mobile-tab-bar) {
 }
 
 .app-mobile-search-results {
-    grid-row: 1;
-    max-block-size: 16rem;
+    max-block-size: var(--mobile-search-results-max-height);
     overflow-y: auto;
     overscroll-behavior: contain;
     margin-block-end: 0.5rem;
@@ -499,7 +489,78 @@ html:has(.app-mobile-tab-bar) {
     text-align: start;
     cursor: pointer;
 
-    &:is(:hover, :focus-visible) {
+    &:is(:hover, :focus-visible, .app-mobile-search-result-active) {
         background: var(--mat-sys-surface-container-highest);
+    }
+}
+
+.app-search-section-break {
+    margin-block-start: 0.75rem;
+    padding-block-start: 0.75rem;
+    border-block-start: 1px solid var(--mat-sys-outline-variant);
+}
+
+.app-mobile-search-heading.app-search-section-break {
+    margin-inline: 0.75rem;
+    padding-inline: 0;
+}
+
+.app-mobile-tab-bar {
+    --active-tab: 0;
+
+    &:has(> a:nth-child(4).mobile-tab-active) {
+        --active-tab: 3;
+    }
+
+    &::after {
+        content: '';
+        position: absolute;
+        inset-inline-start: calc(0.375rem + (100% - 0.75rem) / 5 * (var(--active-tab) + 0.5));
+        inset-block-start: 50%;
+        translate: -50% -50%;
+        inline-size: min(3rem, (100% - 0.75rem) / 5);
+        block-size: 3rem;
+        border-radius: 50%;
+        background: var(--app-glass-tint);
+        opacity: 0;
+        pointer-events: none;
+    }
+
+    &:has(.mobile-tab-active)::after {
+        opacity: 1;
+    }
+}
+
+.app-mobile-search-results-clip {
+    --mobile-search-results-max-height: clamp(0px, calc(var(--search-viewport-height, 100dvh) - 5.5rem), 16rem);
+    grid-row: 1;
+    min-block-size: 0;
+    max-block-size: calc(var(--mobile-search-results-max-height) + 0.5rem);
+}
+
+.app-mobile-search-results-content {
+    display: flow-root;
+}
+
+
+@media (prefers-reduced-motion: no-preference) {
+    .app-mobile-tab-bar::after {
+        transition: inset-inline-start 280ms var(--mobile-motion-ease), opacity 150ms ease;
+    }
+
+    .app-mobile-search-panel[open] {
+        transition: opacity 180ms ease-out;
+
+        @starting-style {
+            opacity: 0;
+        }
+    }
+
+    .app-mobile-search-heading button mat-icon {
+        transition: rotate 240ms var(--mobile-motion-ease);
+    }
+
+    .app-mobile-search-heading button[aria-expanded='true'] mat-icon {
+        rotate: 180deg;
     }
 }

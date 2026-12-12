@@ -22,6 +22,12 @@ import { MonthTransfer } from '../utils/data-transfer';
 import { v4 as uuid } from 'uuid';
 
 
+export class DuplicateEntryError extends Error {
+    constructor(readonly existing: UserDefinedLink) {
+        super('An entry with this name already exists in this month.');
+    }
+}
+
 @Injectable({
   providedIn: 'root'
 })
@@ -419,11 +425,13 @@ export class DataService {
           const source = await this.database.api.months.get(month);
           const entries = source?.entries ?? [];
           const current = entries.find(item => item.id === entry.id);
-          const { id, target, type, value, source: category, envelopeId } = entry;
+          const { id, target, type, value, source: category, envelopeId, lastEditedAt } = entry;
+          const hasNewTimestamp = lastEditedAt !== undefined && lastEditedAt !== original?.lastEditedAt;
           // A previous attempt can have committed before the view could refresh.
           const sameValues = current && current.target === entry.target && current.type === entry.type
             && current.value === entry.value && (current.source || '') === (entry.source || '')
-            && (current.envelopeId || null) === (entry.envelopeId || null);
+            && (current.envelopeId || null) === (entry.envelopeId || null)
+            && (!hasNewTimestamp || current.lastEditedAt === lastEditedAt);
           if (sameValues) return source!;
           if (original) {
             if (!current) throw new Error('This entry was deleted. Close the form and reopen the month.');
@@ -436,9 +444,9 @@ export class DataService {
             throw new Error('Choose a name that is not reserved.');
           }
           if (!Number.isFinite(entry.value) || entry.value < 0) throw new Error('Enter a valid amount.');
-          if (this.checkDuplicateNames([...entries.filter(item => item.id !== id), entry])) {
-            throw new Error('An entry with this name already exists in this month.');
-          }
+          const normalizedName = target.trim().toLowerCase();
+          const duplicate = entries.find(item => item.id !== id && item.target.trim().toLowerCase() === normalizedName);
+          if (duplicate) throw new DuplicateEntryError(duplicate);
           if (entry.type === EntryType.Tax && entries.some(item => item.id !== id && item.type === EntryType.Tax)) {
             throw new Error('This month already has a tax entry.');
           }
@@ -457,7 +465,10 @@ export class DataService {
           }
           const result = original
             ? await this.database.api.entries.update({
-              month, id, changes: { target, type, value, source: category, envelopeId }, expected: original,
+              month, id, changes: {
+                target, type, value, source: category, envelopeId,
+                ...(hasNewTimestamp ? { lastEditedAt } : {}),
+              }, expected: original,
             })
             : await this.database.api.entries.create({ month, entry });
           if (!result.value) throw new Error('The entry could not be saved. Try again.');

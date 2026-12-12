@@ -1,10 +1,6 @@
 <!-- Navbar -->
 <div #navbarSurface class="app-navbar relative" [class.app-navbar-dark]="colorService.isDarkMode()">
     @if (mobile()) {
-        <button mat-icon-button disableRipple type="button" class="app-navbar-island app-navbar-mobile-menu"
-                aria-label="Open menu" [matMenuTriggerFor]="mobileNavigation">
-            <mat-icon fontSet="material-symbols-outlined">menu</mat-icon>
-        </button>
         @if (showBackButton || syncChip()) {
             <div class="app-navbar-mobile-start flex flex-row items-center gap-2">
                 @if (showBackButton) {
@@ -106,18 +102,6 @@
                 <span>Settings</span>
             </button>
 
-            @if (web(); as runtime) {
-                <button mat-menu-item (click)="confirmSignOut()">
-                    <mat-icon fontSet="material-symbols-outlined">logout</mat-icon>
-                    <span class="app-navbar-sign-out-label">
-                        <span>Sign out</span>
-                        @if (runtime.email(); as email) {
-                            <small>{{ email }}</small>
-                        }
-                    </span>
-                </button>
-            }
-
             <!-- Help and Features trigger button for nested menu -->
             <button mat-menu-item [matMenuTriggerFor]="helpAndFeatures" class="flex flex-row justify-center items-center gap-2 z-50">
                 <mat-icon fontSet="material-symbols-outlined">menu</mat-icon>
@@ -186,7 +170,11 @@
 </ng-template>
 
 @if (mobile()) {
-    <nav class="app-mobile-tab-bar app-glass" aria-label="Mobile toolbar">
+    <nav class="app-mobile-tab-bar app-glass" aria-label="Mobile navigation">
+        <a mat-icon-button disableRipple [routerLink]="RoutePath.MainPage" aria-label="Home"
+           routerLinkActive="mobile-tab-active" ariaCurrentWhenActive="page" [routerLinkActiveOptions]="{exact: true}">
+            <mat-icon fontSet="material-symbols-outlined">home</mat-icon>
+        </a>
         <button #mobileSearchButton mat-icon-button disableRipple type="button" aria-label="Search all entries"
                 aria-haspopup="dialog" (click)="openMobileSearch()">
             <mat-icon fontSet="material-symbols-outlined">search</mat-icon>
@@ -195,17 +183,22 @@
                 aria-label="Add entry" aria-haspopup="dialog" (click)="mobileEntries.add()">
             <mat-icon fontSet="material-symbols-outlined">add</mat-icon>
         </button>
-        <button mat-icon-button disableRipple type="button" aria-label="Settings"
-                aria-haspopup="dialog" (click)="dialogService.openSettingsDialog(undefined, web() ? mobileSettingsLinks : undefined)">
-            <mat-icon fontSet="material-symbols-outlined">settings</mat-icon>
+        <a mat-icon-button disableRipple [routerLink]="RoutePath.MainPage" [queryParams]="{ view: 'budgets' }"
+           aria-label="Budgets" routerLinkActive="mobile-tab-active" ariaCurrentWhenActive="page"
+           [routerLinkActiveOptions]="{exact: true}">
+            <mat-icon fontSet="material-symbols-outlined">savings</mat-icon>
+        </a>
+        <button mat-icon-button disableRipple type="button" aria-label="Open menu" [matMenuTriggerFor]="mobileNavigation">
+            <mat-icon fontSet="material-symbols-outlined">menu</mat-icon>
         </button>
     </nav>
     <dialog #mobileSearchDialog class="app-mobile-search-panel" aria-label="Global entry search"
             (cancel)="$event.preventDefault(); closeMobileSearch()"
             (click)="$event.target === mobileSearchDialog && closeMobileSearch()">
-        <app-navbar-search #mobileSearch [mobile]="true" [preferredMonth]="currentMonth()"
-                (entrySelected)="selectMobileSearch($event)">
-            <button mat-icon-button disableRipple type="button" class="app-mobile-search-cancel app-glass"
+        <app-navbar-search #mobileSearch [mobile]="true" [preferredMonth]="searchPreferredMonth ?? currentMonth()"
+                [collapseOtherMonths]="!!searchPreferredMonth"
+                (entrySelected)="selectMobileSearch($event)" (searchCancelled)="closeMobileSearch()">
+            <button mat-icon-button disableRipple type="button" class="app-mobile-search-cancel app-glass flex! flex-row justify-center items-center"
                     aria-label="Close search" autofocus
                     (mousedown)="$event.preventDefault()" (click)="closeMobileSearch()">
                 <mat-icon fontSet="material-symbols-outlined">close</mat-icon>
@@ -214,12 +207,7 @@
     </dialog>
 }
 
-<mat-menu #mobileNavigation="matMenu" class="app-menu" xPosition="before">
-    <a mat-menu-item [routerLink]="RoutePath.MainPage"
-            [routerLinkActive]="colorService.isDarkMode() ? 'active-link-dark' : 'active-link-light'" ariaCurrentWhenActive="page" [routerLinkActiveOptions]="{exact: true}">
-        <mat-icon fontSet="material-symbols-outlined">home</mat-icon>
-        <span>Home</span>
-    </a>
+<mat-menu #mobileNavigation="matMenu" class="app-menu" xPosition="before" yPosition="above">
     <a mat-menu-item [routerLink]="RoutePath.MainPage" [queryParams]="{ view: 'sankey' }"
             [routerLinkActive]="colorService.isDarkMode() ? 'active-link-dark' : 'active-link-light'" ariaCurrentWhenActive="page" [routerLinkActiveOptions]="{exact: true}">
         <mat-icon fontSet="material-symbols-outlined">account_tree</mat-icon>
@@ -230,11 +218,6 @@
             [routerLinkActive]="colorService.isDarkMode() ? 'active-link-dark' : 'active-link-light'" ariaCurrentWhenActive="page">
             <mat-icon fontSet="material-symbols-outlined">monitoring</mat-icon>
             <span>Finance Manager</span>
-        </a>
-        <a mat-menu-item [routerLink]="RoutePath.BudgetsPage"
-            [routerLinkActive]="colorService.isDarkMode() ? 'active-link-dark' : 'active-link-light'" ariaCurrentWhenActive="page">
-            <mat-icon fontSet="material-symbols-outlined">savings</mat-icon>
-            <span>Budgets</span>
         </a>
         <a mat-menu-item [routerLink]="RoutePath.FixCostsPage"
             [routerLinkActive]="colorService.isDarkMode() ? 'active-link-dark' : 'active-link-light'" ariaCurrentWhenActive="page">
@@ -247,6 +230,10 @@
             <span>Categories</span>
         </a>
     }
+    <button mat-menu-item type="button" (click)="dialogService.openSettingsDialog()">
+        <mat-icon fontSet="material-symbols-outlined">settings</mat-icon>
+        <span>Settings</span>
+    </button>
     @if (showOpenDocs || showUpdates || showHighlights) {
         <hr class="mx-3 my-1 border-0 border-t border-current opacity-20">
         <button mat-menu-item type="button" [matMenuTriggerFor]="mobileNavigationMore">More</button>
@@ -267,9 +254,3 @@
             [routerLinkActive]="colorService.isDarkMode() ? 'active-link-dark' : 'active-link-light'" ariaCurrentWhenActive="page">View Features</a>
     }
 </mat-menu>
-
-<ng-template #mobileSettingsLinks>
-    @if (web()) {
-        <button mat-button type="button" (click)="confirmSignOut()">Sign out</button>
-    }
-</ng-template>

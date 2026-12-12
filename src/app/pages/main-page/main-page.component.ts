@@ -1,4 +1,5 @@
-import { afterNextRender, ChangeDetectionStrategy, Component, computed, effect, ElementRef, inject, Injector, Input, OnChanges, OnInit, SimpleChanges, signal, viewChild, ViewEncapsulation } from '@angular/core';
+import { afterNextRender, AnimationCallbackEvent, ChangeDetectionStrategy, Component, computed, effect, ElementRef, inject, Injector, Input, OnChanges, OnInit, SimpleChanges, signal, viewChild, ViewEncapsulation } from '@angular/core';
+import { parseLocaleStringToNumber } from '../../utils/utils';
 import { MatMenuModule } from '@angular/material/menu';
 import { MatCardModule } from '@angular/material/card';
 import { MatButtonModule } from '@angular/material/button';
@@ -7,11 +8,10 @@ import { MatIconModule } from '@angular/material/icon';
 import {MatChipsModule} from '@angular/material/chips';
 import { MatDividerModule } from '@angular/material/divider';
 import { DataService } from '../../services/data.service';
-import { DifferenceItem, MonthlyData, SingleMonthData, TreeNode } from '../../components/models';
+import { DifferenceItem, EntryType, MonthlyData, SingleMonthData, TreeNode } from '../../components/models';
 import { map, takeUntil } from 'rxjs';
 import { toSignal } from '@angular/core/rxjs-interop';
-import { ActivatedRoute } from '@angular/router';
-import { CategoryService } from '../../services/category.service';
+import { ActivatedRoute, RouterLink } from '@angular/router';
 import { MobileLayoutService } from '../../services/mobile-layout.service';
 import { MobileEntryService } from '../../services/mobile-entry.service';
 import { BasePageComponent } from '../../base-components/base-page/base-page.component';
@@ -35,7 +35,7 @@ import { MatTooltipModule } from '@angular/material/tooltip';
     selector: 'app-main-page',
     imports: [SankeyChartComponent, IncomeDistributionChartComponent,
         MatButtonModule, MatCardModule, CommonModule, MatIconModule, MatMenuModule, MatDividerModule,
-        NavbarComponent, MonthPickerComponent,
+        NavbarComponent, MonthPickerComponent, RouterLink,
         MatChipsModule, BudgetRadarChartComponent,
         MatSlideToggleModule, FormsModule,
         MatTooltipModule],
@@ -59,15 +59,26 @@ export class MainPageComponent extends BasePageComponent implements OnInit, OnCh
 
   protected readonly mobile = inject(MobileLayoutService).active;
   protected readonly mobileEntries = inject(MobileEntryService);
-  protected readonly categories = inject(CategoryService);
-  protected readonly showSankey = toSignal(inject(ActivatedRoute).queryParamMap.pipe(
-    map(params => params.get('view') === 'sankey'),
-  ), { initialValue: false });
+  protected readonly selectedView = toSignal(inject(ActivatedRoute).queryParamMap.pipe(
+    map(params => params.get('view')),
+  ), { initialValue: null });
+  protected readonly showSankey = computed(() => this.selectedView() === 'sankey');
+  protected readonly showBudgets = computed(() => this.selectedView() === 'budgets');
   protected readonly recentEntries = computed(() => {
     const entries = this.monthData()?.rawInput ?? [];
     return this.dataService.isDemo() ? [] : [...entries].sort((a, b) => (b.lastEditedAt ?? 0) - (a.lastEditedAt ?? 0));
   });
 
+  protected readonly showAllMobileEntries = signal(false);
+  protected hideLeavingMobileView(event: AnimationCallbackEvent): void {
+    // Entry-row animations can keep the outgoing view in the DOM during navigation.
+    (event.target as HTMLElement).hidden = true;
+    event.animationComplete();
+  }
+
+  protected readonly entryType = EntryType;
+
+  protected readonly parseCashSurplus = parseLocaleStringToNumber;
   protected readonly currencyService = inject(CurrencyService);
   private readonly monthData = signal<SingleMonthData>(undefined!);
   private readonly injector = inject(Injector);
@@ -181,7 +192,7 @@ export class MainPageComponent extends BasePageComponent implements OnInit, OnCh
     const month = this.monthData();
     return (month?.envelopes ?? []).map(envelope => ({...envelope,
       spent: month.sankeyData.nodes.find(node => node.envelopeId === envelope.id)?.spent ?? 0,
-    })).filter(envelope => envelope.spent > 0);
+    })).filter(envelope => this.mobile() || envelope.spent > 0);
   });
 
   protected openChartEntry(id: string): void {
@@ -205,6 +216,7 @@ export class MainPageComponent extends BasePageComponent implements OnInit, OnCh
 
 
   async onMonthChanges(selectedMonth: DateChanges) {
+    this.showAllMobileEntries.set(false);
     await onMonthChanges(selectedMonth.currentMonth, this.monthlyData, this.entriesOfOneMonth, this.dataService);
   }
 

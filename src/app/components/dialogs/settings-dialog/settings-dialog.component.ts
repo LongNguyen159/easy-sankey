@@ -2,7 +2,7 @@ import { webRuntime } from '../../../data/web-runtime';
 import { GlassSwitchBarDirective } from '../../../base-components/glass-switch-bar.directive';
 import {DATABASE_CLIENT} from '../../../data/database';
 import { SessionStore } from '../../../services/session.service';
-import { Component, computed, DestroyRef, ElementRef, inject, OnInit, signal, viewChild, ChangeDetectionStrategy, TemplateRef } from '@angular/core';
+import { Component, computed, DestroyRef, ElementRef, inject, OnInit, signal, viewChild, ChangeDetectionStrategy } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
 import { MAT_DIALOG_DATA, MatDialog, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
@@ -13,6 +13,7 @@ import { ColorService, Theme } from '../../../services/color.service';
 import { MatMenuModule } from '@angular/material/menu';
 import { MatIconModule } from '@angular/material/icon';
 import { Router, RouterModule } from '@angular/router';
+import { SyncStatusService } from '../../../services/sync-status.service';
 import { UiService } from '../../../services/ui.service';
 import { ConfirmDialogData } from '../confirm-dialog/confirm-dialog.component';
 import { RestartDialogComponent } from '../restart-dialog/restart-dialog.component';
@@ -57,6 +58,47 @@ export class SettingsDialogComponent implements OnInit{
   availableCurrencies: string[] = ['USD', 'EUR', 'VND'];
   importing = false;
   readonly web = webRuntime();
+  protected readonly webSyncStatus = inject(SyncStatusService).indicator;
+  protected readonly webSyncing = signal(false);
+  protected readonly signingOut = signal(false);
+
+  protected async syncWebNow(): Promise<void> {
+    const runtime = this.web;
+    if (!runtime || this.webSyncing() || this.signingOut()) return;
+
+    this.webSyncing.set(true);
+    try {
+      await runtime.syncNow();
+    } finally {
+      this.webSyncing.set(false);
+    }
+  }
+
+  protected async confirmSignOut(): Promise<void> {
+    const runtime = this.web;
+    if (!runtime || this.signingOut()) return;
+
+    this.signingOut.set(true);
+    try {
+      const hasDrafts = runtime.hasDrafts();
+      const confirmed = await firstValueFrom(this.uiService.openConfirmDialog({
+        title: 'Sign out?',
+        message: hasDrafts
+          ? 'This will discard unsaved editor drafts in this browser. You can stay signed in to save or retry.'
+          : 'You can sign back in to access your data.',
+        confirmLabel: hasDrafts ? 'Discard drafts and sign out' : 'Sign out',
+        confirmColor: 'warn',
+        cancelLabel: hasDrafts ? 'Stay signed in' : 'Cancel',
+      }, 'min(26rem, calc(100dvw - 2rem))', 'auto'));
+
+      if (confirmed) await runtime.signOut(hasDrafts);
+    } catch (error) {
+      this.uiService.showSnackBar(error instanceof Error ? error.message : 'Could not sign out.');
+    } finally {
+      this.signingOut.set(false);
+    }
+  }
+
   readonly recoveryError = signal('');
   async downloadRecovery(id: string) {
     this.recoveryError.set('');
@@ -67,7 +109,7 @@ export class SettingsDialogComponent implements OnInit{
   readonly driveStatus = signal<DriveStatus | undefined>(undefined);
   readonly driveBusy = signal(false);
   private readonly destroyRef = inject(DestroyRef);
-  protected readonly data = inject<{ section?: 'drive'; navigation?: TemplateRef<unknown> }>(MAT_DIALOG_DATA, { optional: true });
+  protected readonly data = inject<{ section?: 'drive' }>(MAT_DIALOG_DATA, { optional: true });
   private readonly driveSection = viewChild('driveSection', { read: ElementRef<HTMLElement> });
 
   private async refreshDriveStatus(): Promise<void> {

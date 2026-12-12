@@ -113,14 +113,8 @@ input[matInput] {
   }
 }
 
-.entry-details button {
-  justify-self: start;
-  min-block-size: 2.75rem;
-}
-
 mat-dialog-actions {
   display: grid;
-  gap: 0.25rem;
   padding: 0.5rem 1rem max(0.75rem, env(safe-area-inset-bottom));
 
   button {
@@ -144,5 +138,40 @@ mat-dialog-actions {
     border-radius: var(--app-radius-compact);
     outline: 2px solid var(--mat-sys-primary);
     outline-offset: -2px;
+  }
+}
+
+.entry-budget-name,
+.entry-budget-limit {
+  display: block;
+}
+
+.entry-budget-limit {
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.entry-heading-size,
+.entry-name-editor {
+  flex: 1;
+  min-inline-size: 0;
+}
+
+.entry-feedback {
+  display: grid;
+
+  &:not(:empty) {
+    gap: 0.25rem;
+    padding-block-end: 0.25rem;
+  }
+}
+
+
+@media (prefers-reduced-motion: no-preference) {
+  .entry-feedback-enter {
+    animation: entry-feedback-in 200ms var(--mobile-motion-ease) both;
+  }
+
+  @keyframes entry-feedback-in {
+    from { opacity: 0; }
   }
 }

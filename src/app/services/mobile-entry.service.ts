@@ -18,7 +18,7 @@ export class MobileEntryService {
   private readonly dialogId = 'mobile-entry';
 
   add(): void {
-    this.open({ month: formatDateToYYYYMM(new Date()) });
+    this.open({ month: formatDateToYYYYMM(this.data.selectedActiveDate) });
   }
 
   async edit(month: string, id: string): Promise<void> {
@@ -51,12 +51,12 @@ export class MobileEntryService {
       disableClose: true,
       closeOnNavigation: false,
       enterAnimationDuration: 0,
-      exitAnimationDuration: 200,
+      exitAnimationDuration: 0,
     });
     const host: HTMLElement | undefined = ref.componentRef?.location.nativeElement;
     const panel = host?.closest<HTMLElement>(`.${entryPanelClass}`);
     if (panel) {
-      const stopWatchingViewport = this.viewport.watch((height, bottom) => {
+      const stopWatchingViewport = this.viewport.watch(panel, (height, bottom) => {
         panel.style.setProperty('--entry-viewport-height', height);
         panel.style.setProperty('--entry-viewport-bottom', `${bottom}px`);
       });
@@ -66,9 +66,6 @@ export class MobileEntryService {
       // Render and focus during the original tap so mobile Safari can open the keypad.
       ref.componentRef?.changeDetectorRef.detectChanges();
       ref.componentInstance.focusAmount();
-      ref.afterClosed().subscribe(month => {
-        if (month) void this.data.selectMonth(month).catch(() => this.ui.showSnackBar('Entry saved. Could not open its month.'));
-      });
     }
   }
 }
