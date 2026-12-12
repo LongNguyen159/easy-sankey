@@ -1,0 +1,145 @@
+@use '@angular/material' as mat;
+
+// Apply the same control tokens to the touch layout and its detached CDK overlays.
+:is(.app-mobile-layout, .app-touch-sheet, body:has(.app-mobile-layout) .cdk-overlay-container) {
+  --app-touch-target: 2.75rem;
+  --app-touch-field-surface: color-mix(in srgb, CanvasText 7%, Canvas);
+  --app-touch-font: -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+
+  :is(button, input, textarea, select, .mat-mdc-select, .mat-mdc-option span, .mat-mdc-menu-item span) {
+    font-family: var(--app-touch-font);
+  }
+
+  .mat-mdc-icon-button {
+    display: flex !important;
+    flex-direction: row;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .mat-mdc-button-base:not(.mat-mdc-icon-button) {
+    min-block-size: var(--app-touch-target);
+  }
+
+  :is(.mat-mdc-menu-item, .mat-mdc-option) {
+    min-block-size: var(--app-touch-target);
+  }
+
+  :is(.mat-mdc-button-base, .mat-mdc-select):focus-visible {
+    outline: 2px solid var(--mat-sys-primary);
+    outline-offset: -2px;
+  }
+
+  :is(button, a.mat-mdc-button-base) {
+    transition: var(--app-touch-pressed-paint, opacity) 140ms ease-out 65ms;
+  }
+
+  :is(button, a.mat-mdc-button-base):active:not(:disabled, [aria-disabled='true']) {
+    transition: none;
+    opacity: var(--app-touch-pressed-opacity, 0.78);
+
+    @media (prefers-reduced-motion: no-preference) {
+      scale: var(--app-touch-pressed-scale, 0.96);
+    }
+  }
+
+  .mat-mdc-button-base .mat-ripple-element {
+    display: none;
+  }
+}
+
+.app-touch-sheet {
+  --app-sheet-bottom-padding: max(1rem, env(safe-area-inset-bottom));
+  --app-touch-field-surface: light-dark(
+    color-mix(in srgb, CanvasText 30%, Canvas),
+    color-mix(in srgb, CanvasText 22%, Canvas)
+  );
+
+  @include mat.form-field-overrides((
+    filled-container-color: var(--app-touch-field-surface),
+    filled-container-shape: var(--app-radius-compact),
+    filled-active-indicator-height: 0px,
+    filled-focus-active-indicator-height: 0px,
+    container-height: 3rem,
+    container-vertical-padding: 0.75rem,
+  ));
+  @include mat.icon-button-overrides((
+    state-layer-size: var(--app-touch-target),
+  ));
+
+  @media (prefers-reduced-motion: no-preference) {
+    .mat-mdc-dialog-inner-container {
+      transform-origin: bottom center;
+    }
+
+    // Material removes the open class before adding the closing class on the next frame.
+    .mat-mdc-dialog-container:not(.mdc-dialog--open, ._mat-animation-noopable) .mat-mdc-dialog-inner-container {
+      scale: 0.96;
+      transition: opacity 70ms ease-in, scale 70ms ease-in;
+    }
+  }
+
+  .mat-mdc-dialog-surface {
+    border-radius: var(--app-radius-large) var(--app-radius-large) 0 0;
+    background-color: Canvas;
+    transform: none;
+
+    @supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+      background-color: color-mix(in srgb, Canvas 88%, transparent);
+      -webkit-backdrop-filter: blur(24px) saturate(150%);
+      backdrop-filter: blur(24px) saturate(150%);
+    }
+
+    @media (prefers-reduced-transparency: reduce) {
+      background-color: Canvas;
+      -webkit-backdrop-filter: none;
+      backdrop-filter: none;
+    }
+  }
+
+  .mat-mdc-form-field .mat-mdc-text-field-wrapper,
+  .app-sheet-field {
+    background-color: var(--app-touch-field-surface);
+    border-radius: var(--app-radius-compact);
+
+    &:focus-within {
+      outline: 2px solid var(--mat-sys-primary);
+      outline-offset: -2px;
+    }
+  }
+
+  .mat-mdc-input-element {
+    font-size: 1rem;
+  }
+}
+
+.app-sheet-toolbar {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  flex-shrink: 0;
+  gap: 0.375rem;
+  align-items: center;
+  padding: 0.75rem 1rem 0.5rem;
+  text-align: center;
+
+  .mat-mdc-dialog-title {
+    margin: 0;
+    padding: 0;
+    font: 650 1.0625rem/1.3 var(--app-touch-font);
+    overflow-wrap: anywhere;
+
+    &::before {
+      display: none;
+    }
+  }
+
+  .app-sheet-dismiss {
+    justify-self: start;
+    background: var(--app-touch-field-surface);
+  }
+
+  > .mat-mdc-unelevated-button {
+    justify-self: end;
+    padding-inline: 0.875rem;
+  }
+}

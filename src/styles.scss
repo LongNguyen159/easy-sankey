@@ -4,6 +4,7 @@
 @use 'app/components/navbar/navbar.component';
 @use 'app/components/navbar/navbar-macos';
 @use 'glass-controls';
+@use 'touch-controls';
 @import 'material-symbols/outlined.css';
 
 /* Glass opacity and blur */
@@ -202,6 +203,27 @@ html.dark-theme {
 
   /* Scrollbar Customization */
   scrollbar-color: rgb(70, 70, 70) rgb(34, 34, 34);
+}
+
+@media (display-mode: standalone) {
+  html {
+    background-color: var(--app-page-background);
+  }
+
+  body {
+    padding-block-start: env(safe-area-inset-top);
+  }
+
+  // Keep the theme color behind the system icons while the page scrolls.
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0 0 auto;
+    block-size: env(safe-area-inset-top);
+    z-index: 999;
+    background-color: inherit;
+    pointer-events: none;
+  }
 }
 
 .cdk-drag-preview {
@@ -414,11 +436,6 @@ html :is(.mat-mdc-select-panel, .mat-mdc-autocomplete-panel)
   box-shadow: 0 2px 12px #0003;
 }
 
-.app-mobile-entry-panel .mat-mdc-dialog-surface {
-  border-radius: var(--app-radius-large) var(--app-radius-large) 0 0;
-  transform: none;
-}
-
 .app-mobile-layout {
   .web-sync-notice {
     position: relative;
@@ -427,26 +444,24 @@ html :is(.mat-mdc-select-panel, .mat-mdc-autocomplete-panel)
   }
 }
 
-body:has(.app-mobile-layout) {
-  .centered-menu.mat-mdc-menu-panel {
-    max-width: calc(100dvw - 1rem) !important;
-  }
-
-  .centered-menu app-month-calendar {
-    max-width: calc(100dvw - 3rem);
-  }
-}
-
 .app-mobile-entry-panel .entry-types > mat-button-toggle > .mat-button-toggle-button {
   inline-size: 100%;
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .app-mobile-entry-panel .mat-mdc-dialog-surface {
+  .app-mobile-entry-panel:not(.app-sheet-slide-in) .mat-mdc-dialog-surface {
     animation: mobile-entry-in 280ms cubic-bezier(0.2, 0.75, 0.2, 1) backwards;
+  }
+
+  .app-sheet-slide-in .mat-mdc-dialog-surface {
+    animation: mobile-sheet-slide-in 320ms var(--mobile-motion-ease) backwards;
   }
 
   @keyframes mobile-entry-in {
     from { opacity: 0; }
+  }
+
+  @keyframes mobile-sheet-slide-in {
+    from { transform: translateY(100%); }
   }
 }

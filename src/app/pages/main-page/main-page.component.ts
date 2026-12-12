@@ -28,7 +28,7 @@ import { CurrencyService } from "../../services/currency.service";
 import { MatSlideToggleModule } from '@angular/material/slide-toggle';
 import { FormsModule } from '@angular/forms';
 import { MatDialog } from '@angular/material/dialog';
-import { EnvelopeDialogComponent } from '../../components/dialogs/envelope-dialog/envelope-dialog.component';
+import { EnvelopeDialogComponent, mobileBudgetDialogOptions } from '../../components/dialogs/envelope-dialog/envelope-dialog.component';
 import { calculateDifferences, getLastMonth } from '../../utils/utils';
 import { MatTooltipModule } from '@angular/material/tooltip';
 @Component({
@@ -205,10 +205,15 @@ export class MainPageComponent extends BasePageComponent implements OnInit, OnCh
     else this.dialogService.openInputListDialog(id);
   }
 
-  protected manageBudgets(): void {
-    const data = this.monthData();
-    if (!data?.month) return;
-    this.dialog.open(EnvelopeDialogComponent, {data, width: '44rem', maxWidth: '95dvw'});
+  protected manageBudgets(createEnvelope?: true): void {
+    const month = this.monthData();
+    if (!month?.month) return;
+    const compact = this.mobile();
+    const options = compact ? mobileBudgetDialogOptions : {width: '44rem', maxWidth: '95dvw'};
+    this.dialog.open(EnvelopeDialogComponent, {
+      ...options,
+      data: {month: month.month, envelopes: month.envelopes, compact, createEnvelope},
+    });
   }
 
 

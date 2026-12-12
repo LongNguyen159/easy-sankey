@@ -45,13 +45,13 @@ export class MobileEntryService {
       maxWidth: '100dvw',
       maxHeight: 'none',
       position: { bottom: 'var(--entry-viewport-bottom, 0px)' },
-      panelClass: entryPanelClass,
+      panelClass: [entryPanelClass, 'app-touch-sheet', ...(data.entry ? ['app-sheet-slide-in'] : [])],
       autoFocus: data.entry ? 'dialog' : '[data-mobile-amount]',
       ariaLabel: data.entry ? 'Edit entry' : 'New entry',
       disableClose: true,
       closeOnNavigation: false,
       enterAnimationDuration: 0,
-      exitAnimationDuration: 0,
+      exitAnimationDuration: 140,
     });
     const host: HTMLElement | undefined = ref.componentRef?.location.nativeElement;
     const panel = host?.closest<HTMLElement>(`.${entryPanelClass}`);

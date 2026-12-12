@@ -67,10 +67,12 @@ export class NavbarComponent implements OnDestroy {
     this.mobileSearch()?.focusInput();
   }
 
-  protected closeMobileSearch(): void {
+  protected closeMobileSearch(restoreFocus = false): void {
     this.mobileSearchDialog()?.nativeElement.close();
     this.releaseSearchViewport();
-    this.mobileSearchButton()?.nativeElement.focus({ preventScroll: true });
+    const trigger = this.mobileSearchButton()?.nativeElement;
+    if (restoreFocus) trigger?.focus({ preventScroll: true });
+    else trigger?.blur();
   }
 
   private releaseSearchViewport(): void {
@@ -80,7 +82,7 @@ export class NavbarComponent implements OnDestroy {
   }
 
   protected selectMobileSearch(entry: EntrySearchResult): void {
-    this.closeMobileSearch();
+    this.closeMobileSearch(true);
     void this.mobileEntries.edit(entry.month, entry.id);
   }
 

@@ -51,6 +51,16 @@
         }
     }
 
+    .mobile-budget-actions {
+        display: flex;
+        align-items: center;
+        gap: 0.125rem;
+
+        .mat-mdc-icon-button {
+            --mat-icon-button-icon-color: CanvasText;
+        }
+    }
+
     .budget-overspending,
     .budget-empty {
         margin: 0;

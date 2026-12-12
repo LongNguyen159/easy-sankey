@@ -1,8 +1,8 @@
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { ChangeDetectorRef, Component, DestroyRef, inject } from '@angular/core';
+import { AfterViewInit, ChangeDetectorRef, Component, DestroyRef, ElementRef, inject } from '@angular/core';
 import { formatDate, NgTemplateOutlet } from '@angular/common';
 import { FormArray, FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { MAT_DIALOG_DATA, MatDialog, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
+import { MAT_DIALOG_DATA, MatDialog, MatDialogConfig, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatFormFieldModule } from '@angular/material/form-field';
@@ -11,6 +11,7 @@ import { MatInputModule } from '@angular/material/input';
 import { v4 as uuid } from 'uuid';
 import { BudgetEnvelope, SingleMonthData } from '../../models';
 import { DataService } from '../../../services/data.service';
+import { MobileViewportService } from '../../../services/mobile-viewport.service';
 import { UiService } from '../../../services/ui.service';
 import { MatDividerModule } from '@angular/material/divider';
 import { changeRecurringLimit } from '../../../utils/budget-limits';
@@ -21,13 +22,41 @@ enum LimitScope {
   Recurring,
 }
 
-export type EnvelopeDialogData = Pick<SingleMonthData, 'month' | 'envelopes'> & {createEnvelope?: true | 'draft'};
+export type EnvelopeDialogData = Pick<SingleMonthData, 'month' | 'envelopes'> & {
+  createEnvelope?: true | 'draft';
+  compact?: boolean;
+};
+
+export const mobileBudgetDialogOptions = {
+  width: '32rem',
+  maxWidth: '100dvw',
+  maxHeight: 'calc(var(--budget-viewport-height, 100dvh) - 0.75rem)',
+  position: {bottom: '0px'},
+  panelClass: ['app-mobile-budget-panel', 'app-touch-sheet', 'app-sheet-slide-in'],
+  autoFocus: 'dialog',
+  exitAnimationDuration: 100,
+} satisfies MatDialogConfig<EnvelopeDialogData>;
 
 @Component({
   selector: 'app-envelope-dialog',
+  host: {'[class.compact-budget-editor]': 'data.compact'},
   imports: [NgTemplateOutlet, MatSelectModule, ReactiveFormsModule, MatDialogModule, MatButtonModule, MatIconModule, MatFormFieldModule, MatInputModule, MatDividerModule],
   template: `
-    <h2 mat-dialog-title>{{ data.createEnvelope ? 'New budget' : 'Budgets' }} @if (!data.createEnvelope) { <span data-sensitive-data>for {{ monthLabel }}</span> }</h2>
+    @if (data.compact) {
+      <header class="app-sheet-toolbar">
+        <button mat-icon-button disableRipple class="app-sheet-dismiss" type="button" mat-dialog-close
+          aria-label="Cancel" [disabled]="saving">
+          <mat-icon fontSet="material-symbols-outlined">close</mat-icon>
+        </button>
+        <ng-container [ngTemplateOutlet]="title" />
+        <ng-container [ngTemplateOutlet]="saveAction" />
+      </header>
+    } @else {
+      <ng-container [ngTemplateOutlet]="title" />
+    }
+    <ng-template #title>
+      <h2 mat-dialog-title>{{ data.createEnvelope ? 'New budget' : 'Budgets' }} @if (!data.createEnvelope) { <span data-sensitive-data>for {{ monthLabel }}</span> }</h2>
+    </ng-template>
     <mat-dialog-content>
       @if (data.createEnvelope) {
         @for (row of rows.controls; track row) {
@@ -37,7 +66,7 @@ export type EnvelopeDialogData = Pick<SingleMonthData, 'month' | 'envelopes'> & 
         }
       } @else {
         @for (scope of scopes; track scope.global) {
-          <section [attr.aria-label]="scope.label" class="py-3">
+          <section [attr.aria-label]="scope.label" class="envelope-group py-3">
             <h3 class="mb-2 text-lg font-bold">{{ scope.label }}</h3>
             @for (row of rowsForScope(scope.global); track row) {
               <ng-container *ngTemplateOutlet="budgetFields; context: {$implicit: row}"></ng-container>
@@ -45,22 +74,22 @@ export type EnvelopeDialogData = Pick<SingleMonthData, 'month' | 'envelopes'> & 
               <p class="envelope-empty">No budgets yet.</p>
             }
           </section>
-          <mat-divider></mat-divider>
+          @if (!data.compact) { <mat-divider></mat-divider> }
         }
       }
       <ng-template #budgetFields let-row>
         <div class="envelope-row" [formGroup]="row">
           <div class="envelope-fields">
-            <mat-form-field appearance="outline" subscriptSizing="dynamic">
+            <mat-form-field [appearance]="data.compact ? 'fill' : 'outline'" subscriptSizing="dynamic">
               <mat-label>Name</mat-label>
               <input matInput formControlName="name" [maxLength]="100" [readonly]="row.controls.isGlobal.value && !isNew(row.controls.id.value)">
             </mat-form-field>
-            <mat-form-field appearance="outline" subscriptSizing="dynamic">
+            <mat-form-field [appearance]="data.compact ? 'fill' : 'outline'" subscriptSizing="dynamic">
               <mat-label>Amount</mat-label>
-              <input matInput data-sensitive-data type="number" formControlName="budget" min="0.01" step="0.01">
+              <input matInput data-sensitive-data type="number" inputmode="decimal" formControlName="budget" min="0.01" step="0.01">
             </mat-form-field>
             @if (!data.createEnvelope) {
-              <button mat-icon-button type="button" class="app-button-warn" [disabled]="saving" (click)="remove(row)"
+              <button mat-icon-button [disableRipple]="data.compact ?? false" type="button" class="app-button-warn" [disabled]="saving" (click)="remove(row)"
                 [attr.aria-label]="'Delete ' + row.controls.name.value">
                 <mat-icon fontSet="material-symbols-outlined">delete_outline</mat-icon>
               </button>
@@ -68,7 +97,7 @@ export type EnvelopeDialogData = Pick<SingleMonthData, 'month' | 'envelopes'> & 
           </div>
           @if (hasLimitChange(row)) {
             @if (canChangeRecurringLimit()) {
-              <mat-form-field appearance="outline" subscriptSizing="dynamic">
+              <mat-form-field [appearance]="data.compact ? 'fill' : 'outline'" subscriptSizing="dynamic">
                 <mat-label>Applies to</mat-label>
                 <mat-select formControlName="scope">
                   <mat-option [value]="limitScope.Month">{{ monthLabel }} only</mat-option>
@@ -83,7 +112,7 @@ export type EnvelopeDialogData = Pick<SingleMonthData, 'month' | 'envelopes'> & 
             }
           }
           @if (data.createEnvelope) {
-            <mat-form-field appearance="outline" subscriptSizing="dynamic">
+            <mat-form-field [appearance]="data.compact ? 'fill' : 'outline'" subscriptSizing="dynamic">
               <mat-label>Applies to</mat-label>
               <mat-select formControlName="isGlobal">
                 <mat-option [value]="false">This month only</mat-option>
@@ -100,25 +129,67 @@ export type EnvelopeDialogData = Pick<SingleMonthData, 'month' | 'envelopes'> & 
       }
       @if (error) { <p role="alert" data-sensitive-data>{{ error }}</p> }
     </mat-dialog-content>
-    <mat-dialog-actions align="end">
-      <button mat-button mat-dialog-close [disabled]="saving">Cancel</button>
-      <button mat-flat-button [disabled]="saving || rows.invalid" (click)="save()">
-        {{ saving ? 'Saving…' : isDraft ? 'Add budget' : data.createEnvelope ? 'Create budget' : 'Save' }}
+    @if (!data.compact) {
+      <mat-dialog-actions align="end">
+        <button mat-button mat-dialog-close [disabled]="saving">Cancel</button>
+        <ng-container [ngTemplateOutlet]="saveAction" />
+      </mat-dialog-actions>
+    }
+    <ng-template #saveAction>
+      <button mat-flat-button type="button" [disableRipple]="data.compact ?? false"
+        [class.app-button-primary]="data.compact" [disabled]="saving || rows.invalid" (click)="save()">
+        {{ saving ? 'Saving…' : data.compact ? 'Save' : isDraft ? 'Add budget' : data.createEnvelope ? 'Create budget' : 'Save' }}
       </button>
-    </mat-dialog-actions>
+    </ng-template>
   `,
   styles: `
     .envelope-row { display:flex; flex-direction:column; gap:.75rem; padding-block:.75rem 1rem; }
     .envelope-fields { display:flex; align-items:center; gap:.75rem; }
     mat-form-field { min-width:0; flex:1 1 0; }
     .envelope-empty { margin-block:.75rem; color:var(--mat-sys-on-surface-variant); }
+    :host(.compact-budget-editor) {
+      mat-dialog-content {
+        padding: 0.5rem 1rem var(--app-sheet-bottom-padding);
+        max-height: none;
+        overscroll-behavior: contain;
+      }
+
+      .envelope-group {
+        padding-block: 0.25rem 0.5rem;
+
+        h3 {
+          font-size: 0.875rem;
+          color: var(--mat-sys-on-surface-variant);
+          margin-block-end: 0.25rem;
+        }
+      }
+
+      .envelope-group + .envelope-group {
+        margin-block-start: 0.5rem;
+        padding-block-start: 0.75rem;
+        border-block-start: 1px solid color-mix(in srgb, CanvasText 14%, transparent);
+      }
+
+      .envelope-row {
+        gap: 0.5rem;
+        padding-block: 0.375rem;
+      }
+
+      .envelope-fields {
+        display: grid;
+        grid-template-columns: minmax(0, 3fr) minmax(0, 2fr) auto;
+        gap: 0.375rem;
+      }
+
+    }
+
     @media(max-width:480px) {
       .envelope-fields { flex-wrap:wrap; }
       mat-form-field { flex-basis:calc(50% - 2rem); }
     }
   `,
 })
-export class EnvelopeDialogComponent {
+export class EnvelopeDialogComponent implements AfterViewInit {
   readonly data = inject<EnvelopeDialogData>(MAT_DIALOG_DATA);
   protected readonly isDraft = this.data.createEnvelope === 'draft';
   readonly monthLabel = 'month' in this.data ? formatDate(`${this.data.month}-01T12:00:00`, 'MMMM yyyy', 'en-US') : '';
@@ -131,6 +202,19 @@ export class EnvelopeDialogComponent {
   private readonly changeDetector = inject(ChangeDetectorRef);
   private readonly dialog = inject(MatDialog);
   private readonly ref = inject(MatDialogRef<EnvelopeDialogComponent>);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly viewport = inject(MobileViewportService);
+
+  ngAfterViewInit(): void {
+    if (!this.data.compact) return;
+    const panel = this.host.nativeElement.closest<HTMLElement>('.app-mobile-budget-panel');
+    if (!panel) return;
+    const stopWatching = this.viewport.watch(panel, (height, bottom) => {
+      panel.style.setProperty('--budget-viewport-height', height);
+      this.ref.updatePosition({bottom: `${bottom}px`});
+    });
+    this.destroyRef.onDestroy(stopWatching);
+  }
   private group(envelope: BudgetEnvelope) {
     return this.fb.group({id: envelope.id, isGlobal: envelope.isGlobal ?? false, name: [envelope.name, [Validators.required, Validators.pattern(/\S/)]],
       budget: [envelope.budget, [Validators.required, Validators.min(0.01)]], scope: LimitScope.Month});
@@ -167,8 +251,7 @@ export class EnvelopeDialogComponent {
     if (this.data.createEnvelope) return;
     this.dialog.open<EnvelopeDialogComponent, typeof this.data, BudgetEnvelope>(EnvelopeDialogComponent, {
       data: {...this.data, envelopes: this.rows.getRawValue(), createEnvelope: 'draft'},
-      width: '32rem',
-      maxWidth: '95dvw',
+      ...(this.data.compact ? mobileBudgetDialogOptions : {width: '32rem', maxWidth: '95dvw'}),
     }).afterClosed().pipe(takeUntilDestroyed(this.destroyRef)).subscribe(budget => {
       if (!budget) return;
       this.rows.push(this.group(budget));

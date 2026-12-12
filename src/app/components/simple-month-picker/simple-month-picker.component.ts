@@ -1,4 +1,4 @@
-import { Component, EventEmitter, Input, OnChanges, Output, signal, SimpleChanges, ViewChild, ViewEncapsulation, ChangeDetectionStrategy } from '@angular/core';
+import { Component, EventEmitter, Input, OnChanges, Output, signal, SimpleChanges, ViewChild, ChangeDetectionStrategy } from '@angular/core';
 import { MonthCalendarComponent } from '../month-calendar/month-calendar.component';
 import { MatButtonModule } from '@angular/material/button';
 import { MatMenuModule, MatMenuTrigger } from '@angular/material/menu';
@@ -19,9 +19,7 @@ import { formatDateToYYYYMM, formatYYYYMMtoDate } from '../../utils/utils';
         provideNativeDateAdapter()
     ],
     templateUrl: './simple-month-picker.component.html',
-    styleUrl: './simple-month-picker.component.scss',
-    changeDetection: ChangeDetectionStrategy.Eager,
-    encapsulation: ViewEncapsulation.None
+    changeDetection: ChangeDetectionStrategy.Eager
 })
 export class SimpleMonthPickerComponent implements OnChanges {
   @Input() dateValue: Date | string = new Date();
@@ -62,7 +60,7 @@ export class SimpleMonthPickerComponent implements OnChanges {
       } else if (cellDate.getTime() === this.comparator.getTime()) {
         return 'highlight-date highlight-end-date';
       } else if (cellDate > selectedDate && cellDate < this.comparator) {
-        return 'highlight-date highlight-in-between-date';
+        return 'highlight-date';
       }
     } else if (this.type === 'end') {
       if (cellDate.getTime() === selectedDate.getTime()) {
@@ -70,7 +68,7 @@ export class SimpleMonthPickerComponent implements OnChanges {
       } else if (cellDate.getTime() === this.comparator.getTime()) {
         return 'highlight-date highlight-start-date';
       } else if (cellDate > this.comparator && cellDate < selectedDate) {
-        return 'highlight-date highlight-in-between-date';
+        return 'highlight-date';
       }
     }
     return '';

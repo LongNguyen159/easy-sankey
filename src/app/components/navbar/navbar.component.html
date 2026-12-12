@@ -188,19 +188,24 @@
            [routerLinkActiveOptions]="{exact: true}">
             <mat-icon fontSet="material-symbols-outlined">savings</mat-icon>
         </a>
-        <button mat-icon-button disableRipple type="button" aria-label="Open menu" [matMenuTriggerFor]="mobileNavigation">
-            <mat-icon fontSet="material-symbols-outlined">menu</mat-icon>
+        <button mat-icon-button disableRipple type="button" class="mobile-menu-toggle"
+                #mobileMenuTrigger="matMenuTrigger" [matMenuTriggerFor]="mobileNavigation"
+                [attr.aria-label]="mobileMenuTrigger.menuOpen ? 'Close menu' : 'Open menu'">
+            <span class="mobile-menu-icon" aria-hidden="true">
+                <span class="mobile-menu-icon-middle"></span>
+                <span class="mobile-menu-icon-close"></span>
+            </span>
         </button>
     </nav>
     <dialog #mobileSearchDialog class="app-mobile-search-panel" aria-label="Global entry search"
-            (cancel)="$event.preventDefault(); closeMobileSearch()"
+            (cancel)="$event.preventDefault(); closeMobileSearch(true)"
             (click)="$event.target === mobileSearchDialog && closeMobileSearch()">
         <app-navbar-search #mobileSearch [mobile]="true" [preferredMonth]="searchPreferredMonth ?? currentMonth()"
                 [collapseOtherMonths]="!!searchPreferredMonth"
                 (entrySelected)="selectMobileSearch($event)" (searchCancelled)="closeMobileSearch()">
-            <button mat-icon-button disableRipple type="button" class="app-mobile-search-cancel app-glass flex! flex-row justify-center items-center"
+            <button mat-icon-button disableRipple type="button" class="app-mobile-search-cancel app-glass"
                     aria-label="Close search" autofocus
-                    (mousedown)="$event.preventDefault()" (click)="closeMobileSearch()">
+                    (mousedown)="$event.preventDefault()" (click)="closeMobileSearch($event.detail === 0)">
                 <mat-icon fontSet="material-symbols-outlined">close</mat-icon>
             </button>
         </app-navbar-search>

@@ -1,22 +1,20 @@
 <div class="flex flex-row justify-center items-center py-1">
-  <button mat-icon-button class="flex!" aria-label="Previous month" (click)="previousMonth()">
+  <button mat-icon-button disableRipple class="flex!" aria-label="Previous month" (click)="previousMonth()">
     <mat-icon>chevron_left</mat-icon>
   </button>
 
-  <button mat-button [matMenuTriggerFor]="calendarMenu">
-    <span class="px-4">
-      <span data-sensitive-data>{{ selectedDate() | date: 'MMM yyyy' }}</span>
-    </span>
+  <button mat-button disableRipple class="month-picker-trigger" [matMenuTriggerFor]="calendarMenu">
+    <span data-sensitive-data>{{ selectedDate() | date: 'MMM yyyy' }}</span>
   </button>
 
-  <button mat-icon-button class="flex!" aria-label="Next month" (click)="nextMonth()">
+  <button mat-icon-button disableRipple class="flex!" aria-label="Next month" (click)="nextMonth()">
     <mat-icon>chevron_right</mat-icon>
   </button>
 </div>
 <div class="flex flex-row w-full justify-center">
-  <mat-menu #calendarMenu="matMenu" [class]="'centered-menu'">
+  <mat-menu #calendarMenu="matMenu" class="month-calendar-popover centered-menu">
     <ng-template matMenuContent>
-      <app-month-calendar class="block w-80"
+      <app-month-calendar
         [selected]="selectedDate()"
         [dateClass]="cellClass"
         (monthSelected)="onMonthSelected($event)"

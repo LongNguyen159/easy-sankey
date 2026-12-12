@@ -17,6 +17,9 @@
     background: var(--mobile-group-surface);
 
     button {
+        --app-touch-pressed-scale: none;
+        --app-touch-pressed-opacity: 1;
+        --app-touch-pressed-paint: background-color;
         text-align: start;
         inline-size: 100%;
         min-block-size: 2.75rem;
@@ -26,6 +29,10 @@
         font-size: 0.9375rem;
         font-weight: 400;
         cursor: pointer;
+
+        &:active {
+            background-color: color-mix(in srgb, CanvasText 12%, var(--mobile-group-surface));
+        }
     }
 
     .mobile-entry-item:first-child button {

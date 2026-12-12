@@ -121,6 +121,7 @@ describe('NavbarComponent', () => {
     const dialog = host.querySelector<HTMLDialogElement>('dialog')!;
     const trigger = host.querySelector<HTMLButtonElement>('.app-mobile-tab-bar button[aria-label="Search all entries"]')!;
     const toolbarTop = trigger.getBoundingClientRect().top;
+    trigger.focus();
     trigger.click();
     const lockedPageTop = document.documentElement.style.top;
     expect(dialog.style.getPropertyValue('--search-viewport-bottom')).toBe('0px');
@@ -159,15 +160,22 @@ describe('NavbarComponent', () => {
     expect(dialog.open).toBeTrue();
     input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
     expect(dialog.open).toBeFalse();
-    expect(document.activeElement).toBe(trigger);
+    expect(document.activeElement).not.toBe(trigger);
     const button = trigger.getBoundingClientRect();
     expect(trigger.contains(document.elementFromPoint(button.x + button.width / 2, button.y + button.height / 2))).toBeTrue();
 
+    trigger.focus();
     trigger.click();
     expect(dialog.open).toBeTrue();
     input.blur();
     expect(dialog.open).toBeFalse();
-    expect(document.activeElement).toBe(trigger);
+    expect(document.activeElement).not.toBe(trigger);
+    trigger.focus();
+    trigger.click();
+    dialog.querySelector<HTMLButtonElement>('[aria-label="Close search"]')!
+      .dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }));
+    expect(dialog.open).toBeFalse();
+    expect(document.activeElement).not.toBe(trigger);
   });
 
   it('preserves navbar height through modal scroll restoration and page size changes', () => {

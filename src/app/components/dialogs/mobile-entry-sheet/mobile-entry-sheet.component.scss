@@ -1,5 +1,3 @@
-@use '@angular/material' as mat;
-
 :host {
   display: block;
 }
@@ -8,35 +6,28 @@
   display: flex;
   flex-direction: column;
   max-height: calc(var(--entry-viewport-height, 100dvh) - 0.75rem);
+  padding-block-end: var(--app-sheet-bottom-padding);
 }
 
 header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 0.5rem;
-  padding: 0.75rem 1rem 0.5rem;
-
-  h2 {
-    padding: 0;
-    overflow-wrap: anywhere;
-
-    &::before {
-      display: none;
-    }
-  }
-
   p {
     color: var(--mat-sys-on-surface-variant);
     margin: 0;
+    font-size: 0.8125rem;
   }
 }
 
 .entry-heading {
-  display: flex;
-  flex: 1;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
-  min-inline-size: 0;
+
+  .mat-mdc-dialog-title {
+    min-inline-size: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
 
   mat-form-field {
     inline-size: 100%;
@@ -50,7 +41,7 @@ header button {
 mat-dialog-content {
   overscroll-behavior: contain;
   max-height: none;
-  --mat-dialog-with-actions-content-padding: 0.5rem 1rem;
+  padding: 0.5rem 1rem;
 }
 
 .entry-fields, .entry-details {
@@ -104,41 +95,26 @@ input[matInput] {
 }
 
 .entry-more.mat-expansion-panel {
-  background: var(--app-surface-container);
-  border-radius: var(--app-radius);
+  background: transparent;
+  margin-block-start: 0.25rem;
+  padding-block-start: 0.5rem;
+  border-block-start: 1px solid color-mix(in srgb, CanvasText 14%, transparent);
+  border-radius: 0;
   box-shadow: none;
 
   mat-expansion-panel-header {
-    padding-inline: 1rem;
+    padding-inline: 0.5rem;
+    border-radius: var(--app-radius-compact);
   }
-}
 
-mat-dialog-actions {
-  display: grid;
-  padding: 0.5rem 1rem max(0.75rem, env(safe-area-inset-bottom));
-
-  button {
-    min-height: 3rem;
+  .entry-details {
+    padding-block-start: 0.5rem;
   }
 }
 
 .entry-error {
   color: var(--mat-sys-error);
   margin: 0;
-}
-
-.entry-form {
-  @include mat.form-field-overrides((
-    filled-container-color: var(--app-surface-container),
-    filled-active-indicator-height: 0px,
-    filled-focus-active-indicator-height: 0px,
-  ));
-
-  mat-form-field:focus-within {
-    border-radius: var(--app-radius-compact);
-    outline: 2px solid var(--mat-sys-primary);
-    outline-offset: -2px;
-  }
 }
 
 .entry-budget-name,
@@ -152,8 +128,16 @@ mat-dialog-actions {
 
 .entry-heading-size,
 .entry-name-editor {
-  flex: 1;
   min-inline-size: 0;
+}
+
+.entry-heading-size {
+  overflow: clip;
+}
+
+.entry-feedback-size {
+  flex-shrink: 0;
+  padding-inline: 1rem;
 }
 
 .entry-feedback {
@@ -161,10 +145,9 @@ mat-dialog-actions {
 
   &:not(:empty) {
     gap: 0.25rem;
-    padding-block-end: 0.25rem;
+    padding-block: 0.5rem 0.25rem;
   }
 }
-
 
 @media (prefers-reduced-motion: no-preference) {
   .entry-feedback-enter {

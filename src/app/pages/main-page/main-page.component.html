@@ -71,11 +71,9 @@
                 @let remaining = budget.budget - budget.spent;
                 <li>
                   <span data-sensitive-data>{{ budget.name }}</span>
-                  @if (remaining < 0) {
-                    <strong class="mobile-budget-over"><span data-sensitive-data>{{ -remaining | currency: currency }}</span> over</strong>
-                  } @else {
-                    <strong><span data-sensitive-data>{{ remaining | currency: currency }}</span> <span class="mobile-budget-unit">left</span></strong>
-                  }
+                  <strong [class.mobile-budget-over]="remaining < 0">
+                    <span data-sensitive-data>{{ (remaining < 0 ? -remaining : remaining) | currency: currency }}</span>&nbsp;<span [class.mobile-budget-unit]="remaining >= 0">{{ remaining < 0 ? 'over' : 'left' }}</span>
+                  </strong>
                 </li>
               }
             </ul>
@@ -199,7 +197,12 @@
   @if (mobileBudgetView) {
     <div class="mobile-budget-heading">
       <h1>Budgets</h1>
-      <button mat-button disableRipple aria-label="Manage budgets" (click)="manageBudgets()">Manage</button>
+      <div class="mobile-budget-actions">
+        <button mat-button disableRipple type="button" aria-label="Manage budgets" (click)="manageBudgets()">Manage</button>
+        <button mat-icon-button disableRipple type="button" aria-label="Add budget" (click)="manageBudgets(true)">
+          <mat-icon fontSet="material-symbols-outlined">add</mat-icon>
+        </button>
+      </div>
     </div>
   } @else {
     <h2 class="text-2xl font-bold text-center mt-4">Budgets</h2>

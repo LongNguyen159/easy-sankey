@@ -1,12 +1,16 @@
 <form class="entry-form" (ngSubmit)="save()" novalidate>
-  <header>
+  <header class="app-sheet-toolbar">
+    <button mat-icon-button disableRipple class="app-sheet-dismiss" type="button" aria-label="Close entry"
+      (click)="dismiss()" [disabled]="saving()">
+      <mat-icon fontSet="material-symbols-outlined">close</mat-icon>
+    </button>
     <div class="entry-heading-size" appAnimateContentHeight>
       <div class="entry-heading">
         @if (editingName()) {
           <div class="entry-name-editor" animate.enter="entry-feedback-enter">
             <ng-container [ngTemplateOutlet]="nameField" />
           </div>
-          <button mat-icon-button disableRipple type="button" aria-label="Cancel name edit"
+          <button mat-icon-button disableRipple class="ml-1" type="button" aria-label="Cancel name edit"
             (click)="cancelNameEdit()" [disabled]="saving()">
             <mat-icon fontSet="material-symbols-outlined">undo</mat-icon>
           </button>
@@ -24,8 +28,8 @@
         }
       </div>
     </div>
-    <button mat-icon-button disableRipple class="app-glass" type="button" aria-label="Close entry" (click)="dismiss()" [disabled]="saving()">
-      <mat-icon fontSet="material-symbols-outlined">close</mat-icon>
+    <button mat-flat-button disableRipple class="app-button-primary" type="submit" [disabled]="saving()">
+      {{ saving() ? 'Saving…' : 'Save' }}
     </button>
   </header>
 
@@ -39,7 +43,7 @@
           (keydown.enter)="advanceFromAmount($event)">
         <div matSuffix class="flex items-center" role="group" aria-label="Calculator operators">
           @for (operator of amountOperators; track operator.value) {
-            <button mat-icon-button disableRipple type="button" class="size-10! p-2!"
+            <button mat-icon-button disableRipple type="button"
               [attr.aria-label]="operator.label" [disabled]="saving()"
               (pointerdown)="$event.preventDefault()" (click)="insertAmountOperator(amountInput, operator.value)">
               <mat-icon fontSet="material-symbols-outlined">{{ operator.icon }}</mat-icon>
@@ -71,22 +75,16 @@
       </mat-expansion-panel>
     </fieldset>
   </mat-dialog-content>
-
-  <mat-dialog-actions>
-    <div appAnimateContentHeight>
-      <div class="entry-feedback">
-        @if (error()) {
-          <p role="alert" class="entry-error" animate.enter="entry-feedback-enter">{{ error() }}</p>
-        }
-        @if (error() && (web()?.reviewRequired() || web()?.status()?.conflictSnapshot)) {
-          <button mat-button type="button" (click)="reviewDrive()">Review Drive changes</button>
-        }
-      </div>
+  <div class="entry-feedback-size" appAnimateContentHeight>
+    <div class="entry-feedback">
+      @if (error()) {
+        <p role="alert" class="entry-error" animate.enter="entry-feedback-enter">{{ error() }}</p>
+      }
+      @if (error() && (web()?.reviewRequired() || web()?.status()?.conflictSnapshot)) {
+        <button mat-button type="button" (click)="reviewDrive()">Review Drive changes</button>
+      }
     </div>
-    <button mat-flat-button disableRipple class="app-button-primary" type="submit" [disabled]="saving()">
-      {{ saving() ? 'Saving…' : original ? 'Save changes' : 'Save ' + type() }}
-    </button>
-  </mat-dialog-actions>
+  </div>
 </form>
 
 <ng-template #nameField>
@@ -123,7 +121,7 @@
 <ng-template #categoryField>
   <div class="entry-choice">
     <span id="mobile-entry-category">Category</span>
-    <mat-select class="entry-select app-glass" aria-labelledby="mobile-entry-category" [disabled]="saving() || !eligible()"
+    <mat-select class="entry-select app-sheet-field" aria-labelledby="mobile-entry-category" [disabled]="saving() || !eligible()"
       [value]="eligible() ? category() : ''" (selectionChange)="category.set($event.value)">
       <mat-select-trigger>
         @if (!eligible()) {
@@ -157,7 +155,7 @@
   @if (original?.type !== entryType.Tax) {
     <div class="entry-choice">
       <span id="mobile-entry-budget">Budget</span>
-      <mat-select class="entry-select app-glass" aria-labelledby="mobile-entry-budget" [disabled]="saving() || !eligible()"
+      <mat-select class="entry-select app-sheet-field" aria-labelledby="mobile-entry-budget" [disabled]="saving() || !eligible()"
         [value]="eligible() ? budget() : ''" (selectionChange)="budget.set($event.value)">
         <mat-select-trigger>
           @if (!eligible()) {

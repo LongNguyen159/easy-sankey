@@ -6,7 +6,6 @@ import { provideNativeDateAdapter } from '@angular/material/core';
 import {MatIconModule} from '@angular/material/icon';
 import { MonthCalendarComponent } from '../month-calendar/month-calendar.component';
 import { MatMenuModule, MatMenuTrigger } from '@angular/material/menu';
-import { ColorService } from '../../services/color.service';
 import { DataService } from '../../services/data.service';
 import { BasePageComponent } from '../../base-components/base-page/base-page.component';
 import { takeUntil } from 'rxjs';
@@ -28,19 +27,13 @@ export class MonthPickerComponent extends BasePageComponent implements OnInit {
   @Input() highlightedMonths: string[] = [];
   @Output() monthSelected = new EventEmitter<DateChanges>();
 
-  colorService = inject(ColorService)
   dataService = inject(DataService)
 
 
 
   cellClass = (date: Date): string => {
     const yearMonth = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
-    const baseClass = this.highlightedMonths.includes(yearMonth) ? 'highlighted' : '';
-    
-    // Add 'dark-mode' class conditionally based on dark mode signal
-    const darkModeClass = this.colorService.isDarkMode() ? 'dark-mode' : '';
-  
-    return `${baseClass} ${darkModeClass}`.trim(); // Combine both classes
+    return this.highlightedMonths.includes(yearMonth) ? 'highlighted' : '';
   };
 
 

@@ -1,15 +1,13 @@
 <div class="flex flex-row justify-center items-center">
-    <button mat-button type="button" [matMenuTriggerFor]="calendarMenu"
+    <button mat-button disableRipple type="button" class="month-picker-trigger" [matMenuTriggerFor]="calendarMenu"
       [attr.aria-label]="label + ', ' + (selectedDate() | date: 'MMM yyyy')">
-      <span class="px-4">
-        <span data-sensitive-data>{{ selectedDate() | date: 'MMM yyyy' }}</span>
-      </span>
+      <span data-sensitive-data>{{ selectedDate() | date: 'MMM yyyy' }}</span>
     </button>
 </div>
 <div class="flex flex-row w-full justify-center">
-  <mat-menu #calendarMenu="matMenu" class="w-fit! max-w-none! p-4">
+  <mat-menu #calendarMenu="matMenu" class="month-calendar-popover">
     <ng-template matMenuContent>
-        <app-month-calendar class="block w-80"
+        <app-month-calendar
             [selected]="selectedDate()"
             [minDate]="minDate"
             [dateFilter]="rangeValidator"
