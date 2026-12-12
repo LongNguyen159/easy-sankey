@@ -253,10 +253,15 @@
 <ng-template #entryList let-rows>
   <div cdkDropList [cdkDropListData]="rows" (cdkDropListDropped)="dropEntries($event)">
     @for (linkGroup of rows; track linkGroup.get('id').value; let index = $index) {
-      <div [formGroup]="linkGroup" class="link-row entry-editor-row rounded-[16px] motion-safe:transition-[background-color,box-shadow] motion-safe:duration-200 motion-safe:ease-out"
+      <div [formGroup]="linkGroup" class="entry-editor-row rounded-[16px] motion-safe:transition-[background-color,box-shadow] motion-safe:duration-200 motion-safe:ease-out"
         [style]="revealedEntry()?.id === linkGroup.get('id').value && revealedEntry()?.month === dataMonth ? revealedEntryStyle() : null"
         [cdkContextMenuTriggerFor]="entryClipboardMenu" [cdkContextMenuTriggerData]="{ entry: linkGroup }"
-        cdkDrag cdkDragLockAxis="y" [cdkDragDisabled]="editMode() || bulkBusy() || rows.length < 2">
+        cdkDrag cdkDragLockAxis="y" [cdkDragDisabled]="editMode() || bulkBusy() || rows.length < 2"
+        (cdkDragStarted)="swipe.close()">
+        <app-entry-swipe-row #swipe [enabled]="!editMode() && !bulkBusy()"
+          [deleteLabel]="'Delete ' + (linkGroup.get('target')?.value || 'entry')"
+          (deleteRequested)="entryDeletion.delete(dataMonth, linkGroup.get('id').value)">
+        <div class="link-row">
         @if (editMode()) {
           <mat-checkbox class="entry-selection" [checked]="selectedEntryIds.has(linkGroup.get('id')?.value)" [disabled]="bulkBusy()"
             [aria-label]="'Select ' + (linkGroup.get('target')?.value || 'new entry')"
@@ -405,6 +410,8 @@
             </button>
           </div>
         </mat-menu>
+        </div>
+        </app-entry-swipe-row>
       </div>
     }
   </div>

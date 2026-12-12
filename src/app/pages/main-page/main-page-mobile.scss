@@ -1,4 +1,5 @@
 .mobile-home {
+    --mobile-list-inset: 0.875rem;
     padding-inline: max(1rem, env(safe-area-inset-left)) max(1rem, env(safe-area-inset-right));
 }
 
@@ -13,52 +14,35 @@
     list-style: none;
     margin: 0;
     padding: 0;
-    border-radius: var(--app-radius-large);
-    background: var(--mobile-group-surface);
 
-    button {
+    ion-item {
+        --padding-start: 0px;
+        --inner-padding-end: 0px;
+        --separator-inset: calc(var(--mobile-list-inset) + 0.375rem);
+        border-radius: var(--app-radius-large);
+        overflow: clip;
+
+        &::part(inner) {
+            border-image: linear-gradient(
+                90deg,
+                transparent var(--separator-inset),
+                var(--border-color) var(--separator-inset) calc(100% - var(--separator-inset)),
+                transparent calc(100% - var(--separator-inset))
+            ) 1;
+        }
+    }
+
+    .mobile-entry-edit {
         --app-touch-pressed-scale: none;
-        --app-touch-pressed-opacity: 1;
-        --app-touch-pressed-paint: background-color;
         text-align: start;
         inline-size: 100%;
         min-block-size: 2.75rem;
-        padding: 0.625rem 0.875rem;
-        border-radius: 0;
+        padding: 0.625rem var(--mobile-list-inset);
+        border-radius: var(--app-radius-large);
         color: CanvasText;
         font-size: 0.9375rem;
         font-weight: 400;
         cursor: pointer;
-
-        &:active {
-            background-color: color-mix(in srgb, CanvasText 12%, var(--mobile-group-surface));
-        }
-    }
-
-    .mobile-entry-item:first-child button {
-        border-start-start-radius: var(--app-radius-large);
-        border-start-end-radius: var(--app-radius-large);
-    }
-
-    .mobile-entry-item:last-child button {
-        border-end-start-radius: var(--app-radius-large);
-        border-end-end-radius: var(--app-radius-large);
-    }
-
-    .mobile-entry-item + .mobile-entry-item .mobile-entry-item-content {
-        position: relative;
-
-        &::before {
-            content: '';
-            position: absolute;
-            inset: 0 0.875rem auto;
-            border-block-start: 1px solid var(--mobile-divider);
-            pointer-events: none;
-        }
-    }
-
-    &:has(.mobile-home-empty) {
-        background: transparent;
     }
 
     .mdc-button__label {
@@ -104,7 +88,7 @@
     justify-content: space-between;
     gap: 0.75rem;
     min-block-size: 2.75rem;
-    padding-inline-start: 0.875rem;
+    padding-inline-start: var(--mobile-list-inset);
 
     h2 {
         margin: 0;
@@ -116,7 +100,7 @@
 .mobile-budget-balances {
     display: grid;
     margin: 0;
-    padding: 0 0.875rem;
+    padding: 0 var(--mobile-list-inset);
     border-radius: var(--app-radius-large);
     background: var(--mobile-group-surface);
     font-size: 0.9375rem;
@@ -153,7 +137,7 @@
 .mobile-home-empty,
 .mobile-budget-summary {
     margin: 0;
-    padding: 0.5rem 0.875rem;
+    padding: 0.5rem var(--mobile-list-inset);
     color: var(--mobile-secondary-text);
     font-size: 0.875rem;
 }
@@ -161,6 +145,7 @@
 .mobile-entry-item {
     display: grid;
     grid-template-rows: 1fr;
+    overflow: clip;
 }
 
 .mobile-entry-item-content {

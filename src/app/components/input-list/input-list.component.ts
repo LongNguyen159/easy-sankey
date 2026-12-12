@@ -1,3 +1,5 @@
+import { EntrySwipeRowComponent } from '../entry-swipe-row/entry-swipe-row.component';
+import { EntryDeletionService } from '../../services/entry-deletion.service';
 import { SyncStatusService } from '../../services/sync-status.service';
 import { webRuntime } from '../../data/web-runtime';
 import { MatCheckboxModule } from '@angular/material/checkbox';
@@ -84,7 +86,7 @@ const expandEntryPanelTiming = '250ms ease-out';
 
 @Component({
     selector: 'app-input-list',
-    imports: [MatCheckboxModule, MatButtonModule, CdkDrag, CdkDragHandle, CdkDropList, CdkScrollable,
+    imports: [EntrySwipeRowComponent, MatCheckboxModule, MatButtonModule, CdkDrag, CdkDragHandle, CdkDropList, CdkScrollable,
         ReactiveFormsModule,
         CommonModule,
         MatInputModule,
@@ -199,6 +201,7 @@ export class InputListComponent extends BasePageComponent implements OnInit, OnD
   private readonly clipboard = inject(Clipboard);
   private readonly announcer = inject(LiveAnnouncer);
   protected readonly newEntries = new Set<FormGroup>();
+  protected readonly entryDeletion = inject(EntryDeletionService);
   private readonly removingEntries = new WeakSet<FormGroup>();
   protected readonly editMode = signal(false);
   protected readonly bulkBusy = signal(false);

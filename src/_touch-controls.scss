@@ -97,6 +97,16 @@
     }
   }
 
+  mat-dialog-content.app-sheet-keyboard-open {
+    flex: 0 1 var(--app-sheet-scroll-height);
+
+    &::after {
+      content: '';
+      display: block;
+      block-size: var(--app-sheet-keyboard-space, 0px);
+    }
+  }
+
   .mat-mdc-form-field .mat-mdc-text-field-wrapper,
   .app-sheet-field {
     background-color: var(--app-touch-field-surface);

@@ -58,6 +58,7 @@ mat-form-field {
   flex: 1;
 }
 .link-row {
+  inline-size: 100%;
   display: flex;
   align-items: flex-start;
   gap: 0.2rem;
@@ -116,7 +117,7 @@ mat-card {
 }
 
 @media (max-width: 760px) {
-  .entry-editor-row {
+  .entry-editor-row .link-row {
     flex-wrap: wrap;
     > :is(mat-form-field, app-category-select) { flex: 1 1 9rem; }
   }
@@ -201,3 +202,5 @@ app-input-list .entry-sticky-header {
   white-space: nowrap;
   vertical-align: bottom;
 }
+
+app-input-list .entry-sections-scroll { overscroll-behavior-x: contain; }

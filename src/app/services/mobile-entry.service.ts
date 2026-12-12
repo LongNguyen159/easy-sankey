@@ -3,7 +3,6 @@ import { MatDialog } from '@angular/material/dialog';
 import { MobileEntrySheetComponent, MobileEntrySheetData } from '../components/dialogs/mobile-entry-sheet/mobile-entry-sheet.component';
 import { formatDateToYYYYMM } from '../utils/utils';
 import { DataService } from './data.service';
-import { MobileViewportService } from './mobile-viewport.service';
 import { UiService } from './ui.service';
 
 const entryPanelClass = 'app-mobile-entry-panel';
@@ -12,7 +11,6 @@ const entryPanelClass = 'app-mobile-entry-panel';
 export class MobileEntryService {
   private readonly data = inject(DataService);
   private readonly dialog = inject(MatDialog);
-  private readonly viewport = inject(MobileViewportService);
   private readonly ui = inject(UiService);
   private opening = false;
   private readonly dialogId = 'mobile-entry';
@@ -44,7 +42,7 @@ export class MobileEntryService {
       width: '32rem',
       maxWidth: '100dvw',
       maxHeight: 'none',
-      position: { bottom: 'var(--entry-viewport-bottom, 0px)' },
+      position: { bottom: '0px' },
       panelClass: [entryPanelClass, 'app-touch-sheet', ...(data.entry ? ['app-sheet-slide-in'] : [])],
       autoFocus: data.entry ? 'dialog' : '[data-mobile-amount]',
       ariaLabel: data.entry ? 'Edit entry' : 'New entry',
@@ -53,15 +51,6 @@ export class MobileEntryService {
       enterAnimationDuration: 0,
       exitAnimationDuration: 140,
     });
-    const host: HTMLElement | undefined = ref.componentRef?.location.nativeElement;
-    const panel = host?.closest<HTMLElement>(`.${entryPanelClass}`);
-    if (panel) {
-      const stopWatchingViewport = this.viewport.watch(panel, (height, bottom) => {
-        panel.style.setProperty('--entry-viewport-height', height);
-        panel.style.setProperty('--entry-viewport-bottom', `${bottom}px`);
-      });
-      ref.afterClosed().subscribe(stopWatchingViewport);
-    }
     if (!data.entry) {
       // Render and focus during the original tap so mobile Safari can open the keypad.
       ref.componentRef?.changeDetectorRef.detectChanges();

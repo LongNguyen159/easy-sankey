@@ -30,7 +30,7 @@ export type EnvelopeDialogData = Pick<SingleMonthData, 'month' | 'envelopes'> & 
 export const mobileBudgetDialogOptions = {
   width: '32rem',
   maxWidth: '100dvw',
-  maxHeight: 'calc(var(--budget-viewport-height, 100dvh) - 0.75rem)',
+  maxHeight: 'calc(100dvh - 0.75rem)',
   position: {bottom: '0px'},
   panelClass: ['app-mobile-budget-panel', 'app-touch-sheet', 'app-sheet-slide-in'],
   autoFocus: 'dialog',
@@ -208,12 +208,10 @@ export class EnvelopeDialogComponent implements AfterViewInit {
   ngAfterViewInit(): void {
     if (!this.data.compact) return;
     const panel = this.host.nativeElement.closest<HTMLElement>('.app-mobile-budget-panel');
-    if (!panel) return;
-    const stopWatching = this.viewport.watch(panel, (height, bottom) => {
-      panel.style.setProperty('--budget-viewport-height', height);
-      this.ref.updatePosition({bottom: `${bottom}px`});
-    });
-    this.destroyRef.onDestroy(stopWatching);
+    const content = this.host.nativeElement.querySelector<HTMLElement>('mat-dialog-content');
+    if (panel && content) {
+      this.destroyRef.onDestroy(this.viewport.keepSheetFieldVisible(panel, content));
+    }
   }
   private group(envelope: BudgetEnvelope) {
     return this.fb.group({id: envelope.id, isGlobal: envelope.isGlobal ?? false, name: [envelope.name, [Validators.required, Validators.pattern(/\S/)]],

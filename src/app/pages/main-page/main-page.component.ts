@@ -31,6 +31,9 @@ import { MatDialog } from '@angular/material/dialog';
 import { EnvelopeDialogComponent, mobileBudgetDialogOptions } from '../../components/dialogs/envelope-dialog/envelope-dialog.component';
 import { calculateDifferences, getLastMonth } from '../../utils/utils';
 import { MatTooltipModule } from '@angular/material/tooltip';
+import { EntryDeletionService } from '../../services/entry-deletion.service';
+import { EntrySwipeRowComponent } from '../../components/entry-swipe-row/entry-swipe-row.component';
+
 @Component({
     selector: 'app-main-page',
     imports: [SankeyChartComponent, IncomeDistributionChartComponent,
@@ -38,7 +41,7 @@ import { MatTooltipModule } from '@angular/material/tooltip';
         NavbarComponent, MonthPickerComponent, RouterLink,
         MatChipsModule, BudgetRadarChartComponent,
         MatSlideToggleModule, FormsModule,
-        MatTooltipModule],
+        MatTooltipModule, EntrySwipeRowComponent],
     templateUrl: './main-page.component.html',
     styleUrls: [
       './main-page.component.scss',
@@ -63,6 +66,7 @@ export class MainPageComponent extends BasePageComponent implements OnInit, OnCh
   private readonly dialog = inject(MatDialog);
 
   protected readonly mobile = inject(MobileLayoutService).active;
+  protected readonly entryDeletion = inject(EntryDeletionService);
   protected readonly mobileEntries = inject(MobileEntryService);
   protected readonly selectedView = toSignal(inject(ActivatedRoute).queryParamMap.pipe(
     map(params => params.get('view')),

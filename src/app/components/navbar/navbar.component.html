@@ -170,33 +170,35 @@
 </ng-template>
 
 @if (mobile()) {
-    <nav class="app-mobile-tab-bar app-glass" aria-label="Mobile navigation">
-        <a mat-icon-button disableRipple [routerLink]="RoutePath.MainPage" aria-label="Home"
-           routerLinkActive="mobile-tab-active" ariaCurrentWhenActive="page" [routerLinkActiveOptions]="{exact: true}">
-            <mat-icon fontSet="material-symbols-outlined">home</mat-icon>
-        </a>
-        <button #mobileSearchButton mat-icon-button disableRipple type="button" aria-label="Search all entries"
-                aria-haspopup="dialog" (click)="openMobileSearch()">
-            <mat-icon fontSet="material-symbols-outlined">search</mat-icon>
-        </button>
-        <button mat-icon-button disableRipple type="button" class="mobile-add-entry"
-                aria-label="Add entry" aria-haspopup="dialog" (click)="mobileEntries.add()">
-            <mat-icon fontSet="material-symbols-outlined">add</mat-icon>
-        </button>
-        <a mat-icon-button disableRipple [routerLink]="RoutePath.MainPage" [queryParams]="{ view: 'budgets' }"
-           aria-label="Budgets" routerLinkActive="mobile-tab-active" ariaCurrentWhenActive="page"
-           [routerLinkActiveOptions]="{exact: true}">
-            <mat-icon fontSet="material-symbols-outlined">savings</mat-icon>
-        </a>
-        <button mat-icon-button disableRipple type="button" class="mobile-menu-toggle"
-                #mobileMenuTrigger="matMenuTrigger" [matMenuTriggerFor]="mobileNavigation"
-                [attr.aria-label]="mobileMenuTrigger.menuOpen ? 'Close menu' : 'Open menu'">
-            <span class="mobile-menu-icon" aria-hidden="true">
-                <span class="mobile-menu-icon-middle"></span>
-                <span class="mobile-menu-icon-close"></span>
-            </span>
-        </button>
-    </nav>
+    <div class="app-mobile-tab-bar-anchor">
+        <nav class="app-mobile-tab-bar app-glass" aria-label="Mobile navigation">
+            <a mat-icon-button disableRipple [routerLink]="RoutePath.MainPage" aria-label="Home"
+               routerLinkActive="mobile-tab-active" ariaCurrentWhenActive="page" [routerLinkActiveOptions]="{exact: true}">
+                <mat-icon fontSet="material-symbols-outlined">home</mat-icon>
+            </a>
+            <button #mobileSearchButton mat-icon-button disableRipple type="button" aria-label="Search all entries"
+                    aria-haspopup="dialog" (click)="openMobileSearch()">
+                <mat-icon fontSet="material-symbols-outlined">search</mat-icon>
+            </button>
+            <button mat-icon-button disableRipple type="button" class="mobile-add-entry"
+                    aria-label="Add entry" aria-haspopup="dialog" (click)="mobileEntries.add()">
+                <mat-icon fontSet="material-symbols-outlined">add</mat-icon>
+            </button>
+            <a mat-icon-button disableRipple [routerLink]="RoutePath.MainPage" [queryParams]="{ view: 'budgets' }"
+               aria-label="Budgets" routerLinkActive="mobile-tab-active" ariaCurrentWhenActive="page"
+               [routerLinkActiveOptions]="{exact: true}">
+                <mat-icon fontSet="material-symbols-outlined">savings</mat-icon>
+            </a>
+            <button mat-icon-button disableRipple type="button" class="mobile-menu-toggle"
+                    #mobileMenuTrigger="matMenuTrigger" [matMenuTriggerFor]="mobileNavigation"
+                    [attr.aria-label]="mobileMenuTrigger.menuOpen ? 'Close menu' : 'Open menu'">
+                <span class="mobile-menu-icon" aria-hidden="true">
+                    <span class="mobile-menu-icon-middle"></span>
+                    <span class="mobile-menu-icon-close"></span>
+                </span>
+            </button>
+        </nav>
+    </div>
     <dialog #mobileSearchDialog class="app-mobile-search-panel" aria-label="Global entry search"
             (cancel)="$event.preventDefault(); closeMobileSearch(true)"
             (click)="$event.target === mobileSearchDialog && closeMobileSearch()">

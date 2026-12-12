@@ -43,20 +43,6 @@
             }
           </dl>
         </mat-card>
-        <ng-template #entryRow let-entry>
-          <li class="mobile-entry-item" animate.enter="mobile-entry-enter" animate.leave="mobile-entry-leave">
-            <div class="mobile-entry-item-content">
-              <button mat-button disableRipple type="button" (click)="mobileEntries.edit(month.month, entry.id)">
-                <span class="mobile-entry-row">
-                  <span class="mobile-entry-description" data-sensitive-data>
-                    {{ entry.target }}
-                  </span>
-                  <span class="mobile-entry-amount" data-sensitive-data>{{ entry.type === entryType.Income ? '+' : '−' }}{{ entry.value | currency: currency }}</span>
-                </span>
-              </button>
-            </div>
-          </li>
-        </ng-template>
         <section class="mobile-home-section" aria-labelledby="mobile-budget-title">
           <div class="mobile-section-heading">
             <h2 id="mobile-budget-title">Budgets</h2>
@@ -94,7 +80,20 @@
           </div>
           <ul class="mobile-recent-entries">
             @for (entry of (recentEntries() | slice:0:(showAllMobileEntries() ? undefined : 3)); track entry.id) {
-              <ng-container [ngTemplateOutlet]="entryRow" [ngTemplateOutletContext]="{ $implicit: entry }" />
+              <li class="mobile-entry-item" animate.enter="mobile-entry-enter" animate.leave="mobile-entry-leave">
+                <app-entry-swipe-row class="mobile-entry-item-content" [lines]="$last ? 'none' : 'inset'" [deleteLabel]="'Delete ' + entry.target"
+                    (deleteRequested)="entryDeletion.delete(month.month, entry.id)">
+                  <button mat-button disableRipple type="button" class="mobile-entry-edit"
+                          (click)="mobileEntries.edit(month.month, entry.id)">
+                    <span class="mobile-entry-row">
+                      <span class="mobile-entry-description" data-sensitive-data>
+                        {{ entry.target }}
+                      </span>
+                      <span class="mobile-entry-amount" data-sensitive-data>{{ entry.type === entryType.Income ? '+' : '−' }}{{ entry.value | currency: currency }}</span>
+                    </span>
+                  </button>
+                </app-entry-swipe-row>
+              </li>
             } @empty {
               <li class="mobile-home-empty">No entries this month.</li>
             }

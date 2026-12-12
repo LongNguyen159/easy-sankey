@@ -24,6 +24,7 @@ import { CategoryService } from '../../../services/category.service';
 import { ColorService } from '../../../services/color.service';
 import { CurrencyService } from '../../../services/currency.service';
 import { DataService, DuplicateEntryError } from '../../../services/data.service';
+import { MobileViewportService } from '../../../services/mobile-viewport.service';
 import { UiService } from '../../../services/ui.service';
 import { monthlyLimit } from '../../../utils/budget-limits';
 import { formatYearMonthToLongDate, processStringAmountToNumber } from '../../../utils/utils';
@@ -67,6 +68,7 @@ export class MobileEntrySheetComponent {
   protected readonly web = webRuntime;
   private readonly ui = inject(UiService);
   private readonly destroy = inject(DestroyRef);
+  private readonly viewport = inject(MobileViewportService);
   private readonly amountInput = viewChild<ElementRef<HTMLInputElement>>('amountInput');
   private readonly editNameButton = viewChild('editNameButton', { read: ElementRef<HTMLButtonElement> });
   protected readonly categories = inject(CategoryService);
@@ -163,6 +165,15 @@ export class MobileEntrySheetComponent {
 
     // Refreshes can run while the form is open. The save checks the original entry.
     this.destroy.onDestroy(this.service.allowDriveRefreshInDialog(this.ref.id));
+  }
+
+  ngAfterViewInit(): void {
+    const host = this.host.nativeElement;
+    const panel = host.closest<HTMLElement>('.app-mobile-entry-panel');
+    const content = host.querySelector<HTMLElement>('mat-dialog-content');
+    if (panel && content) {
+      this.destroy.onDestroy(this.viewport.keepSheetFieldVisible(panel, content));
+    }
   }
 
   focusAmount(): void {

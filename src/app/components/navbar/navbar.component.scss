@@ -340,9 +340,11 @@
     }
 }
 
-// Keep the final row and scroll targets above the floating bar.
+// Fill the viewport on short pages and keep the final row above the floating bar.
 app-root:has(.app-mobile-tab-bar) {
     display: block;
+    box-sizing: border-box;
+    min-block-size: calc(var(--mobile-page-height, 100dvh) - var(--mobile-page-top-inset, 0px));
     padding-block-end: calc(4.875rem + var(--mobile-tab-bar-bottom));
 }
 
@@ -351,8 +353,27 @@ html:has(.app-mobile-tab-bar) {
     scroll-padding-block-end: calc(4.875rem + var(--mobile-tab-bar-bottom));
 
     @media (display-mode: standalone) {
+        --mobile-page-height: 100lvh;
+        --mobile-page-top-inset: env(safe-area-inset-top, 0px);
         // Use only the system safe area in standalone mode.
         --mobile-tab-bar-bottom: env(safe-area-inset-bottom, 0px);
+    }
+}
+
+.app-mobile-tab-bar-anchor {
+    display: contents;
+
+    @media (display-mode: standalone) {
+        // The large viewport keeps the anchor independent of the first scroll.
+        display: block;
+        position: fixed;
+        inset: 0 0 auto;
+        block-size: var(--mobile-page-height);
+        pointer-events: none;
+
+        > .app-mobile-tab-bar {
+            position: absolute;
+        }
     }
 }
 
