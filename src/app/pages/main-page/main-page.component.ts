@@ -40,7 +40,12 @@ import { MatTooltipModule } from '@angular/material/tooltip';
         MatSlideToggleModule, FormsModule,
         MatTooltipModule],
     templateUrl: './main-page.component.html',
-    styleUrls: ['./main-page.component.scss', './main-page-mobile.scss'],
+    styleUrls: [
+      './main-page.component.scss',
+      './main-page-mobile-overview.scss',
+      './main-page-mobile.scss',
+      './main-page-mobile-budgets.scss',
+    ],
     encapsulation: ViewEncapsulation.None,
     changeDetection: ChangeDetectionStrategy.Eager
 })

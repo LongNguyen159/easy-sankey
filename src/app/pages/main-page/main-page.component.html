@@ -7,44 +7,39 @@
     }
   </app-navbar>
   @if (mobile() && showBudgets()) {
-    <main class="mobile-home" animate.enter="mobile-home-enter" (animate.leave)="hideLeavingMobileView($event)">
-      <app-month-picker class="mobile-month-picker app-glass" (monthSelected)="onMonthChanges($event)" [highlightedMonths]="highlightMonths()" />
+    <main class="mobile-home mobile-budget-view" animate.enter="mobile-home-enter" (animate.leave)="hideLeavingMobileView($event)">
+      <app-month-picker class="mobile-month-picker" (monthSelected)="onMonthChanges($event)" [highlightedMonths]="highlightMonths()" />
       @if (entriesOfOneMonth?.month) {
-        <div class="flex flex-col">
-          <ng-container [ngTemplateOutlet]="monthlyBudgets" />
-        </div>
+        <ng-container [ngTemplateOutlet]="monthlyBudgets" />
       }
     </main>
   } @else if (mobile() && !showSankey()) {
-    <main class="mobile-home" animate.enter="mobile-home-enter" (animate.leave)="hideLeavingMobileView($event)">
-      <app-month-picker class="mobile-month-picker app-glass" (monthSelected)="onMonthChanges($event)" [highlightedMonths]="highlightMonths()" />
+    <main class="mobile-home mobile-overview" animate.enter="mobile-home-enter" (animate.leave)="hideLeavingMobileView($event)">
+      <app-month-picker class="mobile-month-picker" (monthSelected)="onMonthChanges($event)" [highlightedMonths]="highlightMonths()" />
       @if (entriesOfOneMonth?.month ? entriesOfOneMonth : undefined; as month) {
         @let currency = currencyService.getSelectedCurrency();
         @let savings = dataService.isDemo() ? undefined : month.savings;
         @let hasInvestments = savings && savings.investments !== 0;
-        <ng-template #mobileSavingsRate>
-          @if (savings) {
-            <dd class="mobile-savings-rate">
-              <span data-sensitive-data>{{ savings.savingsRate == null ? '—' : (savings.savingsRate / 100 | percent: '1.0-1') }}</span>
-              savings rate
-            </dd>
-          }
-        </ng-template>
         <mat-card appearance="filled" class="mobile-month-summary">
           <dl aria-label="Month summary">
             <div class="mobile-cash-surplus">
               <dt>Cash surplus</dt>
               <dd data-sensitive-data>{{ (dataService.isDemo() ? 0 : (parseCashSurplus(month.remainingBalance) || 0)) | currency: currency }}</dd>
-              @if (!hasInvestments) {
-                <ng-container [ngTemplateOutlet]="mobileSavingsRate" />
-              }
             </div>
-            @if (savings && hasInvestments) {
-              <div>
-                <dt>Total savings</dt>
-                <dd data-sensitive-data>{{ savings.totalSavings | currency: currency }}</dd>
-                <ng-container [ngTemplateOutlet]="mobileSavingsRate" />
-              </div>
+            @if (savings) {
+              @let savingsRate = savings.savingsRate;
+              @if (hasInvestments) {
+                <div class="mobile-summary-stat">
+                  <dt>Total savings</dt>
+                  <dd data-sensitive-data>{{ savings.totalSavings | currency: currency }}</dd>
+                </div>
+              }
+              @if (savingsRate != null) {
+                <div class="mobile-summary-stat">
+                  <dt>Savings rate</dt>
+                  <dd data-sensitive-data>{{ savingsRate / 100 | percent: '1.0-1' }}</dd>
+                </div>
+              }
             }
           </dl>
         </mat-card>
@@ -54,7 +49,7 @@
               <button mat-button disableRipple type="button" (click)="mobileEntries.edit(month.month, entry.id)">
                 <span class="mobile-entry-row">
                   <span class="mobile-entry-description" data-sensitive-data>
-                    <strong>{{ entry.target }}</strong>
+                    {{ entry.target }}
                   </span>
                   <span class="mobile-entry-amount" data-sensitive-data>{{ entry.type === entryType.Income ? '+' : '−' }}{{ entry.value | currency: currency }}</span>
                 </span>
@@ -65,7 +60,9 @@
         <section class="mobile-home-section" aria-labelledby="mobile-budget-title">
           <div class="mobile-section-heading">
             <h2 id="mobile-budget-title">Budgets</h2>
-            <a mat-button disableRipple routerLink="/" [queryParams]="{ view: 'budgets' }">View budgets</a>
+            <a mat-icon-button disableRipple routerLink="/" [queryParams]="{ view: 'budgets' }" aria-label="View budgets">
+              <mat-icon>chevron_right</mat-icon>
+            </a>
           </div>
           @let budgets = envelopeBudgets();
           @if (budgets.length) {
@@ -77,7 +74,7 @@
                   @if (remaining < 0) {
                     <strong class="mobile-budget-over"><span data-sensitive-data>{{ -remaining | currency: currency }}</span> over</strong>
                   } @else {
-                    <strong><span data-sensitive-data>{{ remaining | currency: currency }}</span> left</strong>
+                    <strong><span data-sensitive-data>{{ remaining | currency: currency }}</span> <span class="mobile-budget-unit">left</span></strong>
                   }
                 </li>
               }
@@ -89,7 +86,7 @@
 
         <section class="mobile-home-section" aria-labelledby="mobile-entries-title">
           <div class="mobile-section-heading">
-            <h2 id="mobile-entries-title">{{ showAllMobileEntries() ? 'All entries' : 'Recent entries' }}</h2>
+            <h2 id="mobile-entries-title">Entries</h2>
             @if (recentEntries().length > 3) {
               <button mat-button disableRipple type="button" [attr.aria-expanded]="showAllMobileEntries()"
                       (click)="showAllMobileEntries.set(!showAllMobileEntries())">
@@ -101,7 +98,7 @@
             @for (entry of (recentEntries() | slice:0:(showAllMobileEntries() ? undefined : 3)); track entry.id) {
               <ng-container [ngTemplateOutlet]="entryRow" [ngTemplateOutletContext]="{ $implicit: entry }" />
             } @empty {
-              <li>No entries this month.</li>
+              <li class="mobile-home-empty">No entries this month.</li>
             }
           </ul>
         </section>
@@ -198,19 +195,28 @@
 </div>
 
 <ng-template #monthlyBudgets>
-  <h2 class="text-2xl font-bold text-center mt-4">Budgets</h2>
-  <button mat-button class="self-center" (click)="manageBudgets()">Manage budgets</button>
+  @let mobileBudgetView = mobile() && showBudgets();
+  @if (mobileBudgetView) {
+    <div class="mobile-budget-heading">
+      <h1>Budgets</h1>
+      <button mat-button disableRipple aria-label="Manage budgets" (click)="manageBudgets()">Manage</button>
+    </div>
+  } @else {
+    <h2 class="text-2xl font-bold text-center mt-4">Budgets</h2>
+    <button mat-button class="self-center" (click)="manageBudgets()">Manage budgets</button>
+  }
   @let budgets = envelopeBudgets();
   @if (budgets.length) {
     @let currency = currencyService.getSelectedCurrency();
     <section aria-label="Budgets" class="monthly-budgets">
-      @if (entriesOfOneMonth.totalBudgetOverspending !== undefined) {
-        <p class="text-center text-sm">
+      @if (entriesOfOneMonth.totalBudgetOverspending !== undefined &&
+           (!mobileBudgetView || entriesOfOneMonth.totalBudgetOverspending > 0)) {
+        <p class="budget-overspending text-center text-sm">
           <span class="opacity-70">Total overspent</span>
           <strong class="ml-2" data-sensitive-data>{{ entriesOfOneMonth.totalBudgetOverspending | currency: currency }}</strong>
         </p>
       }
-      @if (budgets.length >= 3) {
+      @if (budgets.length >= 3 && !mobileBudgetView) {
         <app-budget-radar-chart [budgets]="budgets"></app-budget-radar-chart>
       }
       <ul class="budget-progress-list">
@@ -223,7 +229,10 @@
               <span class="budget-progress-name">
                 <span data-sensitive-data>{{ envelope.name }}</span>
                 @if (!envelope.isGlobal) {
-                  <small>• This month</small>
+                  <small>
+                    @if (!mobileBudgetView) { • }
+                    This month
+                  </small>
                 }
               </span>
             </div>
@@ -246,6 +255,6 @@
       </ul>
     </section>
   } @else {
-    <p class="text-center">{{ mobile() || entriesOfOneMonth.envelopes?.length ? 'No budget spending this month.' : 'No budgets set for this month.' }}</p>
+    <p class="budget-empty text-center">{{ mobile() || entriesOfOneMonth.envelopes?.length ? 'No budget spending this month.' : 'No budgets set for this month.' }}</p>
   }
 </ng-template>

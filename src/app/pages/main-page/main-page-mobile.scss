@@ -8,58 +8,50 @@
     margin-inline: auto;
 }
 
-.mobile-month-summary.mat-mdc-card {
-    margin-block: 0.5rem 1.5rem;
-    padding: 1rem;
-    border-radius: var(--app-radius-large);
-    background: var(--app-summary-card-background);
-
-    dl {
-        display: grid;
-        grid-auto-flow: column;
-        grid-auto-columns: minmax(0, 1fr);
-        gap: 1rem;
-    }
-
-    dt {
-        color: var(--mat-sys-on-surface-variant);
-    }
-
-    dd {
-        margin: 0;
-        font-size: 1.125rem;
-        font-weight: 600;
-        overflow-wrap: anywhere;
-        font-variant-numeric: tabular-nums;
-    }
-
-    .mobile-cash-surplus dd:first-of-type {
-        font-size: 1.625rem;
-        font-weight: 700;
-    }
-
-    .mobile-savings-rate {
-        font-size: 0.875rem;
-        font-weight: 400;
-        color: var(--mat-sys-on-surface-variant);
-    }
-}
-
-
 .mobile-recent-entries {
     display: grid;
     list-style: none;
+    margin: 0;
     padding: 0;
+    border-radius: var(--app-radius-large);
+    background: var(--mobile-group-surface);
 
     button {
         text-align: start;
         inline-size: 100%;
-        min-block-size: 3.25rem;
-        padding: 0.625rem 0.75rem;
-        border-radius: var(--app-radius-large);
-        background: var(--app-surface-container);
-        color: var(--mat-sys-on-surface);
+        min-block-size: 2.75rem;
+        padding: 0.625rem 0.875rem;
+        border-radius: 0;
+        color: CanvasText;
+        font-size: 0.9375rem;
+        font-weight: 400;
         cursor: pointer;
+    }
+
+    .mobile-entry-item:first-child button {
+        border-start-start-radius: var(--app-radius-large);
+        border-start-end-radius: var(--app-radius-large);
+    }
+
+    .mobile-entry-item:last-child button {
+        border-end-start-radius: var(--app-radius-large);
+        border-end-end-radius: var(--app-radius-large);
+    }
+
+    .mobile-entry-item + .mobile-entry-item .mobile-entry-item-content {
+        position: relative;
+
+        &::before {
+            content: '';
+            position: absolute;
+            inset: 0 0.875rem auto;
+            border-block-start: 1px solid var(--mobile-divider);
+            pointer-events: none;
+        }
+    }
+
+    &:has(.mobile-home-empty) {
+        background: transparent;
     }
 
     .mdc-button__label {
@@ -83,6 +75,8 @@
     flex-shrink: 0;
     max-width: 50%;
     overflow-wrap: anywhere;
+    color: var(--mobile-secondary-text);
+    font-weight: 500;
     font-variant-numeric: tabular-nums;
 }
 
@@ -94,7 +88,7 @@
 }
 
 .mobile-home-section {
-    margin-block-end: 1.25rem;
+    margin-block-end: 1.5rem;
 }
 
 .mobile-section-heading {
@@ -102,28 +96,41 @@
     align-items: center;
     justify-content: space-between;
     gap: 0.75rem;
-    min-block-size: 2.5rem;
+    min-block-size: 2.75rem;
+    padding-inline-start: 0.875rem;
 
     h2 {
+        margin: 0;
         font-size: 1.125rem;
-        font-weight: 600;
+        font-weight: 650;
     }
 }
 
 .mobile-budget-balances {
     display: grid;
-    gap: 0.375rem;
-    font-size: 0.875rem;
+    margin: 0;
+    padding: 0 0.875rem;
+    border-radius: var(--app-radius-large);
+    background: var(--mobile-group-surface);
+    font-size: 0.9375rem;
 
     li {
         display: flex;
+        align-items: baseline;
         justify-content: space-between;
         gap: 0.75rem;
+        padding-block: 0.6875rem;
         overflow-wrap: anywhere;
+    }
+
+    li + li {
+        border-block-start: 1px solid var(--mobile-divider);
     }
 
     strong {
         text-align: end;
+        font-weight: 600;
+        font-variant-numeric: tabular-nums;
     }
 }
 
@@ -131,8 +138,16 @@
     color: var(--mat-sys-error);
 }
 
+.mobile-budget-unit {
+    color: var(--mobile-secondary-text);
+    font-weight: 400;
+}
+
+.mobile-home-empty,
 .mobile-budget-summary {
-    color: var(--mat-sys-on-surface-variant);
+    margin: 0;
+    padding: 0.5rem 0.875rem;
+    color: var(--mobile-secondary-text);
     font-size: 0.875rem;
 }
 
@@ -143,9 +158,7 @@
 
 .mobile-entry-item-content {
     min-block-size: 0;
-    margin-block-end: 0.375rem;
 }
-
 
 .mobile-home[hidden] {
     display: none;
@@ -175,17 +188,5 @@
 
     :is(.mobile-entry-enter, .mobile-entry-leave) .mobile-entry-item-content {
         overflow: clip;
-    }
-
-    .mobile-entry-enter .mobile-entry-item-content {
-        animation: mobile-entry-spacing 240ms var(--mobile-motion-ease) both;
-    }
-
-    .mobile-entry-leave .mobile-entry-item-content {
-        animation: mobile-entry-spacing 200ms ease-in reverse both;
-    }
-
-    @keyframes mobile-entry-spacing {
-        from { margin-block-end: 0; }
     }
 }
