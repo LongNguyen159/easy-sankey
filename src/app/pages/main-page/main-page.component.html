@@ -78,21 +78,12 @@
               </button>
             }
           </div>
-          <ul class="mobile-recent-entries">
+          <ul class="app-mobile-entry-list">
             @for (entry of (recentEntries() | slice:0:(showAllMobileEntries() ? undefined : 3)); track entry.id) {
-              <li class="mobile-entry-item" animate.enter="mobile-entry-enter" animate.leave="mobile-entry-leave">
-                <app-entry-swipe-row class="mobile-entry-item-content" [lines]="$last ? 'none' : 'inset'" [deleteLabel]="'Delete ' + entry.target"
-                    (deleteRequested)="entryDeletion.delete(month.month, entry.id)">
-                  <button mat-button disableRipple type="button" class="mobile-entry-edit"
-                          (click)="mobileEntries.edit(month.month, entry.id)">
-                    <span class="mobile-entry-row">
-                      <span class="mobile-entry-description" data-sensitive-data>
-                        {{ entry.target }}
-                      </span>
-                      <span class="mobile-entry-amount" data-sensitive-data>{{ entry.type === entryType.Income ? '+' : '−' }}{{ entry.value | currency: currency }}</span>
-                    </span>
-                  </button>
-                </app-entry-swipe-row>
+              <li class="app-mobile-list-item" animate.enter="mobile-entry-enter" animate.leave="mobile-entry-leave">
+                <app-mobile-entry-row [name]="entry.target" [type]="entry.type" [amount]="entry.value" [currency]="currency"
+                    (editRequested)="mobileEntries.edit(month.month, entry.id)"
+                    (deleteRequested)="entryDeletion.delete(month.month, entry.id)" />
               </li>
             } @empty {
               <li class="mobile-home-empty">No entries this month.</li>

@@ -3,6 +3,8 @@
 // Apply the same control tokens to the touch layout and its detached CDK overlays.
 :is(.app-mobile-layout, .app-touch-sheet, body:has(.app-mobile-layout) .cdk-overlay-container) {
   --app-touch-target: 2.75rem;
+  --app-mobile-list-row-height: 3.5rem;
+  --app-mobile-list-row-padding-block: 0.875rem;
   --app-touch-field-surface: color-mix(in srgb, CanvasText 7%, Canvas);
   --app-touch-font: -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
 
@@ -30,16 +32,14 @@
     outline-offset: -2px;
   }
 
-  :is(button, a.mat-mdc-button-base) {
-    transition: var(--app-touch-pressed-paint, opacity) 140ms ease-out 65ms;
-  }
+  // Keep the release delay even for a quick tap. Focus and selection retain their own styling.
+  :is(button, a[href], .mat-mdc-select, .mat-mdc-option, mat-expansion-panel-header) {
+    -webkit-tap-highlight-color: transparent;
+    transition: opacity 140ms ease-out 65ms;
 
-  :is(button, a.mat-mdc-button-base):active:not(:disabled, [aria-disabled='true']) {
-    transition: none;
-    opacity: var(--app-touch-pressed-opacity, 0.78);
-
-    @media (prefers-reduced-motion: no-preference) {
-      scale: var(--app-touch-pressed-scale, 0.96);
+    &:active:not(:disabled, [aria-disabled='true'], .mat-mdc-select-disabled) {
+      transition: none;
+      opacity: 0.78;
     }
   }
 
@@ -152,4 +152,40 @@
     justify-self: end;
     padding-inline: 0.875rem;
   }
+}
+
+.app-mobile-entry-list {
+  --app-mobile-list-inset: var(--mobile-list-inset, 0.875rem);
+  display: grid;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.app-mobile-list-item {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  grid-template-rows: 1fr;
+  overflow: clip;
+
+  &:not(:last-child)::after {
+    content: '';
+    position: absolute;
+    inset-inline: var(--app-mobile-list-inset);
+    inset-block-end: 0;
+    block-size: 1px;
+    background: color-mix(in srgb, CanvasText 12%, transparent);
+    pointer-events: none;
+    z-index: 3;
+  }
+}
+
+.app-mobile-list-content {
+  min-block-size: 0;
+  min-inline-size: 0;
+}
+
+:is(app-mobile-entry-row, .category-row) :is(.entry-edit, .category-edit) .mdc-button__label {
+  inline-size: 100%;
 }

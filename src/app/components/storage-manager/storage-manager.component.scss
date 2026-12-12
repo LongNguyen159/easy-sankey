@@ -1,3 +1,22 @@
+@use '@angular/material' as mat;
+
+.finance-timeframe {
+    inline-size: 13rem;
+    font-size: 0.875rem;
+
+    @include mat.form-field-overrides((
+        container-height: 2.75rem,
+        container-vertical-padding: 0.625rem,
+    ));
+    @include mat.select-overrides((trigger-text-size: 0.875rem));
+
+    mat-icon {
+        font-size: 1.125rem;
+        inline-size: 1.125rem;
+        block-size: 1.125rem;
+    }
+}
+
 .finance-summary-position {
     container-type: scroll-state;
 }

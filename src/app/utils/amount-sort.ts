@@ -1,4 +1,11 @@
-export type AmountSort = 'manual' | 'highest' | 'lowest';
+export const amountSortOptions = ['manual', 'highest', 'lowest'] as const;
+export type AmountSort = typeof amountSortOptions[number];
+
+export const amountSortLabels: Record<AmountSort, string> = {
+  manual: 'Manual',
+  highest: 'Highest first',
+  lowest: 'Lowest first',
+};
 
 export function isAmountSort(value: unknown): value is AmountSort {
   return value === 'manual' || value === 'highest' || value === 'lowest';

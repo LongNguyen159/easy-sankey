@@ -2,12 +2,11 @@ import { Component, signal } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
 import { MatIconModule } from '@angular/material/icon';
-import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { WebError } from '../../data/web-runtime';
 
 @Component({
   selector: 'app-web-startup',
-  imports: [MatButtonModule, MatCardModule, MatIconModule, MatProgressSpinnerModule],
+  imports: [MatButtonModule, MatCardModule, MatIconModule],
   templateUrl: './web-startup.component.html',
   styleUrl: './web-startup.component.scss',
 })

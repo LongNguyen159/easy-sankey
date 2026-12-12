@@ -1,0 +1,112 @@
+#app-startup-skeleton {
+  position: fixed;
+  inset: 0;
+  z-index: 2000;
+  overflow: hidden;
+  padding: max(1rem, env(safe-area-inset-top)) 1rem max(1rem, env(safe-area-inset-bottom));
+  color-scheme: light dark;
+  color: CanvasText;
+  background: light-dark(#fff, #222);
+  --startup-skeleton-rgb: 0, 0, 0;
+}
+
+@media (prefers-color-scheme: dark) {
+  #app-startup-skeleton { --startup-skeleton-rgb: 255, 255, 255; }
+}
+
+.dark-theme #app-startup-skeleton {
+  color-scheme: dark;
+  --startup-skeleton-rgb: 255, 255, 255;
+}
+
+.light-theme #app-startup-skeleton {
+  color-scheme: light;
+  --startup-skeleton-rgb: 0, 0, 0;
+}
+
+.startup-skeleton-layout {
+  display: grid;
+  gap: 1.25rem;
+  max-inline-size: 64rem;
+  margin-inline: auto;
+}
+
+.startup-skeleton-block {
+  --background-rgb: var(--startup-skeleton-rgb);
+  --border-radius: 0.875rem;
+  display: block;
+  margin-block: 0;
+}
+
+/* Paint the same layout even before the Ionic custom element is registered. */
+.startup-skeleton-block:not(:defined) {
+  border-radius: var(--border-radius);
+  background: rgba(var(--startup-skeleton-rgb), 0.065);
+}
+
+.startup-skeleton-month {
+  width: 9rem;
+  height: 2.5rem;
+  margin-inline: auto;
+  --border-radius: 999px;
+}
+
+.startup-skeleton-summary {
+  width: min(13rem, 55%);
+  height: 3.5rem;
+}
+
+.startup-skeleton-chart {
+  height: clamp(12rem, 42vh, 23rem);
+}
+
+.startup-skeleton-entries {
+  display: grid;
+  gap: 0.875rem;
+}
+
+.startup-skeleton-line {
+  width: 78%;
+  height: 0.875rem;
+}
+
+.startup-skeleton-line:nth-child(2) { width: 64%; }
+.startup-skeleton-line:nth-child(3) { width: 72%; }
+
+ion-skeleton-text.startup-skeleton-tab-bar { display: none; }
+
+@media (width < 768px), (hover: none) and (pointer: coarse) {
+  .startup-skeleton-layout {
+    max-inline-size: 34rem;
+    padding-inline: 0.875rem;
+  }
+
+  .startup-skeleton-chart { height: 6rem; }
+
+  ion-skeleton-text.startup-skeleton-tab-bar {
+    display: block;
+    position: absolute;
+    inset-inline: 1.25rem;
+    inset-block-end: max(0.75rem, env(safe-area-inset-bottom));
+    margin-inline: auto;
+    width: auto;
+    max-inline-size: 24rem;
+    height: 3.5rem;
+    --border-radius: 999px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  ion-skeleton-text.startup-skeleton-block {
+    animation: none;
+    background: rgba(var(--startup-skeleton-rgb), 0.065);
+  }
+}
+
+.startup-skeleton-status {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}

@@ -1,6 +1,6 @@
 import { add, bignumber } from 'mathjs';
 import { AnimateContentHeightDirective } from '../../../directives/animate-content-height.directive';
-import { CurrencyPipe, formatCurrency, NgTemplateOutlet } from '@angular/common';
+import { CurrencyPipe, formatCurrency, NgTemplateOutlet, TitleCasePipe } from '@angular/common';
 import { ChangeDetectorRef, Component, computed, DestroyRef, ElementRef, inject, LOCALE_ID, signal, viewChild } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
@@ -30,9 +30,15 @@ import { monthlyLimit } from '../../../utils/budget-limits';
 import { formatYearMonthToLongDate, processStringAmountToNumber } from '../../../utils/utils';
 import { EntryType, isCashOutflow, UserDefinedLink } from '../../models';
 
+export interface RecurringEntrySheetOptions {
+  types: readonly EntryType[];
+  save: (entry: UserDefinedLink) => Promise<void>;
+}
+
 export interface MobileEntrySheetData {
   month: string;
   entry?: UserDefinedLink;
+  recurring?: RecurringEntrySheetOptions;
 }
 
 export function parseMobileAmount(text: string): number | null {
@@ -49,7 +55,7 @@ export function parseMobileAmount(text: string): number | null {
     AnimateContentHeightDirective,
     CurrencyPipe, FormsModule, GlassSwitchBarDirective, MatAutocompleteModule, MatButtonModule, MatButtonToggleModule, MatDialogModule,
     MatExpansionModule, MatFormFieldModule, MatIconModule, MatInputModule, MatSelectModule,
-    NgTemplateOutlet,
+    NgTemplateOutlet, TitleCasePipe,
   ],
   providers: [provideNativeDateAdapter()],
   templateUrl: './mobile-entry-sheet.component.html',
@@ -74,10 +80,11 @@ export class MobileEntrySheetComponent {
   protected readonly categories = inject(CategoryService);
   protected readonly theme = inject(ColorService);
   protected readonly original = this.data.entry;
+  protected readonly recurring = this.data.recurring;
   private readonly id = this.original?.id ?? uuid();
   private createdAt?: number;
   private pendingAddition?: { month: string; input: UserDefinedLink; existing: UserDefinedLink; updated: UserDefinedLink };
-  private readonly initialAmount = this.original?.value.toLocaleString('en-US', {
+  private readonly initialAmount = this.original?.value?.toLocaleString('en-US', {
     useGrouping: false, maximumSignificantDigits: 21,
   }) ?? '';
 
@@ -98,13 +105,15 @@ export class MobileEntrySheetComponent {
       startWith([]),
     ) : of([])),
   ), { initialValue: [] });
-  protected readonly type = signal(this.original?.type ?? EntryType.Expense);
+  private readonly initialType = this.original?.type || this.recurring?.types[0] || EntryType.Expense;
+  protected readonly type = signal(this.initialType);
   protected readonly category = signal(this.original?.source ?? '');
   protected readonly selectedCategory = computed(() => this.categories.get(this.category()));
   protected readonly budget = signal(this.original?.envelopeId ?? '');
   protected readonly month = this.data.month;
   protected readonly monthLabel = formatYearMonthToLongDate;
   protected readonly entryType = EntryType;
+  protected readonly typeOptions = this.recurring?.types ?? [EntryType.Expense, EntryType.Income];
   protected readonly eligible = computed(() => isCashOutflow(this.type()));
   protected readonly legacyParent = computed(() => {
     const source = this.original?.source;
@@ -128,6 +137,10 @@ export class MobileEntrySheetComponent {
     return [...matches.values()].slice(0, 8);
   });
   protected readonly budgetSections = computed(() => {
+    if (this.recurring) {
+      const budgets = this.service.globalEnvelopes();
+      return budgets.length ? [{ label: 'Recurring', budgets }] : [];
+    }
     const month = this.month;
     const local = this.months()?.[month]?.envelopes?.filter(budget => !budget.isGlobal) ?? [];
     const recurring = this.service.globalEnvelopes().filter(budget => !budget.startsIn || budget.startsIn <= month);
@@ -145,7 +158,7 @@ export class MobileEntrySheetComponent {
 
   private readonly dirty = computed(() => this.amount() !== this.initialAmount
     || this.name() !== (this.original?.target ?? '')
-    || this.type() !== (this.original?.type ?? EntryType.Expense)
+    || this.type() !== this.initialType
     || this.category() !== (this.original?.source ?? '')
     || this.budget() !== (this.original?.envelopeId ?? ''));
 
@@ -219,7 +232,7 @@ export class MobileEntrySheetComponent {
   }
 
   protected suggestNames(input: HTMLInputElement, event: Event): void {
-    if (event instanceof InputEvent && event.isComposing) return;
+    if (this.recurring || (event instanceof InputEvent && event.isComposing)) return;
     this.suggestingNames.set(true);
     const prefix = input.value.trim();
     this.nameQuery.next(Array.from(prefix).length >= 2 && !this.service.isDemo()
@@ -296,7 +309,8 @@ export class MobileEntrySheetComponent {
 
     this.saving.set(true);
     try {
-      if (!await this.saveEntry(entry)) return;
+      if (this.recurring) await this.recurring.save({ ...entry, isFixCost: true });
+      else if (!await this.saveEntry(entry)) return;
       this.ref.close(this.month);
     } catch (error) {
       const message = error instanceof Error ? error.message : '';

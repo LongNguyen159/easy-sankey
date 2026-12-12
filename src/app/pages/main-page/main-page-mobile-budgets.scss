@@ -74,12 +74,9 @@
     }
 
     .budget-progress-list {
-        gap: 0;
+        gap: 0.75rem;
         margin: 0;
         max-inline-size: none;
-        padding-inline: 0.875rem;
-        border-radius: var(--app-radius-large);
-        background: var(--mobile-budget-surface);
 
         > li {
             --budget-fill: var(--mobile-budget-yellow);
@@ -87,12 +84,10 @@
             display: grid;
             grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
             align-items: start;
-            gap: 0.375rem 0.75rem;
-            padding-block: 0.875rem;
-        }
-
-        > li + li {
-            border-block-start: 1px solid var(--mobile-budget-track);
+            gap: 0.625rem 0.875rem;
+            padding: 1.125rem 1rem;
+            border-radius: var(--app-radius-large);
+            background: var(--mobile-budget-surface);
         }
 
         > .budget-under-limit {
@@ -116,6 +111,14 @@
             font-size: 0.8125rem;
             font-weight: 600;
             overflow-wrap: anywhere;
+
+            > [data-sensitive-data] {
+                display: block;
+                font-size: clamp(1.125rem, 5dvw, 1.5rem);
+                font-weight: 700;
+                line-height: 1.15;
+                font-variant-numeric: tabular-nums;
+            }
         }
 
         .budget-progress-header,
@@ -124,13 +127,15 @@
         }
 
         .budget-progress-name {
-            font-size: 0.9375rem;
+            font-size: 1.0625rem;
             font-weight: 600;
+            overflow-wrap: anywhere;
 
             small {
                 display: block;
-                margin: 0;
+                margin: 0.25rem 0 0;
                 color: var(--mobile-budget-muted);
+                font-weight: 400;
                 white-space: normal;
             }
         }
@@ -138,7 +143,7 @@
         progress {
             grid-column: 1 / -1;
             block-size: 0.5rem;
-            margin-block-start: 0.125rem;
+            margin-block-start: 0.25rem;
 
             @media (forced-colors: none) {
                 background: var(--mobile-budget-track);
@@ -149,7 +154,8 @@
             grid-column: 1 / -1;
             color: var(--mobile-budget-muted);
             text-align: start;
-            font-size: 0.8125rem;
+            font-size: 0.75rem;
+            font-variant-numeric: tabular-nums;
         }
     }
 }

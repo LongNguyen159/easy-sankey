@@ -165,8 +165,10 @@ export class InputListComponent extends BasePageComponent implements OnInit, OnD
   protected readonly revealedEntry = signal<{ id: string; month: string } | null>(null);
   protected readonly revealedEntryStyle = computed(() => {
     const darkMode = this.colorService.isDarkMode();
+    const tint = darkMode ? '56%' : '24%';
     return {
-      backgroundColor: `color-mix(in srgb, var(--mat-sys-primary) ${darkMode ? 56 : 24}%, transparent)`,
+      '--app-swipe-row-tint': tint,
+      backgroundColor: `color-mix(in srgb, var(--mat-sys-primary) ${tint}, transparent)`,
       boxShadow: `0 3px 14px color-mix(in srgb, var(--mat-sys-primary) ${darkMode ? 42 : 25}%, transparent)`,
     };
   });

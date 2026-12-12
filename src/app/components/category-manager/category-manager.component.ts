@@ -1,3 +1,5 @@
+import { NgTemplateOutlet } from '@angular/common';
+import { firstValueFrom } from 'rxjs';
 import { LiveAnnouncer } from '@angular/cdk/a11y';
 import { CdkDrag, CdkDragDrop, CdkDragHandle, CdkDropList, moveItemInArray } from '@angular/cdk/drag-drop';
 import { afterNextRender, ChangeDetectorRef, Component, computed, inject, Injector, input, signal } from '@angular/core';
@@ -11,10 +13,12 @@ import { CategoryService } from '../../services/category.service';
 import { ColorService } from '../../services/color.service';
 import { DataService } from '../../services/data.service';
 import { UiService } from '../../services/ui.service';
+import { MobileLayoutService } from '../../services/mobile-layout.service';
+import { EntrySwipeRowComponent } from '../entry-swipe-row/entry-swipe-row.component';
 
 @Component({
   selector: 'app-category-manager',
-  imports: [CdkDrag, CdkDragHandle, CdkDropList, MatButtonModule, MatIconModule, MatTooltipModule],
+  imports: [CdkDrag, CdkDragHandle, CdkDropList, MatButtonModule, MatIconModule, MatTooltipModule, NgTemplateOutlet, EntrySwipeRowComponent],
   templateUrl: './category-manager.component.html',
   styleUrl: './category-manager.component.scss',
 })
@@ -29,6 +33,8 @@ export class CategoryManagerComponent {
   private readonly dataService = inject(DataService);
   private readonly uiService = inject(UiService);
   protected readonly colorService = inject(ColorService);
+  protected readonly mobile = inject(MobileLayoutService).active;
+  private deleting = false;
   protected readonly pendingOrder = signal<ExpenseCategoryDetails[] | null>(null);
   protected readonly categories = computed(() => this.pendingOrder() ?? this.categoryService.categories());
   protected openEditor(category: ExpenseCategoryDetails | null = null): void {
@@ -64,16 +70,22 @@ export class CategoryManagerComponent {
     return true;
   }
 
-  protected remove(category: ExpenseCategoryDetails): void {
-    this.uiService.openConfirmDialog({
-      title: `Delete “${category.label}”?`,
-      message: 'Entries in this category will become uncategorized. Any budget or tracker for this category will be removed.',
-      cancelLabel: 'Cancel',
-      confirmLabel: 'Delete',
-      confirmColor: 'warn',
-    }, '440px', 'auto').subscribe(async confirmed => {
-      if (!confirmed) return;
-      await this.dataService.removeCategory(category.value);
-    });
+  protected async remove(category: ExpenseCategoryDetails): Promise<void> {
+    if (this.deleting) return;
+    this.deleting = true;
+    try {
+      const confirmed = await firstValueFrom(this.uiService.openConfirmDialog({
+        title: `Delete “${category.label}”?`,
+        message: 'Entries in this category will become uncategorized. Any budget or tracker for this category will be removed.',
+        cancelLabel: 'Cancel',
+        confirmLabel: 'Delete',
+        confirmColor: 'warn',
+      }, '440px', 'auto'));
+      if (confirmed) await this.dataService.removeCategory(category.value);
+    } catch {
+      this.uiService.showSnackBar('Could not delete the category. Try again.');
+    } finally {
+      this.deleting = false;
+    }
   }
 }

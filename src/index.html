@@ -9,11 +9,26 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <link rel="icon" type="image/png" sizes="512x512" href="./assets/app-icon.png">
   <link rel="apple-touch-icon" sizes="180x180" href="./assets/app-icon-180.png">
+  <link rel="stylesheet" href="./assets/startup-skeleton.css" data-beasties-skip>
   <link rel="manifest" href="./assets/manifest.webmanifest">
   <link rel="stylesheet" href="./assets/fonts/material-icons/material-icons.css" data-beasties-skip>
   <link rel="stylesheet" href="./assets/fonts/roboto/roboto.css" data-beasties-skip>
 </head>
 <body>
-  <app-root aria-hidden="false"></app-root>
+  <div id="app-startup-skeleton" role="status">
+    <span class="startup-skeleton-status">Loading Easy Sankey…</span>
+    <div class="startup-skeleton-layout" aria-hidden="true">
+      <ion-skeleton-text animated class="startup-skeleton-block startup-skeleton-month"></ion-skeleton-text>
+      <ion-skeleton-text animated class="startup-skeleton-block startup-skeleton-summary"></ion-skeleton-text>
+      <ion-skeleton-text animated class="startup-skeleton-block startup-skeleton-chart"></ion-skeleton-text>
+      <div class="startup-skeleton-entries">
+        <ion-skeleton-text animated class="startup-skeleton-block startup-skeleton-line"></ion-skeleton-text>
+        <ion-skeleton-text animated class="startup-skeleton-block startup-skeleton-line"></ion-skeleton-text>
+        <ion-skeleton-text animated class="startup-skeleton-block startup-skeleton-line"></ion-skeleton-text>
+      </div>
+      <ion-skeleton-text animated class="startup-skeleton-block startup-skeleton-tab-bar"></ion-skeleton-text>
+    </div>
+  </div>
+  <app-root inert></app-root>
 </body>
 </html>

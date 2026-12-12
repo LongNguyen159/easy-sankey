@@ -1,6 +1,6 @@
 <ng-template #timeframeSelector>
   <mat-form-field cdkOverlayOrigin #timeframeOrigin="cdkOverlayOrigin" appearance="outline"
-    class="w-72 max-w-full" subscriptSizing="dynamic">
+    class="finance-timeframe max-w-full" subscriptSizing="dynamic">
     <mat-icon matPrefix fontSet="material-symbols-outlined" aria-hidden="true">date_range</mat-icon>
     <mat-select #timeframeSelect aria-label="Timeframe" [(ngModel)]="selectedOption" (selectionChange)="onOptionSelected()">
       <mat-select-trigger>

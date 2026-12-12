@@ -1,6 +1,7 @@
 import { inject, Injectable } from '@angular/core';
 import { MatDialog } from '@angular/material/dialog';
-import { MobileEntrySheetComponent, MobileEntrySheetData } from '../components/dialogs/mobile-entry-sheet/mobile-entry-sheet.component';
+import { MobileEntrySheetComponent, type MobileEntrySheetData, type RecurringEntrySheetOptions } from '../components/dialogs/mobile-entry-sheet/mobile-entry-sheet.component';
+import type { UserDefinedLink } from '../components/models';
 import { formatDateToYYYYMM } from '../utils/utils';
 import { DataService } from './data.service';
 import { UiService } from './ui.service';
@@ -34,6 +35,10 @@ export class MobileEntryService {
     }
   }
 
+  openRecurring(recurring: RecurringEntrySheetOptions, entry?: UserDefinedLink): void {
+    this.open({ recurring, entry, month: formatDateToYYYYMM(this.data.selectedActiveDate) });
+  }
+
   private open(data: MobileEntrySheetData): void {
     if (this.dialog.getDialogById(this.dialogId)) return;
     const ref = this.dialog.open<MobileEntrySheetComponent, MobileEntrySheetData, string>(MobileEntrySheetComponent, {
@@ -45,7 +50,7 @@ export class MobileEntryService {
       position: { bottom: '0px' },
       panelClass: [entryPanelClass, 'app-touch-sheet', ...(data.entry ? ['app-sheet-slide-in'] : [])],
       autoFocus: data.entry ? 'dialog' : '[data-mobile-amount]',
-      ariaLabel: data.entry ? 'Edit entry' : 'New entry',
+      ariaLabel: (data.entry ? 'Edit' : 'New') + (data.recurring ? ' recurring entry' : ' entry'),
       disableClose: true,
       closeOnNavigation: false,
       enterAnimationDuration: 0,

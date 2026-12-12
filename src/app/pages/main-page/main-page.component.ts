@@ -32,7 +32,7 @@ import { EnvelopeDialogComponent, mobileBudgetDialogOptions } from '../../compon
 import { calculateDifferences, getLastMonth } from '../../utils/utils';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { EntryDeletionService } from '../../services/entry-deletion.service';
-import { EntrySwipeRowComponent } from '../../components/entry-swipe-row/entry-swipe-row.component';
+import { MobileEntryRowComponent } from '../../components/mobile-entry-row/mobile-entry-row.component';
 
 @Component({
     selector: 'app-main-page',
@@ -41,7 +41,7 @@ import { EntrySwipeRowComponent } from '../../components/entry-swipe-row/entry-s
         NavbarComponent, MonthPickerComponent, RouterLink,
         MatChipsModule, BudgetRadarChartComponent,
         MatSlideToggleModule, FormsModule,
-        MatTooltipModule, EntrySwipeRowComponent],
+        MatTooltipModule, MobileEntryRowComponent],
     templateUrl: './main-page.component.html',
     styleUrls: [
       './main-page.component.scss',

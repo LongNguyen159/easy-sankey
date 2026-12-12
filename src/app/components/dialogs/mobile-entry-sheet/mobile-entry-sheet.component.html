@@ -1,6 +1,6 @@
 <form class="entry-form" (ngSubmit)="save()" novalidate>
   <header class="app-sheet-toolbar">
-    <button mat-icon-button disableRipple class="app-sheet-dismiss" type="button" aria-label="Close entry"
+    <button mat-icon-button disableRipple class="app-sheet-dismiss" type="button" [attr.aria-label]="recurring ? 'Close recurring entry' : 'Close entry'"
       (click)="dismiss()" [disabled]="saving()">
       <mat-icon fontSet="material-symbols-outlined">close</mat-icon>
     </button>
@@ -22,8 +22,10 @@
           </button>
         } @else {
           <div>
-            <h2 mat-dialog-title>New entry</h2>
-            <p>{{ monthLabel(month) }}</p>
+            <h2 mat-dialog-title>{{ recurring ? 'New recurring entry' : 'New entry' }}</h2>
+            @if (!recurring) {
+              <p>{{ monthLabel(month) }}</p>
+            }
           </div>
         }
       </div>
@@ -103,7 +105,7 @@
 </ng-template>
 
 <ng-template #entryTypeField>
-  @if (original?.type === entryType.Investment || original?.type === entryType.Tax) {
+  @if (typeOptions.length === 1 || (!recurring && (original?.type === entryType.Investment || original?.type === entryType.Tax))) {
     <p>Type <strong class="capitalize">{{ type() }}</strong></p>
   } @else {
     <div class="entry-choice">
@@ -111,8 +113,9 @@
       <mat-button-toggle-group appGlassSwitchBar hideSingleSelectionIndicator class="entry-types"
         aria-labelledby="mobile-entry-type" [value]="type()" [disabled]="saving()"
         (change)="selectType($event.value)">
-        <mat-button-toggle disableRipple [value]="entryType.Expense">Expense</mat-button-toggle>
-        <mat-button-toggle disableRipple [value]="entryType.Income">Income</mat-button-toggle>
+        @for (option of typeOptions; track option) {
+          <mat-button-toggle disableRipple [value]="option">{{ option | titlecase }}</mat-button-toggle>
+        }
       </mat-button-toggle-group>
     </div>
   }
@@ -152,7 +155,7 @@
 </ng-template>
 
 <ng-template #budgetField>
-  @if (original?.type !== entryType.Tax) {
+  @if (type() !== entryType.Tax) {
     <div class="entry-choice">
       <span id="mobile-entry-budget">Budget</span>
       <mat-select class="entry-select app-sheet-field" aria-labelledby="mobile-entry-budget" [disabled]="saving() || !eligible()"

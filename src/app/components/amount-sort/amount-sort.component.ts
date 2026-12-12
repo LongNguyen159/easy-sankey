@@ -2,7 +2,7 @@ import { Component, input, output } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatMenuModule } from '@angular/material/menu';
-import { AmountSort } from '../../utils/amount-sort';
+import { amountSortLabels, amountSortOptions, type AmountSort } from '../../utils/amount-sort';
 
 @Component({
   selector: 'app-amount-sort',
@@ -25,10 +25,6 @@ import { AmountSort } from '../../utils/amount-sort';
 export class AmountSortComponent {
   readonly value = input.required<AmountSort>();
   readonly valueChange = output<AmountSort>();
-  protected readonly options: AmountSort[] = ['manual', 'highest', 'lowest'];
-  protected readonly labels: Record<AmountSort, string> = {
-    manual: 'Manual',
-    highest: 'Highest first',
-    lowest: 'Lowest first',
-  };
+  protected readonly options = amountSortOptions;
+  protected readonly labels = amountSortLabels;
 }
