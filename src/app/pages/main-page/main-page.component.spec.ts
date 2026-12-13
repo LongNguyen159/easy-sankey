@@ -1,3 +1,4 @@
+import { FixedCostService } from '../../services/fixed-cost.service';
 import { calculateMonth } from '../../utils/month-calculation';
 import { signal } from '@angular/core';
 import { MobileLayoutService } from '../../services/mobile-layout.service';
@@ -32,6 +33,83 @@ describe('MainPageComponent', () => {
   it('should create', () => {
     expect(component).toBeTruthy();
   });
+  it('applies and updates recurring templates on mobile Home for the selected month', async () => {
+    mobile.set(true);
+    const data = component.dataService;
+    const templates = TestBed.inject(FixedCostService);
+    const salary = { id: 'template', type: EntryType.Income, target: 'Salary', value: 1000 };
+    const manualSalary = { ...salary, id: 'manual-salary', target: 'salary', type: EntryType.Expense, value: 900 };
+    const groceries = { id: 'groceries', type: EntryType.Expense, target: 'Groceries', value: 20 };
+    const month = '2000-01';
+    await data.ready;
+    await data.selectMonth(month);
+    await data.saveMonthDraft([groceries], month);
+    await templates.save([salary]);
+    const apply = spyOn(data, 'applyMonthlyRecurring').and.callThrough();
+
+    const recurringButton = () => [...fixture.nativeElement.querySelectorAll('button') as NodeListOf<HTMLButtonElement>]
+      .find(button => button.textContent?.includes('Monthly Recurring'))!;
+    fixture.detectChanges();
+    expect(recurringButton().textContent).toContain('Apply Monthly Recurring');
+    recurringButton().click();
+    await apply.calls.mostRecent().returnValue;
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(apply).toHaveBeenCalledOnceWith(month, jasmine.any(Function));
+    expect(component.entriesOfOneMonth.rawInput.map(entry => entry.target)).toEqual(['Groceries', 'Salary']);
+
+    const savedSalary = component.entriesOfOneMonth.rawInput[1];
+    await templates.save([{ ...salary, value: 1200 }]);
+    expect(recurringButton().textContent).toContain('Update Monthly Recurring');
+
+    const dialog = TestBed.inject(MatDialog);
+    const openReview = async () => {
+      recurringButton().click();
+      await fixture.whenStable();
+      fixture.detectChanges();
+      return document.querySelector<HTMLElement>('app-recurring-entry-conflict-dialog')!;
+    };
+
+    let review = await openReview();
+    expect(review.textContent).toContain('Keep month’s entry');
+    expect(review.querySelector('input[type="radio"]:checked')).toBe(review.querySelector('input[type="radio"]'));
+    dialog.closeAll();
+    await apply.calls.mostRecent().returnValue;
+    expect(component.entriesOfOneMonth.rawInput[1]).toEqual(savedSalary);
+
+    review = await openReview();
+    review.querySelectorAll<HTMLInputElement>('input[type="radio"]')[1].click();
+    fixture.detectChanges();
+    review.querySelector<HTMLButtonElement>('button[mat-flat-button]')!.click();
+    await apply.calls.mostRecent().returnValue;
+    await fixture.whenStable();
+    expect(component.entriesOfOneMonth.rawInput.map(entry => entry.value)).toEqual([20, 1200]);
+    expect(component.entriesOfOneMonth.rawInput[1].id).toBe(savedSalary.id);
+
+    const updated = component.entriesOfOneMonth.rawInput;
+    recurringButton().click();
+    await apply.calls.mostRecent().returnValue;
+    expect(component.entriesOfOneMonth.rawInput).toBe(updated);
+
+    await data.saveMonthDraft([groceries, manualSalary], month);
+    review = await openReview();
+    review.querySelector<HTMLButtonElement>('button[mat-flat-button]')!.click();
+    await apply.calls.mostRecent().returnValue;
+    expect(component.entriesOfOneMonth.rawInput[1]).toEqual(jasmine.objectContaining(manualSalary));
+
+    expect(review.textContent).not.toContain('Sum both amounts');
+    await data.saveMonthDraft([groceries, { ...manualSalary, type: EntryType.Income }], month);
+    review = await openReview();
+    expect(review.textContent).toContain('Sum both amounts');
+    review.querySelectorAll<HTMLInputElement>('input[type="radio"]')[2].click();
+    fixture.detectChanges();
+    review.querySelector<HTMLButtonElement>('button[mat-flat-button]')!.click();
+    await apply.calls.mostRecent().returnValue;
+    expect(component.entriesOfOneMonth.rawInput[1]).toEqual(jasmine.objectContaining({
+      id: manualSalary.id, target: manualSalary.target, value: 2100, isFixCost: true,
+    }));
+  });
+
   it('keeps the compact entry draft when desktop charts take over after a resize', async () => {
     mobile.set(true);
     await component.dataService.ready;

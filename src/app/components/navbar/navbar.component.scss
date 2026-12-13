@@ -132,6 +132,35 @@
     width: 16rem !important;
 }
 
+@media (display-mode: standalone) {
+    // Match the fixed large-viewport anchor used by the standalone tab bar.
+    .cdk-overlay-connected-position-bounding-box:has(> .cdk-overlay-pane > .app-mobile-navigation-menu) {
+        --mobile-menu-side-inset: max(0.75rem, env(safe-area-inset-left), env(safe-area-inset-right));
+        --mobile-menu-side: max(var(--mobile-menu-side-inset), calc((100% - 24rem) / 2));
+        --mobile-menu-bottom: calc(var(--mobile-tab-bar-bottom) + var(--mobile-tab-bar-height) + 0.375rem);
+        position: fixed !important;
+        inset: 0 0 auto !important;
+        margin: 0 !important;
+        width: 100% !important;
+        height: var(--mobile-page-height) !important;
+        max-height: none !important;
+        max-width: none !important;
+
+        > .cdk-overlay-pane {
+            position: absolute !important;
+            inset: auto !important;
+            inset-block-end: var(--mobile-menu-bottom) !important;
+            inset-inline-end: var(--mobile-menu-side) !important;
+            transform: none !important;
+        }
+    }
+
+    .app-menu.app-mobile-navigation-menu.mat-mdc-menu-panel {
+        width: min(16rem, calc(100dvw - 2 * var(--mobile-menu-side-inset))) !important;
+        max-block-size: max(0px, calc(var(--mobile-page-height) - var(--mobile-menu-bottom) - env(safe-area-inset-top) - 0.5rem));
+    }
+}
+
 .active-link-dark {
     background-color: rgb(55 72 100) !important;
     font-weight: bold !important;
@@ -349,6 +378,9 @@ app-root:has(.app-mobile-tab-bar) {
 }
 
 html:has(.app-mobile-tab-bar) {
+    --tab-bar-inset: 0.375rem;
+    --tab-bar-content-height: 3.5rem;
+    --mobile-tab-bar-height: calc(var(--tab-bar-content-height) + 2 * var(--tab-bar-inset));
     --mobile-tab-bar-bottom: calc(0.625rem + env(safe-area-inset-bottom));
     scroll-padding-block-end: calc(4.875rem + var(--mobile-tab-bar-bottom));
 
@@ -378,9 +410,12 @@ html:has(.app-mobile-tab-bar) {
 }
 
 .app-mobile-tab-bar {
-    --tab-bar-inset: 0.375rem;
-    --tab-bar-content-height: 3.5rem;
-    --tab-corner-radius: calc(var(--tab-bar-content-height) / 2);
+    --tab-bar-radius: calc(var(--tab-bar-content-height) / 2 + var(--tab-bar-inset));
+    --tab-corner-radius: calc(var(--tab-bar-radius) - var(--tab-bar-inset));
+    --tab-end-width: max(20%, var(--tab-bar-content-height));
+    --tab-middle-width: calc((100% - 2 * var(--tab-end-width)) / 3);
+    --tab-highlight-start: 0px;
+    --tab-highlight-width: var(--tab-end-width);
     --mat-icon-button-icon-color: color-mix(in srgb, CanvasText 65%, Canvas);
     --mat-icon-button-state-layer-color: CanvasText;
     --mat-icon-button-container-shape: var(--tab-corner-radius);
@@ -391,13 +426,40 @@ html:has(.app-mobile-tab-bar) {
     margin-inline: auto;
     max-inline-size: 24rem;
     display: grid;
-    grid-template-columns: repeat(5, minmax(0, 1fr));
+    // Keep the end tabs wide enough for their corners to follow the rim.
+    grid-template-columns: var(--tab-end-width) repeat(3, minmax(0, 1fr)) var(--tab-end-width);
     grid-template-rows: auto;
     align-items: center;
     justify-items: center;
     padding: var(--tab-bar-inset);
     pointer-events: auto;
     background-color: color-mix(in srgb, Canvas 82%, transparent);
+
+    &.app-glass {
+        border-radius: var(--tab-bar-radius);
+    }
+
+    &:has(> .mobile-tab-budgets.mobile-tab-active) {
+        --tab-highlight-start: calc(var(--tab-end-width) + 2 * var(--tab-middle-width));
+        --tab-highlight-width: var(--tab-middle-width);
+    }
+
+    &::after {
+        content: '';
+        position: absolute;
+        grid-area: 1 / 1 / 2 / -1;
+        inset-inline-start: var(--tab-highlight-start);
+        inset-block: 0;
+        inline-size: var(--tab-highlight-width);
+        border-radius: var(--tab-corner-radius);
+        background: var(--app-glass-tint);
+        opacity: 0;
+        pointer-events: none;
+    }
+
+    &:has(> .mobile-tab-active)::after {
+        opacity: 1;
+    }
 
     > .mat-mdc-icon-button {
         grid-row: 1;
@@ -435,40 +497,35 @@ html:has(.app-mobile-tab-bar) {
 }
 
 .mobile-menu-icon {
-    position: relative;
-    inline-size: 18px;
-    block-size: 18px;
+    display: inline-block;
+    vertical-align: middle;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+    stroke-linecap: round;
 
-    &::before,
-    &::after,
-    .mobile-menu-icon-middle,
-    .mobile-menu-icon-close::before,
-    .mobile-menu-icon-close::after {
-        position: absolute;
-        inset: calc(50% - 1px) 0 auto;
-        block-size: 2px;
-        border-radius: 1px;
-        background: currentColor;
+    .mobile-menu-icon-top,
+    .mobile-menu-icon-bottom {
+        transform-origin: 9px 9px;
     }
 
-    &::before,
-    &::after {
-        content: '';
+    .mobile-menu-icon-top {
+        transform: translateY(-5px) rotate(0);
     }
 
-    &::before {
-        transform: translateY(-5px);
+    .mobile-menu-icon-bottom {
+        transform: translateY(5px) rotate(0);
     }
 
-    &::after {
-        transform: translateY(5px);
+    .mobile-menu-icon-close {
+        opacity: 0;
     }
 }
 
 @media (prefers-reduced-motion: no-preference) {
     .mobile-menu-icon {
-        &::before,
-        &::after {
+        .mobile-menu-icon-top,
+        .mobile-menu-icon-bottom {
             transition: transform 200ms var(--mobile-motion-ease);
         }
 
@@ -477,13 +534,13 @@ html:has(.app-mobile-tab-bar) {
         }
     }
 
-    .mobile-menu-toggle[aria-expanded='true'] .mobile-menu-icon {
-        &::before {
-            transform: rotate(45deg);
+    .mobile-menu-icon-open {
+        .mobile-menu-icon-top {
+            transform: translateY(0) rotate(45deg);
         }
 
-        &::after {
-            transform: rotate(-45deg);
+        .mobile-menu-icon-bottom {
+            transform: translateY(0) rotate(-45deg);
         }
 
         .mobile-menu-icon-middle {
@@ -494,34 +551,14 @@ html:has(.app-mobile-tab-bar) {
 
 @media (prefers-reduced-motion: reduce) {
     .mobile-menu-icon {
-        &::before,
-        &::after,
-        .mobile-menu-icon-middle,
+        .mobile-menu-icon-lines,
         .mobile-menu-icon-close {
             transition: opacity 150ms ease;
         }
     }
 
-    .mobile-menu-icon-close {
-        position: absolute;
-        inset: 0;
-        opacity: 0;
-
-        &::before {
-            content: '';
-            transform: rotate(45deg);
-        }
-
-        &::after {
-            content: '';
-            transform: rotate(-45deg);
-        }
-    }
-
-    .mobile-menu-toggle[aria-expanded='true'] .mobile-menu-icon {
-        &::before,
-        &::after,
-        .mobile-menu-icon-middle {
+    .mobile-menu-icon-open {
+        .mobile-menu-icon-lines {
             opacity: 0;
         }
 
@@ -638,31 +675,6 @@ html:has(.app-mobile-tab-bar) {
     padding-inline: 0;
 }
 
-.app-mobile-tab-bar {
-    --active-tab: 0;
-
-    &:has(> a:nth-child(4).mobile-tab-active) {
-        --active-tab: 3;
-    }
-
-    &::after {
-        content: '';
-        position: absolute;
-        --tab-width: calc((100% - 2 * var(--tab-bar-inset)) / 5);
-        inset-inline-start: calc(var(--tab-bar-inset) + var(--tab-width) * var(--active-tab));
-        inset-block: var(--tab-bar-inset);
-        inline-size: var(--tab-width);
-        border-radius: var(--tab-corner-radius);
-        background: var(--app-glass-tint);
-        opacity: 0;
-        pointer-events: none;
-    }
-
-    &:has(.mobile-tab-active)::after {
-        opacity: 1;
-    }
-}
-
 .app-mobile-search-results-clip {
     --mobile-search-results-max-height: clamp(0px, calc(var(--search-viewport-height, 100dvh) - 5.5rem), 16rem);
     grid-row: 1;
@@ -677,7 +689,8 @@ html:has(.app-mobile-tab-bar) {
 
 @media (prefers-reduced-motion: no-preference) {
     .app-mobile-tab-bar::after {
-        transition: inset-inline-start 280ms var(--mobile-motion-ease), opacity 150ms ease;
+        transition: inset-inline-start 280ms var(--mobile-motion-ease),
+            inline-size 280ms var(--mobile-motion-ease), opacity 150ms ease;
     }
 
     .app-mobile-search-panel[open] {

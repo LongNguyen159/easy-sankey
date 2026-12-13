@@ -1,7 +1,7 @@
 import { NgTemplateOutlet } from '@angular/common';
 import { firstValueFrom } from 'rxjs';
 import { LiveAnnouncer } from '@angular/cdk/a11y';
-import { CdkDrag, CdkDragDrop, CdkDragHandle, CdkDragPreview, CdkDropList, moveItemInArray } from '@angular/cdk/drag-drop';
+import { CdkDrag, CdkDragDrop, CdkDragHandle, CdkDragPlaceholder, CdkDragPreview, CdkDropList, moveItemInArray } from '@angular/cdk/drag-drop';
 import { afterNextRender, ChangeDetectorRef, Component, computed, inject, Injector, input, signal } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDialog } from '@angular/material/dialog';
@@ -18,7 +18,7 @@ import { EntrySwipeRowComponent } from '../entry-swipe-row/entry-swipe-row.compo
 
 @Component({
   selector: 'app-category-manager',
-  imports: [CdkDrag, CdkDragHandle, CdkDragPreview, CdkDropList, MatButtonModule, MatIconModule, MatTooltipModule, NgTemplateOutlet, EntrySwipeRowComponent],
+  imports: [CdkDrag, CdkDragHandle, CdkDragPlaceholder, CdkDragPreview, CdkDropList, MatButtonModule, MatIconModule, MatTooltipModule, NgTemplateOutlet, EntrySwipeRowComponent],
   templateUrl: './category-manager.component.html',
   styleUrl: './category-manager.component.scss',
 })

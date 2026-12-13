@@ -1,3 +1,4 @@
+import { add, bignumber } from 'mathjs';
 import { MatDialog } from '@angular/material/dialog';
 import { webRuntime } from '../data/web-runtime';
 import { monthlyLimit } from '../utils/budget-limits';
@@ -26,6 +27,14 @@ export class DuplicateEntryError extends Error {
     constructor(readonly existing: UserDefinedLink) {
         super('An entry with this name already exists in this month.');
     }
+}
+
+export type RecurringEntryChoice = 'keep' | 'replace' | 'sum';
+
+export interface RecurringEntryConflict {
+    current: UserDefinedLink;
+    recurring: UserDefinedLink;
+    combinedAmount?: number;
 }
 
 @Injectable({
@@ -816,6 +825,117 @@ export class DataService {
         return data ? this.categories.clearMissingSources(data) : null;
     }
 
+
+    buildRecurringMonthEntries(entries: UserDefinedLink[], templates: UserDefinedLink[]): UserDefinedLink[] | undefined {
+        const existing = entries.filter(entry => entry.isFixCost);
+        const matches = existing.length === templates.length && templates.every((template, index) => {
+            const entry = existing[index];
+            return entry.target === template.target && entry.type === template.type && entry.value === template.value
+                && (entry.source || '') === (template.source || '')
+                && (entry.envelopeId || null) === (template.envelopeId || null);
+        });
+        if (matches) return;
+
+        return [
+            ...entries.filter(entry => !entry.isFixCost),
+            ...templates.map(template => ({ ...template, id: uuid(), isFixCost: true })),
+        ];
+    }
+
+    async applyMonthlyRecurring(
+        month: string,
+        review: (conflicts: RecurringEntryConflict[]) => Promise<ReadonlyMap<string, RecurringEntryChoice> | undefined>,
+    ): Promise<void> {
+        await this.ready;
+        if (!await this.flushEdits()) throw new Error('Save or correct the open editor before continuing.');
+        await this.inputSaveQueue;
+
+        const assertMonthReady = () => {
+            const web = webRuntime();
+            web?.assertDraftCurrent(month);
+            if (web?.draft(month) || this.failedDrafts.has(month)) {
+                throw new Error('Resolve the pending changes for this month in Edit input before continuing.');
+            }
+        };
+        assertMonthReady();
+
+        const source = this.sources.get(month);
+        const entries = source?.entries ?? [];
+        const templates = this.retrieveFixCostsLinks(month);
+        if (!templates.length) {
+            this.UiService.showSnackBar('No recurring amounts set up', 'Dismiss');
+            return;
+        }
+
+        const name = (entry: UserDefinedLink) => entry.target.trim().toLowerCase();
+        const existingByName = new Map(entries.map(entry => [name(entry), entry]));
+        const conflicts: RecurringEntryConflict[] = [];
+        const additions: UserDefinedLink[] = [];
+        for (const recurring of templates) {
+            const current = existingByName.get(name(recurring));
+            if (!current) {
+                additions.push({ ...recurring, id: uuid(), isFixCost: true });
+                continue;
+            }
+
+            const alreadyApplied = current.isFixCost && current.target === recurring.target
+                && current.type === recurring.type && current.value === recurring.value
+                && (current.source || '') === (recurring.source || '')
+                && (current.envelopeId || null) === (recurring.envelopeId || null);
+            if (alreadyApplied) continue;
+            const combinedAmount = current.type === recurring.type
+                ? Number(add(bignumber(current.value.toString()), bignumber(recurring.value.toString())).toString())
+                : undefined;
+            conflicts.push({ current, recurring, combinedAmount: Number.isFinite(combinedAmount) ? combinedAmount : undefined });
+        }
+
+        const selected = conflicts.length ? await review(conflicts) : new Map<string, RecurringEntryChoice>();
+        if (!selected) return;
+
+        const replacements = new Map<string, UserDefinedLink>();
+        for (const { current, recurring, combinedAmount } of conflicts) {
+            const choice = selected.get(current.id);
+            if (choice === 'replace') {
+                replacements.set(current.id, {
+                    ...current,
+                    target: recurring.target,
+                    type: recurring.type,
+                    value: recurring.value,
+                    source: recurring.source,
+                    envelopeId: recurring.envelopeId,
+                    isFixCost: true,
+                });
+            } else if (choice === 'sum' && combinedAmount !== undefined) {
+                replacements.set(current.id, {
+                    ...current,
+                    value: combinedAmount,
+                    isFixCost: true,
+                });
+            }
+        }
+        if (!additions.length && !replacements.size) {
+            this.UiService.showSnackBar('No changes', 'Dismiss');
+            return;
+        }
+
+        const operation = this.inputSaveQueue.then(async () => {
+            assertMonthReady();
+            if (this.sources.get(month)?.revision !== source?.revision
+                || JSON.stringify(this.retrieveFixCostsLinks(month)) !== JSON.stringify(templates)) {
+                throw new Error('The month or recurring entries changed. Open the review again.');
+            }
+
+            const updated = [...entries.map(entry => replacements.get(entry.id) ?? entry), ...additions];
+            const saved = await this.commitMonthDraft(updated, month, { emitObservable: false });
+            if (!saved) return;
+            if (formatDateToYYYYMM(this.selectedActiveDate) === month) {
+                this.processedSingleMonthEntries$.next(saved);
+            }
+            this.UiService.showSnackBar('Recurring amounts updated!', 'OK');
+        });
+        this.inputSaveQueue = operation.catch(() => {});
+        await operation;
+    }
 
     retrieveFixCostsLinks(month?: string): UserDefinedLink[] {
         const budgets = month ? this.globalBudgetsForMonth(month) : this.globalEnvelopes();

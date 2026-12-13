@@ -1049,39 +1049,19 @@ export class InputListComponent extends BasePageComponent implements OnInit, OnD
       return;
     }
   
-    const existingFixCosts: UserDefinedLink[] = this.linkArray.value.filter((link: UserDefinedLink) => link.isFixCost);
-  
-    /** If there are no changes in the fix costs section and user paste it, do nothing. */
-    if (JSON.stringify(fixedLinks) == JSON.stringify(existingFixCosts)) {
+    const entries = this.dataService.buildRecurringMonthEntries(this.linkArray.value, fixedLinks);
+    if (!entries) {
       this.uiService.showSnackBar('No changes', 'Dismiss');
       return;
     }
-  
+
     this.isFixCostsExpanded = true;
-  
-    /** If different, clear out the current fixed costs link and paste the link in local storage in.
-     * This will avoid duplicate fixed costs in the form.
-     */
-    if (JSON.stringify(fixedLinks) !== JSON.stringify(existingFixCosts)) {
-      // Filter out the current fixed costs from `linkArray`
-      const updatedLinks = this.linkArray.value.filter((link: UserDefinedLink) => !link.isFixCost);
-  
-      // Add fixedLinks from localStorage to the filtered linkArray with new UUIDs
-      const newFixedLinks = fixedLinks.map(link => ({
-        ...link,
-        id: uuidv4()
-      }));
-  
-      const newLinkArray = [...updatedLinks, ...newFixedLinks];
-      this.hasDuplicates = this._checkDuplicateName();
-      // Update the form with the new link array
-      this.populateInputFields({ rawInput: newLinkArray } as SingleMonthData, false);
-      /** Update saved form values. */
-      this.updateSavedFormValuesOnFormChanges();
-  
-      await this.dataService.saveMonthDraft(this.linkForm.value.links, this.dataMonth);
-      this.uiService.showSnackBar('Recurring amounts updated!', 'Ok');
-    }
+    this.hasDuplicates = this._checkDuplicateName();
+    this.populateInputFields({ rawInput: entries } as SingleMonthData, false);
+    this.updateSavedFormValuesOnFormChanges();
+
+    const saved = await this.dataService.saveMonthDraft(this.linkForm.value.links, this.dataMonth);
+    if (saved) this.uiService.showSnackBar('Recurring amounts updated!', 'OK');
   }
   //#endregion
 

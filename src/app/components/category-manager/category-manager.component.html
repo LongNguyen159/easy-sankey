@@ -44,6 +44,15 @@
           </button>
         </ng-template>
         @if (mobile()) {
+          <!-- Reserve the row's space without cloning Ionic's swipe elements. -->
+          <ng-template cdkDragPlaceholder>
+            <li class="category-row category-row-mobile" inert>
+              <div class="category-swipe-content">
+                <span></span>
+                <ng-container [ngTemplateOutlet]="categoryEdit" />
+              </div>
+            </li>
+          </ng-template>
           <ng-template cdkDragPreview [matchSize]="true">
             <div class="category-swipe-content category-drag-preview" aria-hidden="true">
               <mat-icon class="category-preview-handle" fontSet="material-symbols-outlined">drag_indicator</mat-icon>

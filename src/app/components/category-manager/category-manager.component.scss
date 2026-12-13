@@ -61,7 +61,7 @@
   padding-inline-end: 0.875rem;
   font: 500 1.0625rem -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
 
-  &:not(.cdk-drag-animating) {
+  @media (prefers-reduced-motion: reduce) {
     animation: category-preview-fade-in 160ms ease-out both;
   }
 }
@@ -74,28 +74,6 @@
 @media (prefers-reduced-motion: no-preference) {
   .category-list:has(> .cdk-drag-placeholder) > .category-row-mobile:not(.cdk-drag-placeholder) {
     transition: transform 120ms ease-out;
-  }
-
-  .category-drag-preview:not(.cdk-drag-animating) {
-    animation-name: category-preview-lift;
-  }
-
-  .category-drag-preview.cdk-drag-animating {
-    transition-duration: 160ms;
-  }
-
-  @keyframes category-preview-lift {
-    from {
-      opacity: 0.8;
-      scale: 1;
-      box-shadow: none;
-    }
-
-    to {
-      opacity: 1;
-      scale: 1.015;
-      box-shadow: var(--mat-sys-level2);
-    }
   }
 }
 

@@ -1,3 +1,4 @@
+import { webRuntime } from '../../data/web-runtime';
 import {FixedCostService} from '../../services/fixed-cost.service';
 import { Component, ChangeDetectionStrategy, computed, inject, signal } from '@angular/core';
 import { CdkDrag, CdkDragHandle, CdkDropList } from '@angular/cdk/drag-drop';
@@ -58,7 +59,7 @@ export class FixCostInputComponent extends InputListComponent {
   private fixedCosts=inject(FixedCostService);
   protected readonly globalBudgets = this.dataService.globalEnvelopes;
   protected readonly saveStatus = signal<'Saving…' | 'Saved' | ''>('');
-  protected readonly templateEditorStatus = computed(() => this.syncStatus.editorStatus(this.saveStatus()));
+  protected readonly templateEditorStatus = computed(() => webRuntime() ? this.saveStatus() : this.syncStatus.editorStatus(this.saveStatus()));
   protected readonly section = signal<'fixed' | 'investments'>('fixed');
   protected readonly mobile = inject(MobileLayoutService).active;
   protected readonly reordering = signal(false);

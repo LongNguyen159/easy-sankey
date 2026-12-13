@@ -51,6 +51,12 @@ export class NavbarComponent implements OnDestroy {
   protected readonly mobileEntries = inject(MobileEntryService);
   protected readonly currentMonth = signal(formatDateToYYYYMM(new Date()));
 
+  protected focusMobileMenu(panelId: string): void {
+    // Focus before Material's post-render autofocus so Safari does not scroll the page.
+    const firstItem = this.document.getElementById(panelId)?.querySelector<HTMLElement>('[role="menuitem"]:not([aria-disabled="true"])');
+    firstItem?.focus({ preventScroll: true });
+  }
+
   protected openMobileSearch(): void {
     const dialog = this.mobileSearchDialog()?.nativeElement;
     if (!dialog || dialog.open) return;

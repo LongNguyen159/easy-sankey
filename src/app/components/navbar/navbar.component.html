@@ -184,18 +184,24 @@
                     aria-label="Add entry" aria-haspopup="dialog" (click)="mobileEntries.add()">
                 <mat-icon fontSet="material-symbols-outlined">add</mat-icon>
             </button>
-            <a mat-icon-button disableRipple [routerLink]="RoutePath.MainPage" [queryParams]="{ view: 'budgets' }"
+            <a mat-icon-button disableRipple class="mobile-tab-budgets" [routerLink]="RoutePath.MainPage" [queryParams]="{ view: 'budgets' }"
                aria-label="Budgets" routerLinkActive="mobile-tab-active" ariaCurrentWhenActive="page"
                [routerLinkActiveOptions]="{exact: true}">
                 <mat-icon fontSet="material-symbols-outlined">savings</mat-icon>
             </a>
             <button mat-icon-button disableRipple type="button" class="mobile-menu-toggle"
                     #mobileMenuTrigger="matMenuTrigger" [matMenuTriggerFor]="mobileNavigation"
+                    (menuOpened)="focusMobileMenu(mobileNavigation.panelId)"
                     [attr.aria-label]="mobileMenuTrigger.menuOpen ? 'Close menu' : 'Open menu'">
-                <span class="mobile-menu-icon" aria-hidden="true">
-                    <span class="mobile-menu-icon-middle"></span>
-                    <span class="mobile-menu-icon-close"></span>
-                </span>
+                <svg class="mobile-menu-icon" [class.mobile-menu-icon-open]="mobileMenuTrigger.menuOpen"
+                     viewBox="0 0 18 18" width="18" height="18" aria-hidden="true" focusable="false">
+                    <g class="mobile-menu-icon-lines">
+                        <path class="mobile-menu-icon-top" d="M1 9h16"/>
+                        <path class="mobile-menu-icon-middle" d="M1 9h16"/>
+                        <path class="mobile-menu-icon-bottom" d="M1 9h16"/>
+                    </g>
+                    <path class="mobile-menu-icon-close" d="m3.35 3.35 11.3 11.3m0-11.3-11.3 11.3"/>
+                </svg>
             </button>
         </nav>
     </div>
@@ -214,7 +220,7 @@
     </dialog>
 }
 
-<mat-menu #mobileNavigation="matMenu" class="app-menu" xPosition="before" yPosition="above">
+<mat-menu #mobileNavigation="matMenu" class="app-menu app-mobile-navigation-menu" xPosition="before" yPosition="above">
     <a mat-menu-item [routerLink]="RoutePath.MainPage" [queryParams]="{ view: 'sankey' }"
             [routerLinkActive]="colorService.isDarkMode() ? 'active-link-dark' : 'active-link-light'" ariaCurrentWhenActive="page" [routerLinkActiveOptions]="{exact: true}">
         <mat-icon fontSet="material-symbols-outlined">account_tree</mat-icon>

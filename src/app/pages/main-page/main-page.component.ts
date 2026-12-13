@@ -1,3 +1,4 @@
+import { UiService } from '../../services/ui.service';
 import { afterNextRender, AnimationCallbackEvent, ChangeDetectionStrategy, Component, computed, effect, ElementRef, inject, Injector, Input, OnChanges, OnInit, SimpleChanges, signal, viewChild, ViewEncapsulation } from '@angular/core';
 import { parseLocaleStringToNumber } from '../../utils/utils';
 import { MatMenuModule } from '@angular/material/menu';
@@ -7,9 +8,9 @@ import { CommonModule } from '@angular/common';
 import { MatIconModule } from '@angular/material/icon';
 import {MatChipsModule} from '@angular/material/chips';
 import { MatDividerModule } from '@angular/material/divider';
-import { DataService } from '../../services/data.service';
-import { DifferenceItem, EntryType, MonthlyData, SingleMonthData, TreeNode } from '../../components/models';
-import { map, takeUntil } from 'rxjs';
+import { DataService, type RecurringEntryChoice } from '../../services/data.service';
+import { DifferenceItem, EntryType, MonthlyData, SingleMonthData, TreeNode, UserDefinedLink } from '../../components/models';
+import { firstValueFrom, map, takeUntil } from 'rxjs';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { MobileLayoutService } from '../../services/mobile-layout.service';
@@ -29,10 +30,11 @@ import { MatSlideToggleModule } from '@angular/material/slide-toggle';
 import { FormsModule } from '@angular/forms';
 import { MatDialog } from '@angular/material/dialog';
 import { EnvelopeDialogComponent, mobileBudgetDialogOptions } from '../../components/dialogs/envelope-dialog/envelope-dialog.component';
-import { calculateDifferences, getLastMonth } from '../../utils/utils';
+import { calculateDifferences, formatYYYYMMtoDate, getLastMonth } from '../../utils/utils';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { EntryDeletionService } from '../../services/entry-deletion.service';
 import { MobileEntryRowComponent } from '../../components/mobile-entry-row/mobile-entry-row.component';
+import { RecurringEntryConflictDialogComponent, type RecurringEntryConflictDialogData } from '../../components/dialogs/recurring-entry-conflict-dialog/recurring-entry-conflict-dialog.component';
 
 @Component({
     selector: 'app-main-page',
@@ -77,6 +79,36 @@ export class MainPageComponent extends BasePageComponent implements OnInit, OnCh
     const entries = this.monthData()?.rawInput ?? [];
     return this.dataService.isDemo() ? [] : [...entries].sort((a, b) => (b.lastEditedAt ?? 0) - (a.lastEditedAt ?? 0));
   });
+
+  private readonly ui = inject(UiService);
+  protected readonly applyingRecurring = signal(false);
+  protected readonly isRecurringEntry = (entry: UserDefinedLink) => !!entry.isFixCost;
+
+  protected async applyMonthlyRecurring(month: string): Promise<void> {
+    if (this.applyingRecurring()) return;
+    this.applyingRecurring.set(true);
+    try {
+      await this.dataService.applyMonthlyRecurring(month, conflicts => firstValueFrom(
+        this.dialog.open<RecurringEntryConflictDialogComponent, RecurringEntryConflictDialogData, ReadonlyMap<string, RecurringEntryChoice>>(
+          RecurringEntryConflictDialogComponent, {
+            width: '30rem',
+            maxWidth: 'calc(100vw - 2rem)',
+            maxHeight: 'calc(100dvh - 2rem)',
+            autoFocus: 'dialog',
+            data: {
+              month: formatYYYYMMtoDate(month),
+              conflicts,
+              budgets: [...(this.monthData()?.envelopes ?? []), ...this.dataService.globalEnvelopes()],
+            },
+          },
+        ).afterClosed(),
+      ));
+    } catch (error) {
+      this.ui.showSnackBar(error instanceof Error ? error.message : 'Could not apply recurring amounts', 'Dismiss');
+    } finally {
+      this.applyingRecurring.set(false);
+    }
+  }
 
   protected readonly showAllMobileEntries = signal(false);
   protected hideLeavingMobileView(event: AnimationCallbackEvent): void {

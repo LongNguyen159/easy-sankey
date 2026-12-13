@@ -78,6 +78,13 @@
               </button>
             }
           </div>
+          @if (dataService.retrieveFixCostsLinks(month.month).length) {
+            <button mat-button disableRipple type="button" [disabled]="applyingRecurring()"
+                    (click)="applyMonthlyRecurring(month.month)">
+              <mat-icon fontSet="material-symbols-outlined">event_repeat</mat-icon>
+              {{ month.rawInput.some(isRecurringEntry) ? 'Update Monthly Recurring' : 'Apply Monthly Recurring' }}
+            </button>
+          }
           <ul class="app-mobile-entry-list">
             @for (entry of (recentEntries() | slice:0:(showAllMobileEntries() ? undefined : 3)); track entry.id) {
               <li class="app-mobile-list-item" animate.enter="mobile-entry-enter" animate.leave="mobile-entry-leave">
