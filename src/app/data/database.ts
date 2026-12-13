@@ -109,15 +109,20 @@ export async function initializeSqlite(webApi?: DatabaseApi): Promise<void> {
     const api = webApi ?? desktopApi;
     if (!api)
         throw new Error('Open Easy Sankey in the desktop application to use its local database.');
-    const status=await api.status();
-    if(desktopApi&&!status.initialized&&!status.recoveryRequired) {
-        const legacy:Record<string,string>={};
-        for(let index=0;index<localStorage.length;index++) {
-            const key=localStorage.key(index)!;legacy[key]=localStorage.getItem(key)!;
+    if (desktopApi) {
+        const status = await desktopApi.status();
+        if (!status.initialized && !status.recoveryRequired) {
+            const legacy: Record<string, string> = {};
+            for (let index = 0; index < localStorage.length; index++) {
+                const key = localStorage.key(index)!;
+                legacy[key] = localStorage.getItem(key)!;
+            }
+            await desktopApi.state.initialize(legacy);
         }
-        await desktopApi.state.initialize(legacy);
+        if ((await desktopApi.status()).recoveryRequired) {
+            throw new Error('Database is missing. Restore a full backup to recover your data.');
+        }
     }
-    if((await api.status()).recoveryRequired)throw new Error('Database is missing. Restore a full backup to recover your data.');
     client = new DatabaseClient(api);
     await loadConfiguration(client);
     if (desktopApi) await api.history.cleanup({});

@@ -1,7 +1,7 @@
 const express = require('express');
 const { createHash } = require('node:crypto');
 const { readFileSync } = require('node:fs');
-const { resolve, join } = require('node:path');
+const { basename, dirname, resolve, join } = require('node:path');
 const { tmpdir } = require('node:os');
 const { DriveError, googleDriveIO, googleAccess, verifyIdentity, request, appDataScope } = require('../features/drive-sync/google-drive-api');
 const predict = require('../features/forecast/predict');
@@ -186,7 +186,15 @@ function createServer({ origin, oauth, driveFor, desktopIdentity, desktopDrive, 
     res.sendStatus(204);
   }));
   server.use(['/api', '/oauth'], (_req, res) => res.sendStatus(404));
-  server.use(express.static(angular, { cacheControl: false, redirect: false }));
+  server.use(express.static(angular, {
+    cacheControl: false, redirect: false,
+    setHeaders(res, filename) {
+      if (/^outlined\.[a-f0-9]{12}\.woff2$/.test(basename(filename)) &&
+          dirname(filename) === resolve(angular, 'assets', 'fonts', 'material-symbols')) {
+        res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+      }
+    },
+  }));
   server.get('*', (req, res) => {
     if (!req.accepts('html') || /\.[^/]+$/.test(req.path)) return res.sendStatus(404);
     if (req.path !== '/') return res.redirect('/#' + req.originalUrl);

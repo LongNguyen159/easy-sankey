@@ -66,6 +66,7 @@ async function fixture(t, { canWrite = () => true, pollInterval = 15000, lease =
   const root = await mkdtemp(join(tmpdir(), 'sankey-http-test-'));
   const temporary = join(root, 'temporary');
   const journal = join(root, 'journal');
+  const angular = join(root, 'angular');
   await mkdir(temporary);
   const drive = fakeDrive();
   let http;
@@ -75,7 +76,7 @@ async function fixture(t, { canWrite = () => true, pollInterval = 15000, lease =
   }
   async function start() {
     app = createServer({
-      origin: publicOrigin, temporary, journal, canWrite, pollInterval, lease, idle,
+      origin: publicOrigin, temporary, journal, angular, canWrite, pollInterval, lease, idle,
       driveFor: () => drive, desktopDrive: drive, desktopIdentity: async bearer => bearer,
       oauth: {
         begin() {
@@ -161,7 +162,7 @@ async function fixture(t, { canWrite = () => true, pollInterval = 15000, lease =
       method: 'POST', headers: { Authorization: 'Bearer ' + bearer }, body: { accountId, snapshot, replace },
     });
   }
-  return { send, signIn, browser, drive, desktop, temporary, journal, restart: async () => { await stop(); await start(); } };
+  return { send, signIn, browser, drive, desktop, temporary, journal, angular, restart: async () => { await stop(); await start(); } };
 }
 
 async function json(response, status = 200) {
@@ -328,25 +329,76 @@ test('preserves local edits when a desktop upload advances Drive and rejects sta
   assert.equal((await other.post('recovery', { id: backup.id })).status, 404);
 });
 
-test('opening a new tab checks Drive before returning an already-open workspace', async t => {
+test('opening a tab loads the saved workspace while a newer Drive backup downloads', async t => {
   const f = await fixture(t, { pollInterval: 60000 });
   const session = await f.signIn('alice');
   const browser = f.browser(session);
-  assert.equal((await browser.activity()).ready, true);
   const first = await browser.activity();
-  assert.equal(first.phase, 'synced');
+  assert.equal(first.ready, true);
+  const firstSettings = await json(await browser.op('settings:list', undefined, first.snapshot));
   const initial = f.drive.uploads[0];
   const data = JSON.parse(initial.text);
-  data.data.selectedCurrency = 'EUR';
+  const currency = firstSettings.value.value.selectedCurrency === 'EUR' ? 'GBP' : 'EUR';
+  data.data.selectedCurrency = currency;
   const desktop = { ...initial, parent: initial.id, id: randomUUID(), text: JSON.stringify(data) };
+  await f.restart();
   assert.equal((await f.desktop('alice', desktop, true)).status, 204);
 
-  const second = f.browser(session);
-  const reopened = await second.activity();
-  assert.equal(reopened.phase, 'synced');
-  assert.equal(reopened.busy, false);
-  assert.notEqual(reopened.snapshot, first.snapshot);
-  assert.equal((await json(await second.op('settings:list', undefined, reopened.snapshot))).value.value.selectedCurrency, 'EUR');
+  const second = f.browser(await f.signIn('alice'));
+  const release = Promise.withResolvers();
+  f.drive.beforeDownload(() => release.promise);
+  try {
+    const reopened = await Promise.race([second.activity(), delay(2000, undefined, { ref: false })]);
+    assert.ok(reopened?.ready, 'startup returned before the Drive download completed');
+    assert.equal(reopened.snapshot, first.snapshot);
+    assert.equal(reopened.phase, 'checking');
+    const settings = await json(await second.op('settings:list', undefined, reopened.snapshot));
+    assert.deepEqual(settings.value, firstSettings.value);
+  } finally { release.resolve(); }
+
+  const deadline = Date.now() + 2000;
+  let updated = await second.activity('heartbeat');
+  while (updated.snapshot === first.snapshot && Date.now() < deadline) {
+    await delay(10);
+    updated = await second.activity('heartbeat');
+  }
+  assert.notEqual(updated.snapshot, first.snapshot);
+  assert.equal((await json(await second.op('settings:list', undefined, updated.snapshot))).value.value.selectedCurrency, currency);
+});
+
+test('an edit saved during the startup Drive check is preserved for conflict review', async t => {
+  const f = await fixture(t, { pollInterval: 60000 });
+  await f.browser(await f.signIn('alice')).activity();
+  const initial = f.drive.uploads[0];
+  const data = JSON.parse(initial.text);
+  data.data.selectedCurrency = data.data.selectedCurrency === 'EUR' ? 'GBP' : 'EUR';
+  const desktop = { ...initial, parent: initial.id, id: randomUUID(), text: JSON.stringify(data) };
+  await f.restart();
+  assert.equal((await f.desktop('alice', desktop, true)).status, 204);
+
+  const browser = f.browser(await f.signIn('alice'));
+  const downloading = Promise.withResolvers();
+  const release = Promise.withResolvers();
+  f.drive.beforeDownload(async () => { downloading.resolve(true); await release.promise; });
+  let saved;
+  try {
+    const opened = await Promise.race([browser.activity(), delay(2000, undefined, { ref: false })]);
+    assert.ok(opened?.ready, 'startup returned before the Drive download completed');
+    assert.ok(await Promise.race([downloading.promise, delay(2000, undefined, { ref: false })]), 'Drive download started');
+    saved = await json(await browser.op('months:save', newMonth, opened.snapshot));
+  } finally { release.resolve(); }
+
+  const deadline = Date.now() + 6000;
+  let conflict = await browser.activity('heartbeat');
+  while (conflict.phase !== 'conflict' && Date.now() < deadline) {
+    await delay(50);
+    conflict = await browser.activity('heartbeat');
+  }
+  assert.equal(conflict.snapshot, saved.snapshot);
+  assert.equal(conflict.conflictSnapshot, desktop.id);
+  assert.equal(conflict.pending, true);
+  assert.equal((await json(await browser.op('months:get', month))).value.entries[0].target, 'Coffee');
+  assert.equal(f.drive.uploads.length, 2);
 });
 
 test('visible tabs share a poller and receive desktop data; idle accounts release SQLite', async t => {
@@ -580,6 +632,21 @@ test('serves Angular on direct routes with a no-store response', async t => {
   assert.equal(direct.status, 302);
   assert.equal(direct.headers.get('location'), '/#/storage');
   assert.equal(direct.headers.get('cache-control'), 'no-store');
+});
+
+test('allows caching fingerprinted icon fonts while leaving other static files no-store', async t => {
+  const f = await fixture(t);
+  const base = 'assets/fonts/material-symbols';
+  await mkdir(join(f.angular, base), { recursive: true });
+  const font = base + '/outlined.abcdef012345.woff2';
+  const stylesheet = base + '/outlined.css';
+  await writeFile(join(f.angular, font), 'font');
+  await writeFile(join(f.angular, stylesheet), 'stylesheet');
+
+  const response = await f.send('/' + font);
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get('cache-control'), 'public, max-age=31536000, immutable');
+  assert.equal((await f.send('/' + stylesheet)).headers.get('cache-control'), 'no-store');
 });
 
 test('web OAuth uses a single-use verifier and resolves identity from Google userinfo', async t => {

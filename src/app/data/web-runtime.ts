@@ -103,7 +103,7 @@ export class WebRuntime {
     const status = await this.activity('open');
     if (!status.ready) throw new WebError(status.message, 0, status.phase);
     this.snapshot.set(status.snapshot);
-    if (!status.writable) this.notice.set('Cloud writes are disabled for this account.');
+    this.showSyncNotice(status);
     return this.database;
   }
 
@@ -291,7 +291,7 @@ export class WebRuntime {
     }, options);
     const interval = setInterval(() => { if (!document.hidden) void this.check('heartbeat'); }, 5000);
     controller.signal.addEventListener('abort', () => clearInterval(interval), { once: true });
-    if (document.hidden) focus();
+    void this.check(document.hidden ? 'hidden' : 'heartbeat');
   }
 
   discardDraft() {

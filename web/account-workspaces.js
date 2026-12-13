@@ -141,8 +141,9 @@ function createWorkspaces({ writer, driveFor, canWrite, directory, pollInterval,
           tabs.set(key, { seen: lastUse });
         }
         if (mode === 'open' || mode === 'focus' || (mode === 'heartbeat' && !previous)) {
+          // Only initialization needs Drive before the workspace can serve data.
           if (!(await serialize(status)).ready) await engine.now();
-          else if (mode === 'open') await engine.checkOnOpen();
+          else if (mode === 'open') void engine.checkOnOpen();
           else void engine.focused();
         }
         return serialize(status);
