@@ -209,6 +209,15 @@ html.dark-theme {
     background-color: var(--app-page-background);
   }
 
+  // Keep the document geometry stable until the last Material dialog closes.
+  html:has(.cdk-overlay-pane > mat-dialog-container) {
+    overflow: hidden;
+  }
+
+  .cdk-overlay-pane mat-dialog-content {
+    overscroll-behavior-y: contain;
+  }
+
   body {
     padding-block-start: env(safe-area-inset-top);
   }

@@ -48,13 +48,14 @@
   }
 }
 
-// @media (display-mode: standalone) {
-//   // Use the full standalone viewport, as the mobile tab bar does.
-//   .cdk-global-overlay-wrapper:has(> .app-touch-sheet) {
-//     inset: 0 0 auto;
-//     height: 100lvh;
-//   }
-// }
+@media (display-mode: standalone) {
+  // Match the tab bar's viewport anchor while keeping the sheet surface at the screen edge.
+  .cdk-global-overlay-wrapper:has(> .app-touch-sheet) {
+    position: fixed;
+    inset: 0 0 auto;
+    height: var(--mobile-page-height, 100lvh);
+  }
+}
 
 .app-touch-sheet {
   --app-sheet-bottom-padding: max(1rem, env(safe-area-inset-bottom));
