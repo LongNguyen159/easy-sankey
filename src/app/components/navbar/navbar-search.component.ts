@@ -1,12 +1,12 @@
-import { AnimateContentHeightDirective } from '../../directives/animate-content-height.directive';
 import { CurrencyPipe, NgTemplateOutlet } from '@angular/common';
-import { Component, computed, ElementRef, inject, input, output, signal, viewChild } from '@angular/core';
+import { Component, computed, ElementRef, inject, input, linkedSignal, output, signal, viewChild } from '@angular/core';
 import { toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { MatAutocompleteModule, MatAutocompleteOrigin } from '@angular/material/autocomplete';
 import { MatIconModule } from '@angular/material/icon';
 import { Router } from '@angular/router';
 import { catchError, map, of, startWith, switchMap, timer } from 'rxjs';
 import { DATABASE_CLIENT, EntrySearchResult } from '../../data/database';
+import { AnimateContentHeightDirective } from '../../directives/animate-content-height.directive';
 import { CategoryService } from '../../services/category.service';
 import { CurrencyService } from '../../services/currency.service';
 import { DataService } from '../../services/data.service';
@@ -32,11 +32,12 @@ import { RoutePath } from '../models';
         </div>
         <ng-content />
       </div>
-      @let results = searchState();
-      <div class="app-mobile-search-results-clip" appAnimateContentHeight>
-        <div class="app-mobile-search-results-content">
-          @if (results.status !== 'idle') {
-            <div class="app-mobile-search-results" role="region" aria-label="Search results">
+      @let results = mobileDisplayState();
+      <div class="app-mobile-search-results-wrapper">
+        @if (results.status !== 'idle') {
+          <div class="app-mobile-search-results" appAnimateContentHeight>
+            <div class="app-mobile-search-results-content" role="region" aria-label="Search results"
+              [attr.aria-busy]="searchState().status === 'loading'">
               @switch (results.status) {
                 @case ('ready') {
                   @if (localResults().length) {
@@ -80,8 +81,8 @@ import { RoutePath } from '../models';
                 }
               }
             </div>
-          }
-        </div>
+          </div>
+        }
       </div>
     } @else {
       <div class="app-navbar-island w-full gap-2 px-3 max-[34rem]:gap-1 max-[34rem]:px-2 focus-within:outline-2 focus-within:outline-(--mat-sys-primary)">
@@ -141,6 +142,7 @@ import { RoutePath } from '../models';
     <ng-template #mobileResult let-entry>
       <button type="button" class="app-mobile-search-result"
         [class.app-mobile-search-result-active]="entry === firstMobileResult()"
+        [attr.aria-disabled]="!mobileResultsCurrent()"
         (mousedown)="$event.preventDefault()" (click)="openEntry(entry)">
         <ng-container *ngTemplateOutlet="entryLabel; context: { $implicit: entry }" />
       </button>
@@ -228,15 +230,24 @@ export class NavbarSearchComponent {
         startWith({ status: 'loading' as const, entries: [] }),
       )),
   ), { initialValue: { status: 'idle', entries: [] } });
+  protected readonly mobileDisplayState = linkedSignal({
+    source: this.searchState,
+    computation: (state, previous): ReturnType<typeof this.searchState> =>
+      state.status === 'loading' && previous?.value.status === 'ready' ? previous.value : state,
+  });
+  protected readonly mobileResultsCurrent = computed(() => {
+    const state = this.searchState();
+    return state.status === 'ready' && state.request === this.searchRequest();
+  });
+  private readonly displayedEntries = computed(() => (this.mobile() ? this.mobileDisplayState() : this.searchState()).entries);
   protected readonly localHeading = computed(() => {
     const month = this.preferredMonth();
     return month ? (this.mobile() && !this.collapseOtherMonths() ? 'This month · ' : 'Viewing month · ') + this.monthLabel(month) : '';
   });
-  protected readonly localResults = computed(() => this.searchState().entries.filter(entry => entry.month === this.preferredMonth()));
-  protected readonly otherResults = computed(() => this.searchState().entries.filter(entry => entry.month !== this.preferredMonth()));
+  protected readonly localResults = computed(() => this.displayedEntries().filter(entry => entry.month === this.preferredMonth()));
+  protected readonly otherResults = computed(() => this.displayedEntries().filter(entry => entry.month !== this.preferredMonth()));
   protected readonly firstMobileResult = computed(() => {
-    const results = this.searchState();
-    if (results.status !== 'ready' || results.request !== this.searchRequest()) return undefined;
+    if (!this.mobileResultsCurrent()) return undefined;
     return this.localResults()[0] ??
       (this.collapseOtherMonths() && !this.otherMonthsExpanded() ? undefined : this.otherResults()[0]);
   });
@@ -247,7 +258,7 @@ export class NavbarSearchComponent {
 
   protected async openEntry(entry: EntrySearchResult): Promise<void> {
     if (this.mobile()) {
-      this.entrySelected.emit(entry);
+      if (this.mobileResultsCurrent()) this.entrySelected.emit(entry);
       return;
     }
     this.query.set('');

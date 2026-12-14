@@ -633,10 +633,8 @@ html:has(.app-mobile-tab-bar) {
 }
 
 .app-mobile-search-results {
-    max-block-size: var(--mobile-search-results-max-height);
-    overflow-y: auto;
-    overscroll-behavior: contain;
     margin-block-end: 0.5rem;
+    overflow: clip;
     border-radius: var(--app-radius-large);
     background: var(--app-overlay-background);
     backdrop-filter: blur(var(--app-overlay-blur));
@@ -675,7 +673,7 @@ html:has(.app-mobile-tab-bar) {
     padding-inline: 0;
 }
 
-.app-mobile-search-results-clip {
+.app-mobile-search-results-wrapper {
     --mobile-search-results-max-height: clamp(0px, calc(var(--search-viewport-height, 100dvh) - 5.5rem), 16rem);
     grid-row: 1;
     min-block-size: 0;
@@ -683,7 +681,9 @@ html:has(.app-mobile-tab-bar) {
 }
 
 .app-mobile-search-results-content {
-    display: flow-root;
+    max-block-size: var(--mobile-search-results-max-height);
+    overflow-y: auto;
+    overscroll-behavior: contain;
 }
 
 
@@ -692,9 +692,31 @@ html:has(.app-mobile-tab-bar) {
         inline-size 280ms var(--mobile-motion-ease), opacity 150ms ease;
 }
 
-.app-mobile-search-panel[open] {
+.app-mobile-search-panel app-navbar-search {
     transform-origin: center bottom;
+    scale: 1;
+}
+
+.app-mobile-search-panel[open] app-navbar-search {
     animation: mobile-search-in 220ms var(--mobile-motion-ease);
+}
+
+// Clip the blur independently so the outer shadow can extend past the pill.
+.app-mobile-search-panel :is(.app-mobile-search-field, .app-mobile-search-cancel) {
+    position: relative;
+    isolation: isolate;
+    backdrop-filter: none;
+
+    &::before {
+        content: '';
+        position: absolute;
+        inset: 0;
+        z-index: -1;
+        border-radius: inherit;
+        clip-path: inset(0 round 9999px);
+        backdrop-filter: blur(var(--app-glass-pill-blur)) saturate(165%);
+        pointer-events: none;
+    }
 }
 
 @keyframes mobile-search-in {

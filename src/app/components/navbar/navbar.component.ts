@@ -80,7 +80,8 @@ export class NavbarComponent implements OnDestroy {
 
     this.closingMobileSearch = true;
     try {
-      await dialog.animate({ opacity: [1, 0] }, {
+      const surface = dialog.querySelector('app-navbar-search') ?? dialog;
+      await surface.animate({ opacity: [1, 0], scale: [getComputedStyle(surface).scale, '0.94'] }, {
         duration: 150,
         easing: 'ease-out',
       }).finished;
