@@ -31,7 +31,7 @@ defineItemSliding();
       /* Keep the item opaque before it slides so Delete is only visible in the exposed area. */
       --background: color-mix(
         in srgb,
-        var(--mat-sys-primary, CanvasText) var(--app-swipe-row-tint, 0%),
+        var(--app-swipe-row-tint-color, var(--mat-sys-primary, CanvasText)) var(--app-swipe-row-tint, 0%),
         var(--app-swipe-row-surface)
       );
       --color: CanvasText;

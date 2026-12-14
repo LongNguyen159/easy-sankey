@@ -116,7 +116,7 @@ describe('web month history loading', () => {
 });
 
 describe('envelope editing and month copying', () => {
-  it('appends copied entries with unique names and replaces only the selected destination entries', async () => {
+  it('resolves copied entries with matching names and replaces only the selected destination entries', async () => {
     const fake = testDatabase();
     TestBed.configureTestingModule({providers: [...fake.providers, DatePipe,
       {provide: UiService, useValue: {showSnackBar: () => {}, openConfirmDialog: () => {}}},
@@ -136,23 +136,29 @@ describe('envelope editing and month copying', () => {
       {id: 'copied-dinner', type: EntryType.Expense, target: 'Dinner', source: 'food', value: 50},
     ]};
 
-    const undoAppend = await data.importMonth(month, transfer);
+    const keepExisting = jasmine.createSpy('resolveDuplicate').and.callFake(async entries => entries[0]);
+    expect(await data.importMonth(month, transfer, new Set(), async () => undefined)).toBeUndefined();
+    expect(fake.months.get(month)!.entries.map(entry => entry.id)).toEqual(original.map(entry => entry.id));
+
+    const undoAppend = (await data.importMonth(month, transfer, new Set(), keepExisting))!;
+    expect(keepExisting.calls.mostRecent().args[0].map((entry: { target: string }) => entry.target))
+      .toEqual(['Food', 'food']);
     const afterAppend = fake.months.get(month)!.entries;
-    expect(afterAppend.map(entry => entry.target)).toEqual(['Salary', 'Food', 'Groceries', 'Food(1)', 'food(2)', 'Dinner']);
+    expect(afterAppend.map(entry => entry.target)).toEqual(['Salary', 'Food', 'Groceries', 'Food(1)', 'Dinner']);
     expect(afterAppend.slice(0, 4).map(entry => entry.id)).toEqual(original.map(entry => entry.id));
-    expect(afterAppend[5].source).toBe('food(2)');
-    expect(afterAppend[4].id).not.toBe('copied-food');
+    expect(afterAppend[4].source).toBe('Food');
+    expect(afterAppend[4].id).not.toBe('copied-dinner');
 
     expect(await undoAppend()).toBeTrue();
     expect(fake.months.get(month)!.entries.map(entry => entry.id)).toEqual(original.map(entry => entry.id));
 
-    await data.importMonth(month, transfer);
-    const undoReplace = await data.importMonth(month, transfer, new Set(['food']));
+    await data.importMonth(month, transfer, new Set(), keepExisting);
+    const undoReplace = (await data.importMonth(month, transfer, new Set(['food']), keepExisting))!;
     const afterReplace = fake.months.get(month)!.entries;
-    expect(afterReplace.map(entry => entry.target)).toEqual(['Salary', 'Groceries', 'Food(1)', 'food(2)', 'Dinner', 'food', 'Dinner(1)']);
+    expect(afterReplace.map(entry => entry.target)).toEqual(['Salary', 'Groceries', 'Food(1)', 'Dinner', 'food']);
     expect(afterReplace.some(entry => entry.id === 'food')).toBeFalse();
     expect(afterReplace.find(entry => entry.id === 'child')?.source).toBeUndefined();
-    expect(afterReplace[6].source).toBe('food');
+    expect(afterReplace.find(entry => entry.target === 'food')?.id).not.toBe('copied-food');
 
     await data.selectMonth('2027-01');
     expect(await undoReplace()).toBeTrue();
@@ -160,7 +166,7 @@ describe('envelope editing and month copying', () => {
     expect(restored.map(entry => entry.target)).toEqual(afterAppend.map(entry => entry.target));
     expect(restored.find(entry => entry.id === 'child')?.source).toBe('Food');
 
-    const staleUndo = await data.importMonth(month, transfer);
+    const staleUndo = (await data.importMonth(month, transfer, new Set(), keepExisting))!;
     await data.saveMonthDraft(original, month);
     expect(await staleUndo()).toBeFalse();
     expect(fake.months.get(month)!.entries.map(entry => entry.id)).toEqual(original.map(entry => entry.id));

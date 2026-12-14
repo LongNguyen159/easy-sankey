@@ -22,6 +22,8 @@ import { MonthTransfer } from '../utils/data-transfer';
 import { v4 as uuid } from 'uuid';
 
 
+type PasteDuplicateResolver = (entries: UserDefinedLink[]) => Promise<UserDefinedLink | undefined>;
+
 export class DuplicateEntryError extends Error {
     constructor(readonly existing: UserDefinedLink) {
         super('An entry with this name already exists in this month.');
@@ -744,14 +746,18 @@ export class DataService {
 
 
     //#region Copy & Paste Links
-    importMonth(month: string, transfer: MonthTransfer, replacedIds: ReadonlySet<string> = new Set()): Promise<() => Promise<boolean>> {
-        const operation = this.inputSaveQueue.then(() => this.commitMonthTransfer(month, transfer, replacedIds));
+    importMonth(month: string, transfer: MonthTransfer, replacedIds?: ReadonlySet<string>): Promise<() => Promise<boolean>>;
+    importMonth(month: string, transfer: MonthTransfer, replacedIds: ReadonlySet<string>,
+        resolveDuplicate: PasteDuplicateResolver): Promise<(() => Promise<boolean>) | undefined>;
+    importMonth(month: string, transfer: MonthTransfer, replacedIds: ReadonlySet<string> = new Set(),
+        resolveDuplicate?: PasteDuplicateResolver): Promise<(() => Promise<boolean>) | undefined> {
+        const operation = this.inputSaveQueue.then(() => this.commitMonthTransfer(month, transfer, replacedIds, resolveDuplicate));
         this.inputSaveQueue = operation.catch(() => {});
         return operation;
     }
 
     private async commitMonthTransfer(month: string, { entries, categories, envelopes = [], sourceMonth }: MonthTransfer,
-        replacedIds: ReadonlySet<string>): Promise<() => Promise<boolean>> {
+        replacedIds: ReadonlySet<string>, resolveDuplicate?: PasteDuplicateResolver): Promise<(() => Promise<boolean>) | undefined> {
         const destination = this.sources.get(month);
         const normalize = (name: string) => name.trim().toLowerCase();
         const existing = new Map((destination?.entries ?? []).map(entry => [normalize(entry.target), entry]));
@@ -783,23 +789,13 @@ export class DataService {
             throw new Error('The copied entries have duplicate names.');
         }
 
-        const uniqueName = (target: string, occupied: Set<string>, reserved: ReadonlySet<string>): string => {
-            let name = target;
-            if (occupied.has(normalize(name))) {
-                const base = target.trim();
-                let suffix = 1;
-                do {
-                    name = `${base}(${suffix++})`;
-                } while (occupied.has(normalize(name)) || reserved.has(normalize(name)));
-            }
-            occupied.add(normalize(name));
-            return name;
-        };
+        const reserved = new Set([...this.nonAllowedNames, ...definitions.keys()].map(normalize));
+        if (entries.some(entry => reserved.has(normalize(entry.target)))) {
+            throw new Error('The copied entries use a reserved name.');
+        }
 
         const remainingNames = new Map(remaining.map(entry => [normalize(entry.target), entry.target]));
-        const occupied = new Set([...remainingNames.keys(), ...this.nonAllowedNames.map(normalize), ...[...definitions.keys()].map(normalize)]);
-        const originalNames = new Set(entries.map(entry => normalize(entry.target)));
-        const pastedNames = new Map(entries.map(({target}) => [normalize(target), uniqueName(target, occupied, originalNames)]));
+        const pastedNames = new Map(entries.map(({ target }) => [normalize(target), target]));
 
         const sharedIds = new Set(this.globalBudgetsForMonth(month).map(envelope => envelope.id));
         const localEnvelopes = destination?.envelopes ?? [];
@@ -815,11 +811,35 @@ export class DataService {
                 parent ??= remainingNames.get(normalize(source));
             }
             return {
-                id: uuid(), type, target: pastedNames.get(normalize(target))!, value, isFixCost, source: parent,
+                id: uuid(), type, target, value, isFixCost, source: parent,
                 envelopeId: envelopeId && transferableBudgetIds.has(envelopeId) ? envelopeId : null
             };
         });
-        const links = [...remaining, ...pasted];
+        const groups = new Map<string, UserDefinedLink[]>();
+        for (const entry of [...remaining, ...pasted]) {
+            const name = normalize(entry.target);
+            const group = groups.get(name) ?? [];
+            group.push(entry);
+            groups.set(name, group);
+        }
+        const resolvedNames = new Map<string, string>();
+        const resolved: UserDefinedLink[] = [];
+        for (const [name, group] of groups) {
+            if (group.length === 1) {
+                resolved.push(group[0]);
+                continue;
+            }
+            if (!resolveDuplicate) throw new Error('The copied entries match existing names.');
+            const kept = await resolveDuplicate(group);
+            if (!kept) return;
+            resolved.push(kept);
+            resolvedNames.set(name, kept.target);
+        }
+        const links = resolved.map(entry => {
+            const source = entry.source;
+            const parent = source && !definitions.has(source) ? resolvedNames.get(normalize(source)) : undefined;
+            return parent && parent !== source ? { ...entry, source: parent } : entry;
+        });
 
         const parents = new Map(links.filter(entry => isCashOutflow(entry.type))
             .map(entry => [normalize(entry.target), entry.source && !definitions.has(entry.source) ? normalize(entry.source) : undefined]));

@@ -212,3 +212,32 @@ app-input-list .entry-sticky-header {
 }
 
 app-input-list .entry-sections-scroll { overscroll-behavior-x: contain; }
+
+.entry-editor-row-duplicate {
+  --app-swipe-row-tint: 18%;
+  --app-swipe-row-tint-color: var(--mat-sys-error);
+}
+
+.entry-resolve-button {
+  flex: none;
+  margin-top: 0.5rem;
+}
+
+.entry-duplicate-comparison {
+  width: 100%;
+  border-collapse: collapse;
+
+  th, td {
+    padding: 0.625rem;
+    text-align: start;
+    border-block-end: 1px solid var(--mat-sys-outline-variant);
+  }
+
+  thead th {
+    background: var(--mat-sys-surface-container);
+  }
+
+  .entry-duplicate-difference {
+    background: light-dark(#155aac1f, #a5cbff24);
+  }
+}

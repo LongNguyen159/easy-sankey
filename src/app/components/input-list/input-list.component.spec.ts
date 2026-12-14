@@ -47,6 +47,9 @@ class EntryListHarness extends InputListComponent {
   rows(isFixCost?: boolean) { return this.visibleEntries(isFixCost); }
   useEntryView(view: typeof this.entryView) { this.entryView = view; }
   drafts() { return this.draftEntries; }
+  revealed() { return this.revealedEntry(); }
+  duplicate(index: number) { return this.isDuplicateEntry(this.linkArray.at(index)); }
+  resolve(index: number) { return this.resolveDuplicate(this.linkArray.at(index), undefined!); }
   trackEdits() { this.updateSavedFormValuesOnFormChanges(); }
 }
 
@@ -110,6 +113,62 @@ describe('InputListComponent manual sorting', () => {
     expect(save).not.toHaveBeenCalled();
   });
 
+  it('combines name-only duplicates with complete entries using the original as the base', async () => {
+    const existing = { ...entry('lunch'), target: 'Lunch', value: 10.1, source: 'category-id', envelopeId: 'budget' };
+    const other = { ...entry('other'), value: 2.2 };
+    const third = { ...entry('third'), value: 3.3 };
+    component.populateInputFields({ rawInput: [other, existing, third] } as SingleMonthData);
+    component.linkArray.at(0).get('target')?.setValue(' lunch ');
+    component.trackEdits();
+    component.linkArray.at(2).patchValue({ target: 'LUNCH', type: '', value: '' });
+    component.trackEdits();
+    expect([0, 1, 2].every(index => component.duplicate(index))).toBeTrue();
+    (TestBed.inject(MatDialog).open as jasmine.Spy).and.returnValue({ afterClosed: () => of('combine') });
+    save.and.resolveTo(true);
+
+    await component.resolve(1);
+
+    expect(ids()).toEqual(['lunch']);
+    expect(component.revealed()).toEqual({ id: 'lunch', month: '2026-11' });
+    expect(component.hasDuplicates).toBeFalse();
+    expect(save).toHaveBeenCalledOnceWith([
+      jasmine.objectContaining({ id: 'lunch', value: 12.3, source: 'category-id', envelopeId: 'budget' }),
+    ], '2026-11');
+  });
+
+  it('reveals an existing investment when combining it with a name-only duplicate', async () => {
+    const existing = { ...entry('savings'), type: EntryType.Investment, value: 40 };
+    component.populateInputFields({ rawInput: [entry('new'), existing] } as SingleMonthData);
+    component.linkArray.at(0).patchValue({ target: 'savings', type: '', value: '' });
+    component.trackEdits();
+    (TestBed.inject(MatDialog).open as jasmine.Spy).and.returnValue({ afterClosed: () => of('combine') });
+    save.and.resolveTo(true);
+
+    await component.resolve(0);
+
+    expect(ids()).toEqual(['savings']);
+    expect(component.revealed()).toEqual({ id: 'savings', month: '2026-11' });
+    expect(save).toHaveBeenCalledOnceWith([
+      jasmine.objectContaining({ id: 'savings', type: EntryType.Investment, value: 40 }),
+    ], '2026-11');
+  });
+
+  it('keeps one unsaved draft when combining only name-only duplicates', async () => {
+    component.populateInputFields({ rawInput: [entry('one'), entry('two')] } as SingleMonthData);
+    for (const row of component.linkArray.controls) {
+      row.patchValue({ target: 'Lunch', type: '', value: '' });
+    }
+    component.trackEdits();
+    (TestBed.inject(MatDialog).open as jasmine.Spy).and.returnValue({ afterClosed: () => of('combine') });
+
+    await component.resolve(1);
+
+    expect(ids()).toEqual(['one']);
+    expect(component.linkArray.at(0).get('type')?.value).toBe('');
+    expect(component.hasDuplicates).toBeFalse();
+    expect(save).not.toHaveBeenCalled();
+  });
+
   it('handles a numeric amount when the amount field blurs on the way to history', async () => {
     component.populateInputFields({ rawInput: [entry('dinner')] } as SingleMonthData);
     const row = component.linkArray.at(0);
@@ -145,7 +204,7 @@ describe('InputListComponent manual sorting', () => {
     }
   });
 
-  it('ignores an identical paste even when replacing selected entries', async () => {
+  it('allows an identical append and ignores an identical replacement', async () => {
     const entries = [{ ...entry('dinner', 100), id: 'copied-dinner' }];
     component.populateInputFields({ rawInput: [entry('dinner', 200)] } as SingleMonthData);
     const importMonth = jasmine.createSpy('importMonth');
@@ -160,7 +219,7 @@ describe('InputListComponent manual sorting', () => {
     component.select('dinner');
     await component.pasteCopiedEntries();
 
-    expect(importMonth).not.toHaveBeenCalled();
+    expect(importMonth).toHaveBeenCalledTimes(1);
     expect(save).not.toHaveBeenCalled();
     expect(component.selectedIds()).toEqual(['dinner']);
     expect(ids()).toEqual(['dinner']);
