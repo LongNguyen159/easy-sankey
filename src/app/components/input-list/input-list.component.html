@@ -213,7 +213,7 @@
         }
       </mat-card>
 
-      <mat-divider class="mb-4!" [ngClass]="colorService.isDarkMode() ? 'border-gray-700!' : 'border-gray-300!'"></mat-divider>
+      <mat-divider class="my-6!" [ngClass]="colorService.isDarkMode() ? 'border-gray-700!' : 'border-gray-300!'"></mat-divider>
       <section>
         <div class="entry-sticky-header material-background-dialog-custom">
           <div class="flex min-w-0 items-center">
@@ -254,9 +254,11 @@
   <div cdkDropList [cdkDropListData]="rows" (cdkDropListDropped)="dropEntries($event)">
     @for (linkGroup of rows; track linkGroup.get('id').value; let index = $index) {
       @let isRevealed = revealedEntry()?.id === linkGroup.get('id').value && revealedEntry()?.month === dataMonth;
+      @let isDuplicate = isDuplicateEntry(linkGroup);
       <div [formGroup]="linkGroup" class="entry-editor-row transition-colors duration-200 ease-out"
-        [class.entry-editor-row-revealed]="isRevealed"
-        [style]="isRevealed ? revealedEntryStyle() : null"
+        [class.entry-editor-row-duplicate]="isDuplicate"
+        [class.entry-editor-row-revealed]="isRevealed && !isDuplicate"
+        [style]="isRevealed && !isDuplicate ? revealedEntryStyle() : null"
         [cdkContextMenuTriggerFor]="entryClipboardMenu" [cdkContextMenuTriggerData]="{ entry: linkGroup }"
         cdkDrag cdkDragLockAxis="y" [cdkDragDisabled]="editMode() || bulkBusy() || rows.length < 2"
         (cdkDragStarted)="swipe.close()">
@@ -385,6 +387,10 @@
         <!-- Select with search -->
         @if (dataService.isAdvancedShown) {
           <app-category-select [control]="categoryControl(linkGroup)" (categoryChange)="updateInput()"></app-category-select>
+        }
+        @if (isDuplicate) {
+          <button mat-button type="button" class="entry-resolve-button app-button-warn" [disabled]="bulkBusy()"
+            (click)="resolveDuplicate(linkGroup, duplicateDialog)">Resolve</button>
         }
         <button mat-icon-button type="button" class="mt-2" [disabled]="bulkBusy()"
           [attr.aria-label]="'Actions for ' + (linkGroup.get('target')?.value || 'new entry')"
@@ -527,5 +533,40 @@
       <button mat-button (click)="pasteAndClose(data, dialogRef)">Paste from this tab</button>
     }
     <button mat-flat-button (click)="pasteAndClose(data, dialogRef, monthJson.value)">Paste</button>
+  </mat-dialog-actions>
+</ng-template>
+
+
+<ng-template #duplicateDialog let-data>
+  <h2 mat-dialog-title>Resolve duplicate entry</h2>
+  <mat-dialog-content>
+    @for (option of [
+      { label: 'Existing entry', entry: data.currentEntry, amount: data.currentAmount },
+      { label: 'Other entry', entry: data.otherEntry, amount: data.otherAmount }
+    ]; track option.label) {
+      <p class="mb-4">
+        <strong>{{ option.label }}</strong><br>
+        <span data-sensitive-data>{{ option.entry.target }} · {{ option.entry.type | titlecase }} ·
+          {{ option.amount === null ? option.entry.value : (option.amount | currency:data.currency) }}
+          @if (categoryService.get(option.entry.source); as category) {
+            · {{ category.label }}
+          }
+          @if (envelopeName(option.entry.envelopeId); as budget) {
+            · {{ budget }}
+          }
+        </span>
+      </p>
+    }
+    @if (data.total !== null) {
+      <p>Combine adds the amounts and keeps the existing entry’s details. Total <strong data-sensitive-data>{{ data.total | currency:data.currency }}</strong>.</p>
+    }
+  </mat-dialog-content>
+  <mat-dialog-actions align="end">
+    <button mat-button type="button" mat-dialog-close cdkFocusInitial>Cancel</button>
+    <button mat-button type="button" [mat-dialog-close]="'existing'">Keep existing</button>
+    <button mat-button type="button" [mat-dialog-close]="'other'">Keep other</button>
+    @if (data.total !== null) {
+      <button mat-flat-button type="button" [mat-dialog-close]="'combine'">Combine</button>
+    }
   </mat-dialog-actions>
 </ng-template>
