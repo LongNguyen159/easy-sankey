@@ -1,21 +1,23 @@
 <div class="flex flex-col">
   <app-navbar [showBackButton]="mobile() && (showSankey() || showBudgets())" backLink="/" backLabel="Back to Home"
               [searchPreferredMonth]="(!mobile() || (!showSankey() && !showBudgets())) ? entriesOfOneMonth?.month : undefined"
-              [showMobileCenter]="false">
+              [showMobileCenter]="false"
+              [mobileMonth]="mobileMonthPicker()?.selectedDate()"
+              [mobileMonthPicker]="mobileMonthPickerElement()?.nativeElement">
     @if (!mobile()) {
       <app-month-picker (monthSelected)="onMonthChanges($event)" [highlightedMonths]="highlightMonths()"></app-month-picker>
     }
   </app-navbar>
   @if (mobile() && showBudgets()) {
     <main class="mobile-home mobile-budget-view" animate.enter="mobile-home-enter" (animate.leave)="hideLeavingMobileView($event)">
-      <app-month-picker class="mobile-month-picker" (monthSelected)="onMonthChanges($event)" [highlightedMonths]="highlightMonths()" />
+      <app-month-picker #mobilePicker class="mobile-month-picker" (monthSelected)="onMonthChanges($event)" [highlightedMonths]="highlightMonths()" />
       @if (entriesOfOneMonth?.month) {
         <ng-container [ngTemplateOutlet]="monthlyBudgets" />
       }
     </main>
   } @else if (mobile() && !showSankey()) {
     <main class="mobile-home mobile-overview" animate.enter="mobile-home-enter" (animate.leave)="hideLeavingMobileView($event)">
-      <app-month-picker class="mobile-month-picker" (monthSelected)="onMonthChanges($event)" [highlightedMonths]="highlightMonths()" />
+      <app-month-picker #mobilePicker class="mobile-month-picker" (monthSelected)="onMonthChanges($event)" [highlightedMonths]="highlightMonths()" />
       @if (entriesOfOneMonth?.month ? entriesOfOneMonth : undefined; as month) {
         @let currency = currencyService.getSelectedCurrency();
         @let savings = dataService.isDemo() ? undefined : month.savings;
@@ -102,7 +104,7 @@
   } @else if (entriesOfOneMonth) {
   @if (mobile()) {
     <div class="mobile-sankey-controls">
-      <app-month-picker class="mobile-month-picker app-glass" (monthSelected)="onMonthChanges($event)" [highlightedMonths]="highlightMonths()" />
+      <app-month-picker #mobilePicker class="mobile-month-picker app-glass" (monthSelected)="onMonthChanges($event)" [highlightedMonths]="highlightMonths()" />
     </div>
   }
   <div class="p-4 pt-0">

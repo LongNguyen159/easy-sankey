@@ -1,15 +1,24 @@
 <!-- Navbar -->
 <div #navbarSurface class="app-navbar relative" [class.app-navbar-dark]="colorService.isDarkMode()">
     @if (mobile()) {
-        @if (showBackButton || syncChip()) {
-            <div class="app-navbar-mobile-start flex flex-row items-center gap-2">
-                @if (showBackButton) {
-                    <button mat-icon-button disableRipple type="button" class="app-navbar-island app-navbar-mobile-back"
-                            [attr.aria-label]="backLabel" [title]="backLabel" (click)="navigateBack()">
-                        <mat-icon fontSet="material-symbols-outlined">arrow_back_ios</mat-icon>
-                    </button>
-                }
+        @if (showBackButton) {
+            <div class="app-navbar-mobile-start">
+                <button mat-icon-button disableRipple type="button" class="app-navbar-island app-navbar-mobile-back"
+                        [attr.aria-label]="backLabel" [title]="backLabel" (click)="navigateBack()">
+                    <mat-icon fontSet="material-symbols-outlined">arrow_back_ios</mat-icon>
+                </button>
+            </div>
+        }
+        @if (syncChip()) {
+            <div class="app-navbar-mobile-status">
                 <ng-container *ngTemplateOutlet="navbarSyncStatus" />
+            </div>
+        }
+        @if (mobileMonth(); as month) {
+            <div class="app-navbar-mobile-month" [class.app-navbar-mobile-month-visible]="mobileMonthVisible()"
+                 [attr.aria-hidden]="!mobileMonthVisible()" data-sensitive-data>
+                <span>{{ month | date: 'MMMM' }}</span>
+                <span class="app-navbar-mobile-year">{{ month | date: 'yyyy' }}</span>
             </div>
         }
     } @else {
@@ -156,6 +165,7 @@
             <button type="button" class="app-navbar-status app-navbar-sync-warning"
                     [class.app-navbar-status-error]="chip.tone === 'error'"
                     [class.app-navbar-status-warning]="chip.tone === 'warning'"
+                    [class.app-navbar-status-muted]="chip.label === syncLabels.syncing || chip.label === syncLabels.synced"
                     [title]="chip.message ?? ''"
                     [attr.aria-label]="chip.label + (chip.opensSettings ? '. Open Google Drive settings' : '. Show sync notice')"
                     (click)="$event.stopPropagation(); activateSyncStatus()">{{ chip.label }}</button>
@@ -163,6 +173,7 @@
             <span role="status" class="app-navbar-status"
                   [class.app-navbar-status-success]="chip.tone === 'success'"
                   [class.app-navbar-status-warning]="chip.tone === 'warning'"
+                  [class.app-navbar-status-muted]="chip.label === syncLabels.syncing || chip.label === syncLabels.synced"
                   [class.app-navbar-status-error]="chip.tone === 'error'"
                   [title]="chip.message ?? ''">{{ chip.label }}</span>
         }

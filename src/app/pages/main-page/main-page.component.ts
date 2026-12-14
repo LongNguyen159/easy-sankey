@@ -69,6 +69,8 @@ export class MainPageComponent extends BasePageComponent implements OnInit, OnCh
   private readonly dialog = inject(MatDialog);
 
   protected readonly mobile = inject(MobileLayoutService).active;
+  protected readonly mobileMonthPicker = viewChild<MonthPickerComponent>('mobilePicker');
+  protected readonly mobileMonthPickerElement = viewChild('mobilePicker', { read: ElementRef<HTMLElement> });
   protected readonly entryDeletion = inject(EntryDeletionService);
   protected readonly mobileEntries = inject(MobileEntryService);
   protected readonly selectedView = toSignal(inject(ActivatedRoute).queryParamMap.pipe(

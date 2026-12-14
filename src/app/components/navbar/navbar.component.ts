@@ -1,5 +1,5 @@
 import { webRuntime } from '../../data/web-runtime';
-import { Component, DestroyRef, effect, inject, Input, ChangeDetectionStrategy, OnDestroy, signal, ElementRef, viewChild, afterNextRender, Renderer2 } from '@angular/core';
+import { Component, computed, DestroyRef, effect, inject, Input, ChangeDetectionStrategy, OnDestroy, signal, ElementRef, viewChild, afterNextRender, afterRenderEffect, input, Renderer2 } from '@angular/core';
 import { Overlay } from '@angular/cdk/overlay';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
@@ -19,9 +19,10 @@ import { UiService } from '../../services/ui.service';
 import { SensitiveDataVisibilityService } from '../../services/sensitive-data-visibility.service';
 import { RoutePath } from '../models';
 import { NavbarSearchComponent } from './navbar-search.component';
-import { SyncStatusService } from '../../services/sync-status.service';
+import { syncLabels, SyncStatusService } from '../../services/sync-status.service';
 
 const collapseDistance = 64;
+const syncedChipDurationMs = 3000;
 
 @Component({
     selector: 'app-navbar',
@@ -31,6 +32,7 @@ const collapseDistance = 64;
       '[class.app-navbar-actions-hidden]': '!mobile() && navbarCollapse() >= 0.5',
       '[class.app-navbar-mobile]': 'mobile()',
       '(window:scroll)': 'onScroll()',
+      '(window:resize)': 'updateMobileMonthVisibility()',
     },
     imports: [MatMenuModule, MatIconModule, MatButtonModule, RouterModule,
         CommonModule, MatAutocompleteOrigin, NavbarSearchComponent
@@ -113,17 +115,35 @@ export class NavbarComponent implements OnDestroy {
     else this.document.getElementById('web-sync-notice')?.focus();
   }
 
-  protected readonly syncChip = inject(SyncStatusService).indicator;
+  private readonly syncIndicator = inject(SyncStatusService).indicator;
+  private readonly isSynced = computed(() => this.syncIndicator()?.label === syncLabels.synced);
+  private readonly syncedChipExpired = signal(false);
+  protected readonly syncLabels = syncLabels;
+  protected readonly syncChip = computed(() =>
+    this.isSynced() && this.syncedChipExpired() ? undefined : this.syncIndicator()
+  );
+
+  readonly mobileMonth = input<Date>();
+  readonly mobileMonthPicker = input<HTMLElement>();
+  protected readonly mobileMonthVisible = signal(false);
 
   readonly visibleHeight = signal(0);
   private resizeObserver?: ResizeObserver;
 
   constructor() {
     const renderer = inject(Renderer2);
+    effect((onCleanup) => {
+      this.syncedChipExpired.set(false);
+      if (this.isSynced()) {
+        const timer = setTimeout(() => this.syncedChipExpired.set(true), syncedChipDurationMs);
+        onCleanup(() => clearTimeout(timer));
+      }
+    });
     effect(() => {
       if (this.mobile()) return;
       this.releaseSearchViewport();
     });
+    afterRenderEffect({ read: () => this.updateMobileMonthVisibility() });
     afterNextRender(() => {
       const surface = this.navbarSurface()?.nativeElement;
       if (!surface) return;
@@ -132,6 +152,7 @@ export class NavbarComponent implements OnDestroy {
       this.resizeObserver = new ResizeObserver(() => {
         this.visibleHeight.set(surface.offsetHeight);
         this.syncScrollRange();
+        this.updateMobileMonthVisibility();
       });
       this.resizeObserver.observe(surface);
       this.resizeObserver.observe(this.document.body);
@@ -188,8 +209,19 @@ export class NavbarComponent implements OnDestroy {
     this.expansionFrame = undefined;
   }
 
+  protected updateMobileMonthVisibility(): void {
+    const picker = this.mobile() ? this.mobileMonthPicker() : undefined;
+    const surface = this.navbarSurface()?.nativeElement;
+    if (this.document.documentElement.classList.contains('cdk-global-scrollblock')) return;
+    this.mobileMonthVisible.set(!!picker && !!surface &&
+      picker.getBoundingClientRect().bottom <= surface.getBoundingClientRect().bottom);
+  }
+
   protected onScroll(): void {
-    if (this.mobile()) return;
+    if (this.mobile()) {
+      this.updateMobileMonthVisibility();
+      return;
+    }
     const root = this.document.documentElement;
     // CDK temporarily fixes the document in place while a modal locks scrolling.
     if (root.classList.contains('cdk-global-scrollblock')) return;

@@ -87,7 +87,7 @@
             <p class="settings-label">
               @switch (status.phase) {
                 @case ('disconnected') { Google Drive disconnected }
-                @case ('checking') { Checking Drive }
+                @case ('checking') { Syncing… }
                 @case ('synced') { Synced automatically }
                 @default { {{ status.message }} }
               }
