@@ -259,10 +259,13 @@ describe('NavbarComponent', () => {
     expect(navbar.classList.contains('app-navbar-actions-hidden')).toBeTrue();
     const preference = window.matchMedia('(prefers-reduced-motion: reduce)');
     spyOn(window, 'matchMedia').and.returnValue({ ...preference, matches: true });
+    spyOn(window.performance, 'now').and.returnValue(100);
+    const requestFrame = spyOn(window, 'requestAnimationFrame').and.returnValue(1);
     const expandButton = navbar.querySelector<HTMLButtonElement>('.app-navbar-expand')!;
     const controlClick = jasmine.createSpy().and.callFake((event: Event) => event.stopPropagation());
     expandButton.addEventListener('click', controlClick);
     expandButton.click();
+    requestFrame.calls.mostRecent().args[0](280);
     fixture.detectChanges();
 
     expect(controlClick).toHaveBeenCalledTimes(1);

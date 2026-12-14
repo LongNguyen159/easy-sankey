@@ -170,8 +170,7 @@ export class IncomeDistributionChartComponent extends BaseChartComponent impleme
 
     const content = this.chartContent?.nativeElement;
     this.chartFade?.cancel();
-    if (fadeIn && content
-      && !content.ownerDocument.defaultView?.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    if (fadeIn && content) {
       this.chartFade = content.animate([{ opacity: 0 }, { opacity: 1 }], {
         duration: 300,
         easing: 'ease-in-out'

@@ -164,12 +164,10 @@ input[matInput] {
   }
 }
 
-@media (prefers-reduced-motion: no-preference) {
-  .entry-feedback-enter {
-    animation: entry-feedback-in 200ms var(--mobile-motion-ease) both;
-  }
+.entry-feedback-enter {
+  animation: entry-feedback-in 200ms var(--mobile-motion-ease) both;
+}
 
-  @keyframes entry-feedback-in {
-    from { opacity: 0; }
-  }
+@keyframes entry-feedback-in {
+  from { opacity: 0; }
 }

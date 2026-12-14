@@ -84,9 +84,7 @@
         transform: translate(var(--app-glass-highlight-x), var(--app-glass-highlight-y));
         pointer-events: none;
 
-        @media (prefers-reduced-motion: no-preference) {
-            transition: transform 220ms ease-out, width 220ms ease-out, height 220ms ease-out;
-        }
+        transition: transform 220ms ease-out, width 220ms ease-out, height 220ms ease-out;
     }
 
     &[data-glass-highlight] > mat-button-toggle.mat-button-toggle-checked {

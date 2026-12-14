@@ -179,9 +179,7 @@ app-input-list .entry-sticky-header {
     clip-path: inset(100% 0 -12px);
     opacity: 0;
 
-    @media (prefers-reduced-motion: no-preference) {
-      transition: opacity 150ms ease;
-    }
+    transition: opacity 150ms ease;
   }
 
   @container scroll-state(stuck: top) {

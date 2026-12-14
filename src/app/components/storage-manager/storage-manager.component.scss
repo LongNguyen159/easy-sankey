@@ -26,10 +26,8 @@
     visibility: hidden;
 }
 
-@media (prefers-reduced-motion: no-preference) {
-    .finance-summary-bar {
-        transition: opacity 180ms ease-out, visibility 180ms;
-    }
+.finance-summary-bar {
+    transition: opacity 180ms ease-out, visibility 180ms;
 }
 
 @container scroll-state(stuck: top) {

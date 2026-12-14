@@ -11,7 +11,6 @@ export class AnimateContentHeightDirective {
       const window = host.ownerDocument.defaultView;
       if (!content || !window) return;
 
-      const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
       let height = content.getBoundingClientRect().height;
       let animation: Animation | undefined;
       const observer = new ResizeObserver(() => {
@@ -23,7 +22,7 @@ export class AnimateContentHeightDirective {
           : height;
         animation?.cancel();
         height = nextHeight;
-        if (reducedMotion.matches || !host.getClientRects().length || !host.offsetWidth) return;
+        if (!host.getClientRects().length || !host.offsetWidth) return;
 
         animation = host.animate(
           [{ height: `${previousHeight}px`, overflow: 'clip' }, { height: `${height}px`, overflow: 'clip' }],

@@ -71,10 +71,8 @@
   to { opacity: 1; }
 }
 
-@media (prefers-reduced-motion: no-preference) {
-  .category-list:has(> .cdk-drag-placeholder) > .category-row-mobile:not(.cdk-drag-placeholder) {
-    transition: transform 120ms ease-out;
-  }
+.category-list:has(> .cdk-drag-placeholder) > .category-row-mobile:not(.cdk-drag-placeholder) {
+  transition: transform 120ms ease-out;
 }
 
 .category-preview-handle {

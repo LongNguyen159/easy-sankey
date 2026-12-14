@@ -253,7 +253,7 @@
 <ng-template #entryList let-rows>
   <div cdkDropList [cdkDropListData]="rows" (cdkDropListDropped)="dropEntries($event)">
     @for (linkGroup of rows; track linkGroup.get('id').value; let index = $index) {
-      <div [formGroup]="linkGroup" class="entry-editor-row motion-safe:transition-colors motion-safe:duration-200 motion-safe:ease-out"
+      <div [formGroup]="linkGroup" class="entry-editor-row transition-colors duration-200 ease-out"
         [style]="revealedEntry()?.id === linkGroup.get('id').value && revealedEntry()?.month === dataMonth ? revealedEntryStyle() : null"
         [cdkContextMenuTriggerFor]="entryClipboardMenu" [cdkContextMenuTriggerData]="{ entry: linkGroup }"
         cdkDrag cdkDragLockAxis="y" [cdkDragDisabled]="editMode() || bulkBusy() || rows.length < 2"

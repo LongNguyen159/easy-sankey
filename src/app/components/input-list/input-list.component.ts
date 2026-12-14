@@ -1340,7 +1340,7 @@ export class InputListComponent extends BasePageComponent implements OnInit, OnD
 
   private animateEntryRow(name: HTMLInputElement | undefined, direction: 'enter' | 'leave'): Animation | undefined {
     const entry = name?.closest<HTMLElement>('.entry-editor-row');
-    if (!entry || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    if (!entry) return;
 
     const { height, paddingTop, marginBottom } = getComputedStyle(entry);
     const collapsed = { height: '0px', paddingTop: '0px', marginBottom: '0px', opacity: 0, overflow: 'clip' };

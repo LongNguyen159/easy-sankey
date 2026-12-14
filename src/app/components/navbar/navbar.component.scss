@@ -687,25 +687,26 @@ html:has(.app-mobile-tab-bar) {
 }
 
 
-@media (prefers-reduced-motion: no-preference) {
-    .app-mobile-tab-bar::after {
-        transition: inset-inline-start 280ms var(--mobile-motion-ease),
-            inline-size 280ms var(--mobile-motion-ease), opacity 150ms ease;
-    }
+.app-mobile-tab-bar::after {
+    transition: inset-inline-start 280ms var(--mobile-motion-ease),
+        inline-size 280ms var(--mobile-motion-ease), opacity 150ms ease;
+}
 
-    .app-mobile-search-panel[open] {
-        transition: opacity 120ms ease-out;
+.app-mobile-search-panel[open] {
+    transform-origin: center bottom;
+    animation: mobile-search-in 220ms var(--mobile-motion-ease);
+}
 
-        @starting-style {
-            opacity: 0;
-        }
+@keyframes mobile-search-in {
+    from {
+        scale: 0.94;
     }
+}
 
-    .app-mobile-search-heading button mat-icon {
-        transition: rotate 240ms var(--mobile-motion-ease);
-    }
+.app-mobile-search-heading button mat-icon {
+    transition: rotate 240ms var(--mobile-motion-ease);
+}
 
-    .app-mobile-search-heading button[aria-expanded='true'] mat-icon {
-        rotate: 180deg;
-    }
+.app-mobile-search-heading button[aria-expanded='true'] mat-icon {
+    rotate: 180deg;
 }

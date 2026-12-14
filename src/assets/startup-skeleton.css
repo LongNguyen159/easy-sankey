@@ -73,8 +73,6 @@
 .startup-skeleton-line:nth-child(2) { width: 64%; }
 .startup-skeleton-line:nth-child(3) { width: 72%; }
 
-ion-skeleton-text.startup-skeleton-tab-bar { display: none; }
-
 @media (width < 768px), (hover: none) and (pointer: coarse) {
   .startup-skeleton-layout {
     max-inline-size: 34rem;
@@ -82,25 +80,6 @@ ion-skeleton-text.startup-skeleton-tab-bar { display: none; }
   }
 
   .startup-skeleton-chart { height: 6rem; }
-
-  ion-skeleton-text.startup-skeleton-tab-bar {
-    display: block;
-    position: absolute;
-    inset-inline: 1.25rem;
-    inset-block-end: max(0.75rem, env(safe-area-inset-bottom));
-    margin-inline: auto;
-    width: auto;
-    max-inline-size: 24rem;
-    height: 3.5rem;
-    --border-radius: 999px;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  ion-skeleton-text.startup-skeleton-block {
-    animation: none;
-    background: rgba(var(--startup-skeleton-rgb), 0.065);
-  }
 }
 
 .startup-skeleton-status {

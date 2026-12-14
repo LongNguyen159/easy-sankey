@@ -70,16 +70,14 @@
     state-layer-size: var(--app-touch-target),
   ));
 
-  @media (prefers-reduced-motion: no-preference) {
-    .mat-mdc-dialog-inner-container {
-      transform-origin: bottom center;
-    }
+  .mat-mdc-dialog-inner-container {
+    transform-origin: bottom center;
+  }
 
-    // Material removes the open class before adding the closing class on the next frame.
-    .mat-mdc-dialog-container:not(.mdc-dialog--open, ._mat-animation-noopable) .mat-mdc-dialog-inner-container {
-      scale: 0.96;
-      transition: opacity 70ms ease-in, scale 70ms ease-in;
-    }
+  // Material removes the open class before adding the closing class on the next frame.
+  .mat-mdc-dialog-container:not(.mdc-dialog--open, ._mat-animation-noopable) .mat-mdc-dialog-inner-container {
+    scale: 0.96;
+    transition: opacity 70ms ease-in, scale 70ms ease-in;
   }
 
   .mat-mdc-dialog-surface {

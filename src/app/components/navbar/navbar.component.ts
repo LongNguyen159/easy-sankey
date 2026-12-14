@@ -48,6 +48,7 @@ export class NavbarComponent implements OnDestroy {
   private readonly mobileSearchDialog = viewChild<ElementRef<HTMLDialogElement>>('mobileSearchDialog');
   private readonly mobileSearch = viewChild<NavbarSearchComponent>('mobileSearch');
   private stopWatchingSearchViewport?: () => void;
+  private closingMobileSearch = false;
   protected readonly mobileEntries = inject(MobileEntryService);
   protected readonly currentMonth = signal(formatDateToYYYYMM(new Date()));
 
@@ -73,12 +74,25 @@ export class NavbarComponent implements OnDestroy {
     this.mobileSearch()?.focusInput();
   }
 
-  protected closeMobileSearch(restoreFocus = false): void {
-    this.mobileSearchDialog()?.nativeElement.close();
-    this.releaseSearchViewport();
+  protected async closeMobileSearch(restoreFocus = false): Promise<boolean> {
+    const dialog = this.mobileSearchDialog()?.nativeElement;
+    if (!dialog?.open || this.closingMobileSearch) return false;
+
+    this.closingMobileSearch = true;
+    try {
+      await dialog.animate({ opacity: [1, 0] }, {
+        duration: 150,
+        easing: 'ease-out',
+      }).finished;
+    } finally {
+      this.closingMobileSearch = false;
+      dialog.close();
+      this.releaseSearchViewport();
+    }
     const trigger = this.mobileSearchButton()?.nativeElement;
     if (restoreFocus) trigger?.focus({ preventScroll: true });
     else trigger?.blur();
+    return true;
   }
 
   private releaseSearchViewport(): void {
@@ -87,9 +101,8 @@ export class NavbarComponent implements OnDestroy {
     this.searchScroll.disable();
   }
 
-  protected selectMobileSearch(entry: EntrySearchResult): void {
-    this.closeMobileSearch(true);
-    void this.mobileEntries.edit(entry.month, entry.id);
+  protected async selectMobileSearch(entry: EntrySearchResult): Promise<void> {
+    if (await this.closeMobileSearch(true)) void this.mobileEntries.edit(entry.month, entry.id);
   }
 
   protected activateSyncStatus(): void {
@@ -150,11 +163,6 @@ export class NavbarComponent implements OnDestroy {
   private expandNavbar(): void {
     const window = this.document.defaultView;
     if (!this.navbarCollapse() || this.expansionFrame !== undefined || !window) return;
-
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      this.navbarCollapse.set(0);
-      return;
-    }
 
     const start = window.performance.now();
     const initialCollapse = this.navbarCollapse();
