@@ -205,6 +205,7 @@ export class InputListComponent extends BasePageComponent implements OnInit, OnD
   private readonly clipboard = inject(Clipboard);
   private readonly announcer = inject(LiveAnnouncer);
   protected readonly newEntries = new Set<FormGroup>();
+  protected readonly enteringEntries = new WeakSet<FormGroup>();
   protected readonly entryDeletion = inject(EntryDeletionService);
   private readonly removingEntries = new WeakSet<FormGroup>();
   protected readonly editMode = signal(false);
@@ -1405,6 +1406,7 @@ export class InputListComponent extends BasePageComponent implements OnInit, OnD
       this.newEntries.add(row);
     }
     const index = this.groupedEntries && !group ? this.linkArray.length : 0;
+    this.enteringEntries.add(row);
     this.linkArray.insert(index, row, { emitEvent: false });
     this.filterLinks('');
     this.isVariableCostsExpanded = true;
@@ -1420,16 +1422,14 @@ export class InputListComponent extends BasePageComponent implements OnInit, OnD
       name.style.scrollMarginTop = `${headerClearance}px`;
       name.scrollIntoView({ block: 'nearest', inline: 'nearest' });
       name.focus({ preventScroll: true });
-
-      name.closest<HTMLElement>('.entry-editor-row')?.animate([
-        { opacity: 0, transform: 'translateY(-12px)' },
-        { opacity: 1, transform: 'translateY(0)' },
-      ], {
-        duration: 230,
-        easing: 'ease-out',
-      });
     }, { injector: this.injector });
     return row;
+  }
+
+  protected finishEntryEntrance(row: FormGroup, event: AnimationEvent): void {
+    if (event.target === event.currentTarget && event.animationName === 'entry-editor-open') {
+      this.enteringEntries.delete(row);
+    }
   }
 
   private animateEntryRemoval(name: HTMLInputElement | undefined): Animation | undefined {

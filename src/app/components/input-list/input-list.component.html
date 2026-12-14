@@ -256,6 +256,8 @@
       @let isRevealed = revealedEntry()?.id === linkGroup.get('id').value && revealedEntry()?.month === dataMonth;
       @let isDuplicate = isDuplicateEntry(linkGroup);
       <div [formGroup]="linkGroup" class="entry-editor-row transition-colors duration-200 ease-out"
+        [class.entry-editor-row-entering]="enteringEntries.has(linkGroup)"
+        (animationend)="finishEntryEntrance(linkGroup, $event)"
         [class.entry-editor-row-duplicate]="isDuplicate"
         [class.entry-editor-row-revealed]="isRevealed && !isDuplicate"
         [style]="isRevealed && !isDuplicate ? revealedEntryStyle() : null"

@@ -129,6 +129,35 @@ mat-card {
   border-radius: var(--app-editor-entry-row-radius);
 }
 
+.entry-editor-row-entering {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  overflow: clip;
+  animation: entry-editor-open 260ms ease-out both,
+    entry-editor-fade-in 170ms ease-out 30ms both;
+
+  > app-entry-swipe-row {
+    min-block-size: 0;
+  }
+}
+
+@keyframes entry-editor-open {
+  from {
+    grid-template-rows: 0fr;
+    margin-bottom: 0;
+  }
+
+  to {
+    grid-template-rows: 1fr;
+    margin-bottom: .5rem;
+  }
+}
+
+@keyframes entry-editor-fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
 .entry-editor-row-revealed .mat-mdc-form-field .mat-mdc-text-field-wrapper.mdc-text-field--outlined {
   // Composite the translucent field color over the original row surface.
   background-color: var(--app-swipe-row-surface);
