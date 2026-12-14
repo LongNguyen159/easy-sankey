@@ -100,18 +100,18 @@ function highlightDifferences(left: DiffToken[], right: DiffToken[], separator =
           </span>
         </summary>
         <div class="overflow-x-auto">
-          <table class="comparison-table" [attr.aria-label]="group.name + ' differences'">
-            <thead>
-              <tr>
-                <th scope="col" class="w-1/4">Item</th>
-                <th scope="col">{{ beforeLabel() }}</th>
-                <th scope="col">{{ afterLabel() }}</th>
+          <table role="table" class="comparison-table" [attr.aria-label]="group.name + ' differences'">
+            <thead role="rowgroup">
+              <tr role="row">
+                <th role="columnheader" scope="col" class="w-1/4">Item</th>
+                <th role="columnheader" scope="col">{{ beforeLabel() }}</th>
+                <th role="columnheader" scope="col">{{ afterLabel() }}</th>
               </tr>
             </thead>
-            <tbody>
+            <tbody role="rowgroup">
               @for (row of group.rows; track row.key) {
-                <tr>
-                  <th scope="row">
+                <tr role="row">
+                  <th role="rowheader" scope="row">
                     <span data-sensitive-data>{{ row.name }}</span>
                     @if (row.month; as month) {
                       <span class="item-month mt-1 block" data-sensitive-data>
@@ -119,10 +119,12 @@ function highlightDifferences(left: DiffToken[], right: DiffToken[], separator =
                       </span>
                     }
                   </th>
-                  <td>
+                  <td role="cell" aria-colindex="2" [class.absent-addition]="!row.local && row.difference?.kind === 'added'">
+                    <span class="stacked-copy-label" aria-hidden="true">{{ beforeLabel() }}</span>
                     <ng-container *ngTemplateOutlet="copy; context: { $implicit: row, side: 'local', showYear: comparison().showYear }" />
                   </td>
-                  <td>
+                  <td role="cell" aria-colindex="3" [class.absent-addition]="!row.drive && row.difference?.kind === 'added'">
+                    <span class="stacked-copy-label" aria-hidden="true">{{ afterLabel() }}</span>
                     <ng-container *ngTemplateOutlet="copy; context: { $implicit: row, side: 'drive', showYear: comparison().showYear }" />
                   </td>
                 </tr>

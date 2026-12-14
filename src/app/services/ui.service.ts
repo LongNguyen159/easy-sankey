@@ -79,6 +79,7 @@ export class UiService {
     const dialogRef = this._dialog.open(ConfirmDialogComponent, {
       width: width,
       height: height,
+      maxWidth: dialogData.updates ? 'calc(100dvw - 2rem)' : undefined,
       maxHeight: '80dvh',
       data: dialogData
     });

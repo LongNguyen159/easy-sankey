@@ -3,6 +3,7 @@
   --diff-green: light-dark(#17683b, #9be0b0);
   --diff-red: light-dark(#a32a38, #ffafb7);
   display: block;
+  container-type: inline-size;
 }
 
 .changes-group {
@@ -133,11 +134,64 @@
   border-radius: 50%;
 }
 
-:host(.compact) .comparison-table {
-  min-width: 0;
+@container (width >= 28rem) {
+  :host(.compact) .comparison-table {
+    min-width: 0;
 
-  th,
-  td {
-    padding: 8px;
+    th,
+    td {
+      padding: 8px;
+    }
+  }
+}
+
+.stacked-copy-label {
+  display: none;
+}
+
+@container (width < 28rem) {
+  .comparison-table {
+    display: block;
+    min-width: 0;
+
+    thead {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+    }
+
+    tbody,
+    tbody tr {
+      display: block;
+    }
+
+    tbody tr {
+      padding: .875rem 1rem;
+      border-top: 1px solid color-mix(in srgb, var(--mat-sys-outline-variant), transparent 45%);
+    }
+
+    tbody tr > :is(th, td) {
+      display: block;
+      padding: 0;
+      border: 0;
+    }
+
+    tbody td {
+      margin-block-start: .75rem;
+    }
+
+    tbody tr > td.absent-addition {
+      display: none;
+    }
+  }
+
+  .stacked-copy-label {
+    display: block;
+    margin-block-end: .25rem;
+    color: var(--mat-sys-on-surface-variant);
+    font-size: .75rem;
+    font-weight: 600;
   }
 }
