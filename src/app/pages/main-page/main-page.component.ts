@@ -1,5 +1,5 @@
 import { UiService } from '../../services/ui.service';
-import { afterNextRender, AnimationCallbackEvent, ChangeDetectionStrategy, Component, computed, effect, ElementRef, inject, Injector, Input, OnChanges, OnInit, SimpleChanges, signal, viewChild, ViewEncapsulation } from '@angular/core';
+import { afterNextRender, afterRenderEffect, AnimationCallbackEvent, ChangeDetectionStrategy, Component, computed, effect, ElementRef, inject, Injector, Input, OnChanges, OnInit, SimpleChanges, signal, viewChild, viewChildren, ViewEncapsulation } from '@angular/core';
 import { parseLocaleStringToNumber } from '../../utils/utils';
 import { MatMenuModule } from '@angular/material/menu';
 import { MatCardModule } from '@angular/material/card';
@@ -96,6 +96,18 @@ export class MainPageComponent extends BasePageComponent implements OnInit, OnCh
   }
 
   protected readonly showAllMobileEntries = signal(false);
+  private readonly mobileEntryRows = viewChildren<ElementRef<HTMLLIElement>>('mobileEntryRow');
+  protected readonly mobileListRevealIndex = computed(() => {
+    const reveal = this.mobileEntries.listReveal();
+    if (!reveal || !this.mobile() || this.showSankey() || this.showBudgets()
+      || this.monthData()?.month !== reveal.month) return null;
+    return this.recentEntries().findIndex(entry => entry.id === reveal.id);
+  });
+  private readonly highlightedMobileEntry = signal<{ month: string; id: string } | null>(null);
+  protected readonly mobileEntryHighlightId = computed(() => {
+    const highlight = this.highlightedMobileEntry();
+    return highlight?.month === this.monthData()?.month ? highlight?.id : undefined;
+  });
   protected hideLeavingMobileView(event: AnimationCallbackEvent): void {
     // Entry-row animations can keep the outgoing view in the DOM during navigation.
     (event.target as HTMLElement).hidden = true;
@@ -148,6 +160,47 @@ export class MainPageComponent extends BasePageComponent implements OnInit, OnCh
 
   constructor() {
     super();
+    effect(() => {
+      if ((this.mobileListRevealIndex() ?? -1) >= 3) this.showAllMobileEntries.set(true);
+    });
+    afterRenderEffect({
+      read: onCleanup => {
+        const reveal = this.mobileEntries.listReveal();
+        const index = this.mobileListRevealIndex();
+        if (!reveal || index === null) return;
+        if (index < 0) {
+          this.mobileEntries.listReveal.set(null);
+          this.ui.showSnackBar('Entry no longer available');
+          return;
+        }
+
+        const row = this.mobileEntryRows().find(({ nativeElement }) => nativeElement.dataset['entryId'] === reveal.id);
+        if (!row) return;
+
+        // Let the document lay out the newly expanded Ionic rows before measuring.
+        let frame = requestAnimationFrame(() => {
+          frame = requestAnimationFrame(() => {
+            const element = row.nativeElement;
+            if (!element.isConnected || this.mobileEntries.listReveal() !== reveal) return;
+
+            const bounds = element.getBoundingClientRect();
+            const viewport = window.visualViewport;
+            const viewportCenter = (viewport?.offsetTop ?? 0) + (viewport?.height ?? window.innerHeight) / 2;
+            window.scrollTo({
+              top: window.scrollY + bounds.top + bounds.height / 2 - viewportCenter,
+              behavior: 'instant',
+            });
+
+            this.highlightedMobileEntry.set(reveal);
+            this.mobileEntries.listReveal.set(null);
+            setTimeout(() => {
+              if (this.highlightedMobileEntry() === reveal) this.highlightedMobileEntry.set(null);
+            }, 1800);
+          });
+        });
+        onCleanup(() => cancelAnimationFrame(frame));
+      },
+    });
     effect(() => {
       if (!this.revealedEntryName()) return;
       afterNextRender(() => {

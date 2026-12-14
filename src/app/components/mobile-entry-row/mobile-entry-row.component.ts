@@ -24,6 +24,10 @@ import { EntrySwipeRowComponent } from '../entry-swipe-row/entry-swipe-row.compo
       text-align: start;
     }
 
+    .entry-edit.entry-highlighted {
+      background-color: light-dark(rgb(0 122 255 / 14%), rgb(10 132 255 / 24%));
+    }
+
     .entry-line {
       display: flex;
       align-items: center;
@@ -54,7 +58,7 @@ import { EntrySwipeRowComponent } from '../entry-swipe-row/entry-swipe-row.compo
   template: `
     <app-entry-swipe-row presentation="list" [enabled]="!disabled()" [deleteLabel]="'Delete ' + name()"
         (deleteRequested)="deleteRequested.emit()">
-      <button mat-button disableRipple type="button" class="entry-edit" [disabled]="disabled()"
+      <button mat-button disableRipple type="button" class="entry-edit" [class.entry-highlighted]="highlighted()" [disabled]="disabled()"
           (click)="editRequested.emit()" (keydown.delete)="deleteRequested.emit()">
         <span class="entry-line">
           <span class="entry-name" data-sensitive-data>{{ name() }}</span>
@@ -71,6 +75,7 @@ export class MobileEntryRowComponent {
   readonly amount = input.required<number>();
   readonly currency = input.required<string>();
   readonly disabled = input(false);
+  readonly highlighted = input(false);
   readonly editRequested = output<void>();
   readonly deleteRequested = output<void>();
 }

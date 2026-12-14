@@ -1,3 +1,4 @@
+import { MobileEntryService } from '../../services/mobile-entry.service';
 import { FixedCostService } from '../../services/fixed-cost.service';
 import { calculateMonth } from '../../utils/month-calculation';
 import { signal } from '@angular/core';
@@ -117,6 +118,45 @@ describe('MainPageComponent', () => {
     confirmation.querySelector<HTMLButtonElement>('button[mat-flat-button]')!.click();
     await apply.calls.mostRecent().returnValue;
     expect(component.entriesOfOneMonth.rawInput).toEqual([jasmine.objectContaining(groceries)]);
+  });
+
+  it('scrolls to an entry revealed from its sheet while the mobile list is collapsed', async () => {
+    mobile.set(true);
+    const data = component.dataService;
+    const month = '2000-01';
+    const entries = Array.from({ length: 30 }, (_, index) => ({
+      id: `expense-${index}`, target: `Expense ${index}`, type: EntryType.Expense,
+      value: 10, lastEditedAt: 30 - index,
+    }));
+    await data.ready;
+    await data.selectMonth(month);
+    await data.saveMonthDraft(entries, month);
+    fixture.detectChanges();
+
+    const host = fixture.nativeElement as HTMLElement;
+    const target = '[data-entry-id="expense-29"]';
+    expect(host.querySelector(target)).toBeNull();
+
+    await TestBed.inject(MobileEntryService).edit(month, 'expense-29');
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const sheet = document.querySelector<HTMLElement>('app-mobile-entry-sheet')!;
+    const reveal = Array.from(sheet.querySelectorAll('button'))
+      .find(button => button.textContent?.includes('Reveal in list'))!;
+    window.scrollTo({ top: 0, behavior: 'instant' });
+    reveal.click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    await new Promise<void>(resolve => {
+      requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+    });
+    fixture.detectChanges();
+
+    expect(window.scrollY).toBeGreaterThan(0);
+    const row = host.querySelector<HTMLElement>(target)!;
+    expect(row.querySelector('.entry-highlighted')).not.toBeNull();
+    expect(row.getBoundingClientRect().bottom).toBeLessThanOrEqual(window.innerHeight);
+    expect(row.getBoundingClientRect().top).toBeGreaterThanOrEqual(0);
   });
 
   it('keeps the compact entry draft when desktop charts take over after a resize', async () => {

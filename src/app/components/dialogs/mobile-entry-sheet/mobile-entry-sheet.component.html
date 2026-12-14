@@ -76,6 +76,14 @@
         </div>
       </mat-expansion-panel>
     </fieldset>
+    @if (original && !recurring) {
+      <div class="flex flex-row w-full justify-center-safe">
+        <button mat-button disableRipple type="button" (click)="dismiss('reveal-in-list')" [disabled]="saving()">
+          <mat-icon fontSet="material-symbols-outlined">format_list_bulleted</mat-icon>
+          Reveal in list
+        </button>
+      </div>
+    }
   </mat-dialog-content>
   <div class="entry-feedback-size" appAnimateContentHeight>
     <div class="entry-feedback">

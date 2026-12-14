@@ -1,7 +1,8 @@
-import { inject, Injectable } from '@angular/core';
+import { inject, Injectable, signal } from '@angular/core';
 import { MatDialog } from '@angular/material/dialog';
 import { MobileEntrySheetComponent, type MobileEntrySheetData, type RecurringEntrySheetOptions } from '../components/dialogs/mobile-entry-sheet/mobile-entry-sheet.component';
-import type { UserDefinedLink } from '../components/models';
+import { Router } from '@angular/router';
+import { RoutePath, type UserDefinedLink } from '../components/models';
 import { formatDateToYYYYMM } from '../utils/utils';
 import { DataService } from './data.service';
 import { UiService } from './ui.service';
@@ -13,6 +14,8 @@ export class MobileEntryService {
   private readonly data = inject(DataService);
   private readonly dialog = inject(MatDialog);
   private readonly ui = inject(UiService);
+  private readonly router = inject(Router);
+  readonly listReveal = signal<{ month: string; id: string } | null>(null);
   private opening = false;
   private readonly dialogId = 'mobile-entry';
 
@@ -42,6 +45,16 @@ export class MobileEntryService {
     this.open({ recurring, entry, month: formatDateToYYYYMM(this.data.selectedActiveDate) });
   }
 
+  private async revealInList(month: string, id: string): Promise<void> {
+    try {
+      if (month !== formatDateToYYYYMM(this.data.selectedActiveDate)) await this.data.selectMonth(month);
+      if (this.router.url !== RoutePath.MainPage && !await this.router.navigateByUrl(RoutePath.MainPage)) return;
+      this.listReveal.set({ month, id });
+    } catch {
+      this.ui.showSnackBar('Could not reveal the entry');
+    }
+  }
+
   private open(data: MobileEntrySheetData): void {
     if (this.dialog.getDialogById(this.dialogId)) return;
     const ref = this.dialog.open<MobileEntrySheetComponent, MobileEntrySheetData, string>(MobileEntrySheetComponent, {
@@ -59,6 +72,12 @@ export class MobileEntryService {
       enterAnimationDuration: 0,
       exitAnimationDuration: 140,
     });
+    if (data.entry && !data.recurring) {
+      const { month, entry } = data;
+      ref.afterClosed().subscribe(result => {
+        if (result === 'reveal-in-list') void this.revealInList(month, entry.id);
+      });
+    }
     if (!data.entry) {
       // Render and focus during the original tap so mobile Safari can open the keypad.
       ref.componentRef?.changeDetectorRef.detectChanges();

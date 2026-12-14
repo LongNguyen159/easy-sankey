@@ -250,7 +250,7 @@ export class MobileEntrySheetComponent {
     this.type.set(type);
   }
 
-  protected async dismiss(): Promise<void> {
+  protected async dismiss(result?: 'reveal-in-list'): Promise<void> {
     if (this.saving() || this.confirming) return;
     if (this.dirty()) {
       this.confirming = true;
@@ -266,7 +266,7 @@ export class MobileEntrySheetComponent {
         this.confirming = false;
       }
     }
-    this.ref.close();
+    this.ref.close(result);
   }
 
   protected reviewDrive(): void {

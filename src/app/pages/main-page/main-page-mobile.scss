@@ -95,7 +95,7 @@
         animation: mobile-home-in 220ms var(--mobile-motion-ease) both;
     }
 
-    .mobile-entry-enter {
+    .app-mobile-entry-list:not(.mobile-entry-list-revealing) .mobile-entry-enter {
         animation: mobile-entry-expand 240ms var(--mobile-motion-ease) both;
     }
 
