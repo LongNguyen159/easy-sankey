@@ -419,7 +419,7 @@ export class DataService {
       return this.database.api.entries.get({ month, id });
     }
 
-    async saveSingleEntry(month: string, entry: UserDefinedLink, original?: UserDefinedLink): Promise<void> {
+    async saveSingleEntry(month: string, entry: UserDefinedLink, original?: UserDefinedLink, amountExpression?: string | number): Promise<void> {
       await this.ready;
       if (!await this.flushEdits()) throw new Error('Save or correct the other open editor before continuing.');
 
@@ -472,15 +472,19 @@ export class DataService {
               month, entries: [entry], lastUpdated: new Date().toISOString(), expectedRevision: null,
             })).value;
           }
+          const history = original && original.value !== value && amountExpression !== undefined
+            ? this.amountHistory(id, amountExpression)
+            : undefined;
           const result = original
             ? await this.database.api.entries.update({
               month, id, changes: {
                 target, type, value, source: category, envelopeId,
                 ...(hasNewTimestamp ? { lastEditedAt } : {}),
-              }, expected: original,
+              }, expected: original, ...(history ? { history } : {}),
             })
             : await this.database.api.entries.create({ month, entry });
           if (!result.value) throw new Error('The entry could not be saved. Try again.');
+          if (history) this.logService.invalidateEntries(month, [id]);
           const updated = await this.database.api.months.get(month);
           if (!updated) throw new Error('The saved month could not be loaded. Try again.');
           return updated;
@@ -506,8 +510,7 @@ export class DataService {
       const original=source.entries.find(item=>item.id===entry.id);
       if(!original)throw new Error('Entry does not exist.');
       const updated={...original,value,lastEditedAt:Date.now()};
-      const timestamp=new Date().toLocaleString('en-GB',{month:'short',day:'2-digit',hour:'2-digit',minute:'2-digit'});
-      await this.database.command(()=>this.database.api.entries.update({month,id:updated.id,changes:{value,lastEditedAt:updated.lastEditedAt},expected:original,history:{[updated.id]:{timestamp,value:expression}}}));
+      await this.database.command(()=>this.database.api.entries.update({month,id:updated.id,changes:{value,lastEditedAt:updated.lastEditedAt},expected:original,history:this.amountHistory(updated.id, expression)}));
       const saved=await this.database.api.months.get(month);
       if(!saved)throw new Error('Month does not exist.');
       this.sources.set(month,saved);
@@ -516,6 +519,11 @@ export class DataService {
       if(this.processedSingleMonthEntries$.value.month===month)this.processedSingleMonthEntries$.next(data);
       this.logService.invalidateEntries(month, [updated.id]);
       this.dataSaved$.next(true);
+    }
+
+    private amountHistory(id: string, value: string | number) {
+      const timestamp = new Date().toLocaleString('en-GB', { month: 'short', day: '2-digit', hour: '2-digit', minute: '2-digit' });
+      return { [id]: { timestamp, value } };
     }
 
     private calculateMonth(entries: UserDefinedLink[], month: string, lastUpdated: Date | string,

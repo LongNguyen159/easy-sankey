@@ -117,6 +117,21 @@ input[matInput] {
   margin: 0;
 }
 
+.entry-history {
+  display: grid;
+  gap: 0.75rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  overflow-wrap: anywhere;
+}
+
+.entry-history-date {
+  display: block;
+  color: var(--mat-sys-on-surface-variant);
+  font-size: 0.8125rem;
+}
+
 .entry-budget-name,
 .entry-budget-limit {
   display: block;

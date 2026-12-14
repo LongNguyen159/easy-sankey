@@ -75,6 +75,38 @@
           <ng-container [ngTemplateOutlet]="budgetField" />
         </div>
       </mat-expansion-panel>
+      @if (original && !recurring) {
+        <mat-expansion-panel class="entry-more" [disabled]="saving()">
+          <mat-expansion-panel-header>
+            <mat-panel-title>Amount history</mat-panel-title>
+          </mat-expansion-panel-header>
+          <ng-template matExpansionPanelContent>
+            @let history = logs.getLogs(month, original.id) | async;
+            @switch (history?.status) {
+              @case ('loading') {
+                <p class="m-0" role="status">Loading…</p>
+              }
+              @case ('error') {
+                <p class="m-0" role="status">Could not load recent changes.</p>
+                <button mat-button disableRipple type="button" (click)="logs.retryLogs(month, original.id)">Retry</button>
+              }
+              @case ('loaded') {
+                <ul class="entry-history">
+                  @for (log of history.items; track $index) {
+                    <li>
+                      <span class="entry-history-date" data-sensitive-data>{{ log.timestamp }}</span>
+                      <span data-sensitive-data>{{ log.value }}</span>
+                    </li>
+                  }
+                </ul>
+                @if (!history.items.length) {
+                  <p class="m-0">No changes in the past 30 days.</p>
+                }
+              }
+            }
+          </ng-template>
+        </mat-expansion-panel>
+      }
     </fieldset>
     @if (original && !recurring) {
       <div class="flex flex-row w-full justify-center-safe">

@@ -1,6 +1,6 @@
 import { add, bignumber } from 'mathjs';
 import { AnimateContentHeightDirective } from '../../../directives/animate-content-height.directive';
-import { CurrencyPipe, formatCurrency, NgTemplateOutlet, TitleCasePipe } from '@angular/common';
+import { AsyncPipe, CurrencyPipe, formatCurrency, NgTemplateOutlet, TitleCasePipe } from '@angular/common';
 import { ChangeDetectorRef, Component, computed, DestroyRef, ElementRef, inject, LOCALE_ID, signal, viewChild } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
@@ -24,6 +24,7 @@ import { CategoryService } from '../../../services/category.service';
 import { ColorService } from '../../../services/color.service';
 import { CurrencyService } from '../../../services/currency.service';
 import { DataService, DuplicateEntryError } from '../../../services/data.service';
+import { LogsService } from '../../../services/logs.service';
 import { MobileViewportService } from '../../../services/mobile-viewport.service';
 import { UiService } from '../../../services/ui.service';
 import { monthlyLimit } from '../../../utils/budget-limits';
@@ -53,7 +54,7 @@ export function parseMobileAmount(text: string): number | null {
   selector: 'app-mobile-entry-sheet',
   imports: [
     AnimateContentHeightDirective,
-    CurrencyPipe, FormsModule, GlassSwitchBarDirective, MatAutocompleteModule, MatButtonModule, MatButtonToggleModule, MatDialogModule,
+    AsyncPipe, CurrencyPipe, FormsModule, GlassSwitchBarDirective, MatAutocompleteModule, MatButtonModule, MatButtonToggleModule, MatDialogModule,
     MatExpansionModule, MatFormFieldModule, MatIconModule, MatInputModule, MatSelectModule,
     NgTemplateOutlet, TitleCasePipe,
   ],
@@ -70,6 +71,7 @@ export class MobileEntrySheetComponent {
   private readonly locale = inject(LOCALE_ID);
   protected readonly currency = inject(CurrencyService);
   private readonly service = inject(DataService);
+  protected readonly logs = inject(LogsService);
   private readonly dialog = inject(MatDialog);
   protected readonly web = webRuntime;
   private readonly ui = inject(UiService);
@@ -83,7 +85,7 @@ export class MobileEntrySheetComponent {
   protected readonly recurring = this.data.recurring;
   private readonly id = this.original?.id ?? uuid();
   private createdAt?: number;
-  private pendingAddition?: { month: string; input: UserDefinedLink; existing: UserDefinedLink; updated: UserDefinedLink };
+  private pendingAddition?: { month: string; input: UserDefinedLink; existing: UserDefinedLink; updated: UserDefinedLink; expression: string };
   private readonly initialAmount = this.original?.value?.toLocaleString('en-US', {
     useGrouping: false, maximumSignificantDigits: 21,
   }) ?? '';
@@ -338,7 +340,7 @@ export class MobileEntrySheetComponent {
     this.pendingAddition = undefined;
 
     try {
-      await this.service.saveSingleEntry(month, entry, this.original);
+      await this.service.saveSingleEntry(month, entry, this.original, this.amount().trim());
     } catch (error) {
       if (!(error instanceof DuplicateEntryError) || this.original || error.existing.type !== entry.type
         || (entry.type !== EntryType.Expense && entry.type !== EntryType.Income)) throw error;
@@ -362,6 +364,7 @@ export class MobileEntrySheetComponent {
         input: entry,
         existing,
         updated: { ...existing, value: Number(total.toString()), lastEditedAt: Date.now() },
+        expression: `${existing.value} + ${entry.value}`,
       };
       await this.saveAddition(this.pendingAddition);
     }
@@ -371,7 +374,7 @@ export class MobileEntrySheetComponent {
   private async saveAddition(addition: NonNullable<MobileEntrySheetComponent['pendingAddition']>): Promise<void> {
     try {
       // Retry the confirmed total against the same snapshot if refreshing after the write failed.
-      await this.service.saveSingleEntry(addition.month, addition.updated, addition.existing);
+      await this.service.saveSingleEntry(addition.month, addition.updated, addition.existing, addition.expression);
     } catch (error) {
       if (error instanceof Error && /Entry changed|entry was deleted/i.test(error.message)) {
         this.pendingAddition = undefined;
