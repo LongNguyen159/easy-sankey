@@ -243,6 +243,10 @@
             <span>Categories</span>
         </a>
     }
+    <button mat-menu-item type="button" (click)="sensitiveDataVisibility.toggle()">
+        <mat-icon fontSet="material-symbols-outlined">{{ sensitiveDataVisibility.isHidden() ? 'visibility' : 'visibility_off' }}</mat-icon>
+        <span>{{ sensitiveDataVisibility.isHidden() ? 'Show sensitive data' : 'Hide sensitive data' }}</span>
+    </button>
     <button mat-menu-item type="button" (click)="dialogService.openSettingsDialog()">
         <mat-icon fontSet="material-symbols-outlined">settings</mat-icon>
         <span>Settings</span>

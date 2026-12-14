@@ -49,6 +49,8 @@
     .mobile-cash-surplus {
         flex-basis: 100%;
         min-inline-size: 0;
+        -webkit-text-size-adjust: 100%;
+        text-size-adjust: 100%;
 
         dt {
             font-size: 0.875rem;
@@ -57,7 +59,7 @@
 
         dd {
             margin-block-start: 0.125rem;
-            font-size: clamp(2rem, 9dvw, 2.75rem);
+            font-size: 2.25rem;
             line-height: 1.1;
             font-weight: 700;
             letter-spacing: -0.035em;

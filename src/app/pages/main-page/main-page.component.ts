@@ -195,7 +195,7 @@ export class MainPageComponent extends BasePageComponent implements OnInit, OnCh
             this.mobileEntries.listReveal.set(null);
             setTimeout(() => {
               if (this.highlightedMobileEntry() === reveal) this.highlightedMobileEntry.set(null);
-            }, 1800);
+            }, 3000);
           });
         });
         onCleanup(() => cancelAnimationFrame(frame));
@@ -271,9 +271,12 @@ export class MainPageComponent extends BasePageComponent implements OnInit, OnCh
 
   readonly envelopeBudgets = computed(() => {
     const month = this.monthData();
-    return (month?.envelopes ?? []).map(envelope => ({...envelope,
+    const budgets = (month?.envelopes ?? []).map(envelope => ({...envelope,
       spent: month.sankeyData.nodes.find(node => node.envelopeId === envelope.id)?.spent ?? 0,
-    })).filter(envelope => this.mobile() || envelope.spent > 0);
+    }));
+    return this.mobile()
+      ? budgets.sort((a, b) => Number(b.spent > 0) - Number(a.spent > 0))
+      : budgets.filter(envelope => envelope.spent > 0);
   });
 
   protected openChartEntry(id: string): void {

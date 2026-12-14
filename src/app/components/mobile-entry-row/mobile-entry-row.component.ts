@@ -22,10 +22,25 @@ import { EntrySwipeRowComponent } from '../entry-swipe-row/entry-swipe-row.compo
       font-size: 0.9375rem;
       font-weight: 400;
       text-align: start;
+      position: relative;
+      isolation: isolate;
     }
 
-    .entry-edit.entry-highlighted {
+    .entry-edit::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      z-index: -1;
+      pointer-events: none;
+      border-radius: inherit;
       background-color: light-dark(rgb(0 122 255 / 14%), rgb(10 132 255 / 24%));
+      opacity: 0;
+      transition: opacity 450ms ease-out;
+    }
+
+    .entry-edit.entry-highlighted::before {
+      opacity: 1;
+      transition-duration: 200ms;
     }
 
     .entry-line {
