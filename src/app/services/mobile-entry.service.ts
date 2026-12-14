@@ -1,4 +1,4 @@
-import { inject, Injectable, signal } from '@angular/core';
+import { DestroyRef, inject, Injectable, signal } from '@angular/core';
 import { MatDialog } from '@angular/material/dialog';
 import { MobileEntrySheetComponent, type MobileEntrySheetData, type RecurringEntrySheetOptions } from '../components/dialogs/mobile-entry-sheet/mobile-entry-sheet.component';
 import { Router } from '@angular/router';
@@ -11,6 +11,7 @@ const entryPanelClass = 'app-mobile-entry-panel';
 
 @Injectable({ providedIn: 'root' })
 export class MobileEntryService {
+  private readonly destroyRef = inject(DestroyRef);
   private readonly data = inject(DataService);
   private readonly dialog = inject(MatDialog);
   private readonly ui = inject(UiService);
@@ -27,15 +28,16 @@ export class MobileEntryService {
     if (this.opening || this.dialog.getDialogById(this.dialogId)) return;
     this.opening = true;
     try {
-      if (!await this.data.flushEdits()) return;
+      if (!await this.data.flushEdits() || this.destroyRef.destroyed) return;
       const entry = await this.data.readEntry(month, id);
+      if (this.destroyRef.destroyed) return;
       if (entry) {
         if (!this.data.monthlyData[month]) await this.data.loadSingleMonth(month);
-        this.open({ month, entry });
+        if (!this.destroyRef.destroyed) this.open({ month, entry });
       }
       else this.ui.showSnackBar('Entry no longer available');
     } catch {
-      this.ui.showSnackBar('Could not open the entry');
+      if (!this.destroyRef.destroyed) this.ui.showSnackBar('Could not open the entry');
     } finally {
       this.opening = false;
     }
@@ -49,9 +51,9 @@ export class MobileEntryService {
     try {
       if (month !== formatDateToYYYYMM(this.data.selectedActiveDate)) await this.data.selectMonth(month);
       if (this.router.url !== RoutePath.MainPage && !await this.router.navigateByUrl(RoutePath.MainPage)) return;
-      this.listReveal.set({ month, id });
+      if (!this.destroyRef.destroyed) this.listReveal.set({ month, id });
     } catch {
-      this.ui.showSnackBar('Could not reveal the entry');
+      if (!this.destroyRef.destroyed) this.ui.showSnackBar('Could not reveal the entry');
     }
   }
 

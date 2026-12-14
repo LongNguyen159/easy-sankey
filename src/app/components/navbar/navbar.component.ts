@@ -39,6 +39,7 @@ const collapseDistance = 64;
     changeDetection: ChangeDetectionStrategy.Eager,
 })
 export class NavbarComponent implements OnDestroy {
+  private readonly destroyRef = inject(DestroyRef);
   private readonly navbarSurface = viewChild<ElementRef<HTMLElement>>('navbarSurface');
   protected readonly web = webRuntime;
   protected readonly mobile = inject(MobileLayoutService).active;
@@ -90,6 +91,7 @@ export class NavbarComponent implements OnDestroy {
       dialog.close();
       this.releaseSearchViewport();
     }
+    if (this.destroyRef.destroyed) return false;
     const trigger = this.mobileSearchButton()?.nativeElement;
     if (restoreFocus) trigger?.focus({ preventScroll: true });
     else trigger?.blur();
@@ -117,7 +119,6 @@ export class NavbarComponent implements OnDestroy {
   private resizeObserver?: ResizeObserver;
 
   constructor() {
-    const destroyRef = inject(DestroyRef);
     const renderer = inject(Renderer2);
     effect(() => {
       if (this.mobile()) return;
@@ -127,7 +128,7 @@ export class NavbarComponent implements OnDestroy {
       const surface = this.navbarSurface()?.nativeElement;
       if (!surface) return;
       // Some Material controls stop click propagation after handling their own action.
-      destroyRef.onDestroy(renderer.listen(surface, 'click', () => this.expandNavbar(), { capture: true }));
+      this.destroyRef.onDestroy(renderer.listen(surface, 'click', () => this.expandNavbar(), { capture: true }));
       this.resizeObserver = new ResizeObserver(() => {
         this.visibleHeight.set(surface.offsetHeight);
         this.syncScrollRange();

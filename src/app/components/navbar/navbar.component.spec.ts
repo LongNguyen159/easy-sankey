@@ -19,6 +19,10 @@ describe('NavbarComponent', () => {
   let database: ReturnType<typeof testDatabase>;
   const mobile = signal(false);
 
+  function searchClosed(dialog: HTMLDialogElement): Promise<void> {
+    return new Promise(resolve => dialog.addEventListener('close', () => resolve(), { once: true }));
+  }
+
   beforeEach(async () => {
     mobile.set(false);
     database = testDatabase();
@@ -103,8 +107,9 @@ describe('NavbarComponent', () => {
     const option = dialog.querySelector<HTMLButtonElement>('.app-mobile-search-result-active');
     expect(option?.textContent).toContain('Jan 2000');
     expect(document.activeElement).toBe(input);
+    const closed = searchClosed(dialog);
     input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
-    await fixture.whenStable();
+    await closed;
     expect(dialog.open).toBeFalse();
     expect(document.activeElement).toBe(trigger);
     expect(document.documentElement.style.top).toBe(rootTop);
@@ -120,9 +125,13 @@ describe('NavbarComponent', () => {
     const host: HTMLElement = fixture.nativeElement;
     const dialog = host.querySelector<HTMLDialogElement>('dialog')!;
     const trigger = host.querySelector<HTMLButtonElement>('.app-mobile-tab-bar button[aria-label="Search all entries"]')!;
-    const toolbarTop = trigger.getBoundingClientRect().top;
+    const toolbar = trigger.closest<HTMLElement>('.app-mobile-tab-bar')!;
     trigger.focus();
     trigger.click();
+    // The bottom edge is anchored. The top can move if the toolbar's contents
+    // change height while the browser lays out the open dialog.
+    const toolbarInset = () => window.innerHeight - toolbar.getBoundingClientRect().bottom;
+    const lockedToolbarInset = toolbarInset();
     const lockedPageTop = document.documentElement.style.top;
     expect(dialog.style.getPropertyValue('--search-viewport-bottom')).toBe('0px');
 
@@ -130,14 +139,14 @@ describe('NavbarComponent', () => {
     offset.and.returnValue(60);
     viewport.dispatchEvent(new Event('resize'));
     expect(dialog.style.getPropertyValue('--search-viewport-bottom')).toBe('240px');
-    expect(trigger.getBoundingClientRect().top).toBe(toolbarTop);
+    expect(toolbarInset()).toBeCloseTo(lockedToolbarInset, 0);
 
     height.and.returnValue(window.innerHeight);
     offset.and.returnValue(0);
     await new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
     expect(dialog.style.getPropertyValue('--search-viewport-bottom')).toBe('0px');
     expect(document.documentElement.style.top).toBe(lockedPageTop);
-    expect(trigger.getBoundingClientRect().top).toBe(toolbarTop);
+    expect(toolbarInset()).toBeCloseTo(lockedToolbarInset, 0);
 
     const input = dialog.querySelector<HTMLInputElement>('input')!;
     height.and.returnValue(window.innerHeight - 300);
@@ -158,7 +167,9 @@ describe('NavbarComponent', () => {
     expect(input.getAttribute('enterkeyhint')).toBe('done');
     input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', isComposing: true, bubbles: true }));
     expect(dialog.open).toBeTrue();
+    let closed = searchClosed(dialog);
     input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    await closed;
     expect(dialog.open).toBeFalse();
     expect(document.activeElement).not.toBe(trigger);
     const button = trigger.getBoundingClientRect();
@@ -167,13 +178,17 @@ describe('NavbarComponent', () => {
     trigger.focus();
     trigger.click();
     expect(dialog.open).toBeTrue();
+    closed = searchClosed(dialog);
     input.blur();
+    await closed;
     expect(dialog.open).toBeFalse();
     expect(document.activeElement).not.toBe(trigger);
     trigger.focus();
     trigger.click();
+    closed = searchClosed(dialog);
     dialog.querySelector<HTMLButtonElement>('[aria-label="Close search"]')!
       .dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }));
+    await closed;
     expect(dialog.open).toBeFalse();
     expect(document.activeElement).not.toBe(trigger);
   });

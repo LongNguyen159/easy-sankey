@@ -1,6 +1,7 @@
 import { MobileEntryService } from '../../services/mobile-entry.service';
 import { FixedCostService } from '../../services/fixed-cost.service';
 import { calculateMonth } from '../../utils/month-calculation';
+import { firstValueFrom } from 'rxjs';
 import { signal } from '@angular/core';
 import { MobileLayoutService } from '../../services/mobile-layout.service';
 import { EntryType } from '../../components/models';
@@ -144,7 +145,9 @@ describe('MainPageComponent', () => {
     const reveal = Array.from(sheet.querySelectorAll('button'))
       .find(button => button.textContent?.includes('Reveal in list'))!;
     window.scrollTo({ top: 0, behavior: 'instant' });
+    const closed = firstValueFrom(TestBed.inject(MatDialog).getDialogById('mobile-entry')!.afterClosed());
     reveal.click();
+    await closed;
     await fixture.whenStable();
     fixture.detectChanges();
     await new Promise<void>(resolve => {
@@ -201,8 +204,8 @@ describe('MainPageComponent', () => {
     fixture.detectChanges();
     await fixture.whenStable();
 
-    const category = sheet.querySelector('[aria-labelledby="mobile-entry-category"]');
-    const budget = sheet.querySelector('[aria-labelledby="mobile-entry-budget"]');
+    const category = sheet.querySelector('#mobile-entry-category + mat-select');
+    const budget = sheet.querySelector('#mobile-entry-budget + mat-select');
     const height = sheet.getBoundingClientRect().height;
     const types = sheet.querySelectorAll<HTMLButtonElement>('mat-button-toggle button');
     types[1].click();
@@ -210,8 +213,9 @@ describe('MainPageComponent', () => {
     await fixture.whenStable();
 
     expect(sheet.getBoundingClientRect().height).toBeCloseTo(height, 0);
-    expect(sheet.querySelector('[aria-labelledby="mobile-entry-category"]')).toBe(category);
+    expect(sheet.querySelector('#mobile-entry-category + mat-select')).toBe(category);
     expect(category?.getAttribute('aria-disabled')).toBe('true');
+    expect(sheet.querySelector('#mobile-entry-budget + mat-select')).toBe(budget);
     expect(budget?.getAttribute('aria-disabled')).toBe('true');
     TestBed.inject(MatDialog).getDialogById('mobile-entry')?.close();
     await fixture.whenStable();

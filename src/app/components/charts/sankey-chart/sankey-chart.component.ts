@@ -1,7 +1,7 @@
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { fromEvent } from 'rxjs';
 import { MatSlideToggleModule } from '@angular/material/slide-toggle';
-import { Component, DOCUMENT, effect, inject, Input, output, OnChanges, SimpleChanges, ChangeDetectionStrategy } from '@angular/core';
+import { Component, DOCUMENT, effect, inject, Input, output, OnChanges, SimpleChanges, ChangeDetectionStrategy, ChangeDetectorRef } from '@angular/core';
 import { EChartsOption, EChartsType, format } from 'echarts';
 import { NgxEchartsDirective } from 'ngx-echarts';
 import { provideAppEcharts } from '../../../base-components/base-chart/echarts.provider';
@@ -69,6 +69,8 @@ export class SankeyChartComponent extends BaseChartComponent implements OnChange
   currencyPipe = inject(CurrencyPipe)
   currencyService = inject(CurrencyService)
   uiService = inject(UiService)
+
+  private readonly changeDetector = inject(ChangeDetectorRef);
 
   sankeyOption: EChartsOption = this.getBaseChartOptions()
   sankeyMerge: EChartsOption = {}
@@ -259,6 +261,7 @@ export class SankeyChartComponent extends BaseChartComponent implements OnChange
   }
 
   updateSankeyChart() {
+    this.changeDetector.markForCheck();
     const isDarkMode = this.colorService.isDarkMode();
     const textColor = isDarkMode ? this.colorService.darkTextPrimary : this.colorService.lightTextPrimary;
     const { nodes: displayedNodes, links } = this.displayedData;

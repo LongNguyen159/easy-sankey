@@ -75,7 +75,7 @@ describe('InputListComponent manual sorting', () => {
         get: (id: string) => id === 'category-id' ? { label: 'Food & Drink' } : undefined,
       } },
       { provide: MatDialog, useValue: {open: jasmine.createSpy('open'),closeAll:jasmine.createSpy('closeAll')} },
-      { provide: ChangeDetectorRef, useValue: { markForCheck: jasmine.createSpy('markForCheck') } },
+      { provide: ChangeDetectorRef, useValue: { markForCheck: jasmine.createSpy('markForCheck'), detectChanges: jasmine.createSpy('detectChanges') } },
       { provide: Clipboard, useValue: {} },
       { provide: LiveAnnouncer, useValue: { announce: jasmine.createSpy('announce') } }
     ] });
@@ -230,6 +230,8 @@ describe('InputListComponent manual sorting', () => {
   });
 
   it('allows dragging the sorted rows without changing edit dates or sorting again on edits', async () => {
+    save.and.callFake(async (entries: UserDefinedLink[], month: string) =>
+      calculateMonth(entries, month, '-', () => false));
     component.populateInputFields({ rawInput: [entry('older', 100), entry('newest', 200)] } as SingleMonthData);
     (await component.sortRecentlyEdited());
     (await component.drop(component.rows(), 0, 1));
@@ -438,12 +440,22 @@ describe('entry name suggestions', () => {
     await service.ready;
     service.selectedActiveDate = new Date(2026, 10, 1);
     await service.selectMonth('2026-11');
+    // The picker emits its initial value when it mounts. Keep that redundant
+    // selection from replacing the row while the test types into it.
+    spyOn(service, 'selectMonth').and.resolveTo();
 
     const fixture = TestBed.createComponent(InputListComponent);
     fixture.autoDetectChanges();
     await fixture.whenStable();
-    const input = (fixture.nativeElement as HTMLElement).querySelector<HTMLInputElement>('[data-entry-id="groceries"]')!;
-    input.focus();
+    const input = (fixture.nativeElement as HTMLElement).querySelector<HTMLInputElement>('input[data-entry-id="groceries"]')!;
+    // Ionic renders the swipe row's slots outside Angular's stability tracking.
+    const focusDeadline = performance.now() + 1000;
+    do {
+      input.focus({ preventScroll: true });
+      if (document.activeElement === input) break;
+      await new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
+    } while (performance.now() < focusDeadline);
+    expect(document.activeElement).toBe(input);
     for (const prefix of ['c', 'co', 'cof']) {
       input.value = prefix;
       input.dispatchEvent(new Event('input', { bubbles: true }));

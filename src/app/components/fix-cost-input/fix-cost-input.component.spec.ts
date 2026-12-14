@@ -1,3 +1,5 @@
+import { MobileLayoutService } from '../../services/mobile-layout.service';
+import { EMPTY } from 'rxjs';
 import { signal } from '@angular/core';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { DatePipe } from '@angular/common';
@@ -23,11 +25,12 @@ describe('FixCostInputComponent', () => {
     await TestBed.configureTestingModule({
       imports: [FixCostInputComponent],
       providers: [DatePipe, provideNoopAnimations(), provideRouter([]), { provide: MAT_DIALOG_DATA, useValue: {} }, { provide: MatDialogRef, useValue: { close: () => {} } }, ...provideTestDatabase(),
-        DatePipe,
-        provideRouter([]),
+        { provide: MobileLayoutService, useValue: { active: signal(false) } },
         {
           provide: DataService,
           useValue: {
+            registerEditor: () => () => {},
+            driveRefreshed$: EMPTY,
             demoLinks: [],
             globalEnvelopes: signal([]),
             isDemo: () => false,
