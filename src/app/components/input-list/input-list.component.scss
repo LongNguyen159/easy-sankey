@@ -132,6 +132,12 @@ mat-card {
   border-radius: var(--app-editor-entry-row-radius);
 }
 
+.entry-editor-row-revealed .mat-mdc-form-field .mat-mdc-text-field-wrapper.mdc-text-field--outlined {
+  // Composite the translucent field color over the original row surface.
+  background-color: var(--app-swipe-row-surface);
+  background-image: linear-gradient(var(--app-field-surface), var(--app-field-surface));
+}
+
 app-input-list .entry-sticky-header {
   position: sticky;
   top: 0;

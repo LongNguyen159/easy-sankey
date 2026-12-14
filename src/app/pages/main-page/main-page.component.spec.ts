@@ -156,6 +156,7 @@ describe('MainPageComponent', () => {
     fixture.detectChanges();
 
     expect(window.scrollY).toBeGreaterThan(0);
+    expect(host.querySelector('button[aria-expanded="true"]')?.textContent).toContain('Show less');
     const row = host.querySelector<HTMLElement>(target)!;
     expect(row.querySelector('.entry-highlighted')).not.toBeNull();
     expect(row.getBoundingClientRect().bottom).toBeLessThanOrEqual(window.innerHeight);

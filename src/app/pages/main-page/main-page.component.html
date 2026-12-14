@@ -71,9 +71,9 @@
         <section class="mobile-home-section" aria-labelledby="mobile-entries-title">
           <div class="mobile-section-heading">
             <h2 id="mobile-entries-title">Entries</h2>
-            @if (recentEntries().length > 3) {
+            @if (canExpandMobileEntries()) {
               <button mat-button disableRipple type="button" [attr.aria-expanded]="showAllMobileEntries()"
-                      (click)="showAllMobileEntries.set(!showAllMobileEntries())">
+                      (click)="toggleMobileEntries()">
                 {{ showAllMobileEntries() ? 'Show less' : 'See all' }}
               </button>
             }
@@ -86,7 +86,7 @@
             </button>
           }
           <ul class="app-mobile-entry-list" [class.mobile-entry-list-revealing]="mobileListRevealIndex() !== null">
-            @for (entry of (recentEntries() | slice:0:(showAllMobileEntries() ? undefined : 3)); track entry.id) {
+            @for (entry of visibleMobileEntries(); track entry.id) {
               <li #mobileEntryRow class="app-mobile-list-item" [attr.data-entry-id]="entry.id" animate.enter="mobile-entry-enter" animate.leave="mobile-entry-leave">
                 <app-mobile-entry-row [name]="entry.target" [highlighted]="mobileEntryHighlightId() === entry.id" [type]="entry.type" [amount]="entry.value" [currency]="currency"
                     (editRequested)="mobileEntries.edit(month.month, entry.id)"

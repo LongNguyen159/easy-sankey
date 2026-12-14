@@ -35,6 +35,8 @@ import { MatTooltipModule } from '@angular/material/tooltip';
 import { EntryDeletionService } from '../../services/entry-deletion.service';
 import { MobileEntryRowComponent } from '../../components/mobile-entry-row/mobile-entry-row.component';
 
+const recentEntryLimit = 3;
+
 @Component({
     selector: 'app-main-page',
     imports: [SankeyChartComponent, IncomeDistributionChartComponent,
@@ -95,7 +97,7 @@ export class MainPageComponent extends BasePageComponent implements OnInit, OnCh
     }
   }
 
-  protected readonly showAllMobileEntries = signal(false);
+  private readonly mobileEntriesExpanded = signal(false);
   private readonly mobileEntryRows = viewChildren<ElementRef<HTMLLIElement>>('mobileEntryRow');
   protected readonly mobileListRevealIndex = computed(() => {
     const reveal = this.mobileEntries.listReveal();
@@ -103,6 +105,18 @@ export class MainPageComponent extends BasePageComponent implements OnInit, OnCh
       || this.monthData()?.month !== reveal.month) return null;
     return this.recentEntries().findIndex(entry => entry.id === reveal.id);
   });
+  protected readonly showAllMobileEntries = computed(() =>
+    this.mobileEntriesExpanded() || (this.mobileListRevealIndex() ?? -1) >= recentEntryLimit
+  );
+  protected readonly canExpandMobileEntries = computed(() => this.recentEntries().length > recentEntryLimit);
+  protected readonly visibleMobileEntries = computed(() =>
+    this.showAllMobileEntries() ? this.recentEntries() : this.recentEntries().slice(0, recentEntryLimit)
+  );
+
+  protected toggleMobileEntries(): void {
+    this.mobileEntriesExpanded.set(!this.showAllMobileEntries());
+  }
+
   private readonly highlightedMobileEntry = signal<{ month: string; id: string } | null>(null);
   protected readonly mobileEntryHighlightId = computed(() => {
     const highlight = this.highlightedMobileEntry();
@@ -160,9 +174,6 @@ export class MainPageComponent extends BasePageComponent implements OnInit, OnCh
 
   constructor() {
     super();
-    effect(() => {
-      if ((this.mobileListRevealIndex() ?? -1) >= 3) this.showAllMobileEntries.set(true);
-    });
     afterRenderEffect({
       read: onCleanup => {
         const reveal = this.mobileEntries.listReveal();
@@ -177,28 +188,22 @@ export class MainPageComponent extends BasePageComponent implements OnInit, OnCh
         const row = this.mobileEntryRows().find(({ nativeElement }) => nativeElement.dataset['entryId'] === reveal.id);
         if (!row) return;
 
-        // Let the document lay out the newly expanded Ionic rows before measuring.
-        let frame = requestAnimationFrame(() => {
-          frame = requestAnimationFrame(() => {
-            const element = row.nativeElement;
-            if (!element.isConnected || this.mobileEntries.listReveal() !== reveal) return;
+        const element = row.nativeElement;
+        // Wait for the browser to lay out the expanded list, including its Ionic rows.
+        const observer = new ResizeObserver(([layout]) => {
+          if (!layout.contentRect.height || !element.isConnected || this.mobileEntries.listReveal() !== reveal) return;
+          observer.disconnect();
 
-            const bounds = element.getBoundingClientRect();
-            const viewport = window.visualViewport;
-            const viewportCenter = (viewport?.offsetTop ?? 0) + (viewport?.height ?? window.innerHeight) / 2;
-            window.scrollTo({
-              top: window.scrollY + bounds.top + bounds.height / 2 - viewportCenter,
-              behavior: 'instant',
-            });
-
-            this.highlightedMobileEntry.set(reveal);
-            this.mobileEntries.listReveal.set(null);
-            setTimeout(() => {
-              if (this.highlightedMobileEntry() === reveal) this.highlightedMobileEntry.set(null);
-            }, 3000);
-          });
+          element.scrollIntoView({ behavior: 'instant', block: 'center', inline: 'nearest' });
+          if (index >= recentEntryLimit) this.mobileEntriesExpanded.set(true);
+          this.highlightedMobileEntry.set(reveal);
+          this.mobileEntries.listReveal.set(null);
+          setTimeout(() => {
+            if (this.highlightedMobileEntry() === reveal) this.highlightedMobileEntry.set(null);
+          }, 3000);
         });
-        onCleanup(() => cancelAnimationFrame(frame));
+        observer.observe(element);
+        onCleanup(() => observer.disconnect());
       },
     });
     effect(() => {
@@ -305,7 +310,7 @@ export class MainPageComponent extends BasePageComponent implements OnInit, OnCh
 
 
   async onMonthChanges(selectedMonth: DateChanges) {
-    this.showAllMobileEntries.set(false);
+    this.mobileEntriesExpanded.set(false);
     await onMonthChanges(selectedMonth.currentMonth, this.monthlyData, this.entriesOfOneMonth, this.dataService);
   }
 
