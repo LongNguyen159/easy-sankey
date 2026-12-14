@@ -1200,7 +1200,7 @@ export class InputListComponent extends BasePageComponent implements OnInit, OnD
       const names = [...this.duplicateRows.keys()].join('", "');
       this.addErrorMessage(ErrorType.DuplicatedName, `Resolve duplicate names: "${names}".`);
     }
-    return rowsByName.has('') || this.duplicateRows.size > 0;
+    return this.duplicateRows.size > 0;
   }
 
   private normalizedEntryName(row: FormGroup): string {
@@ -1421,22 +1421,28 @@ export class InputListComponent extends BasePageComponent implements OnInit, OnD
       name.scrollIntoView({ block: 'nearest', inline: 'nearest' });
       name.focus({ preventScroll: true });
 
-      this.animateEntryRow(name, 'enter');
+      name.closest<HTMLElement>('.entry-editor-row')?.animate([
+        { opacity: 0, transform: 'translateY(-12px)' },
+        { opacity: 1, transform: 'translateY(0)' },
+      ], {
+        duration: 230,
+        easing: 'ease-out',
+      });
     }, { injector: this.injector });
     return row;
   }
 
-  private animateEntryRow(name: HTMLInputElement | undefined, direction: 'enter' | 'leave'): Animation | undefined {
+  private animateEntryRemoval(name: HTMLInputElement | undefined): Animation | undefined {
     const entry = name?.closest<HTMLElement>('.entry-editor-row');
     if (!entry) return;
 
     const { height, paddingTop, marginBottom } = getComputedStyle(entry);
     const collapsed = { height: '0px', paddingTop: '0px', marginBottom: '0px', opacity: 0, overflow: 'clip' };
     const expanded = { height, paddingTop, marginBottom, opacity: 1, overflow: 'clip' };
-    return entry.animate(direction === 'enter' ? [collapsed, expanded] : [expanded, collapsed], {
-      duration: direction === 'enter' ? 150 : 120,
+    return entry.animate([expanded, collapsed], {
+      duration: 120,
       easing: 'ease-out',
-      fill: direction === 'enter' ? 'none' : 'forwards',
+      fill: 'forwards',
     });
   }
 
@@ -1493,7 +1499,7 @@ export class InputListComponent extends BasePageComponent implements OnInit, OnD
     const row = this.linkArray.at(index);
     if (!row || this.removingEntries.has(row)) return;
     const name = this.entryNames.find(field => field.nativeElement.dataset['entryId'] === row.get('id')?.value)?.nativeElement;
-    const animation = this.animateEntryRow(name, 'leave');
+    const animation = this.animateEntryRemoval(name);
     if (animation) {
       this.removingEntries.add(row);
       try {

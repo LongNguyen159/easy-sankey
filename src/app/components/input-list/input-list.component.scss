@@ -123,9 +123,6 @@ mat-card {
   }
 }
 
-.entry-bulk-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
-.entry-selection { flex: none; margin-top: .5rem; }
-
 .entry-editor-row {
   --app-editor-entry-row-radius: 16px;
   margin-bottom: .5rem;
@@ -216,28 +213,4 @@ app-input-list .entry-sections-scroll { overscroll-behavior-x: contain; }
 .entry-editor-row-duplicate {
   --app-swipe-row-tint: 18%;
   --app-swipe-row-tint-color: var(--mat-sys-error);
-}
-
-.entry-resolve-button {
-  flex: none;
-  margin-top: 0.5rem;
-}
-
-.entry-duplicate-comparison {
-  width: 100%;
-  border-collapse: collapse;
-
-  th, td {
-    padding: 0.625rem;
-    text-align: start;
-    border-block-end: 1px solid var(--mat-sys-outline-variant);
-  }
-
-  thead th {
-    background: var(--mat-sys-surface-container);
-  }
-
-  .entry-duplicate-difference {
-    background: light-dark(#155aac1f, #a5cbff24);
-  }
 }

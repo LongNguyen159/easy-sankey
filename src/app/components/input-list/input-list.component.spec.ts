@@ -113,6 +113,15 @@ describe('InputListComponent manual sorting', () => {
     expect(save).not.toHaveBeenCalled();
   });
 
+  it('keeps a blank draft invalid without raising the duplicate warning', () => {
+    component.populateInputFields({ rawInput: [entry('dinner')] } as SingleMonthData);
+    component.addLink();
+
+    expect(component.linkForm.invalid).toBeTrue();
+    expect(component.linkForm.untouched).toBeTrue();
+    expect(component.hasDuplicates).toBeFalse();
+  });
+
   it('combines name-only duplicates with complete entries using the original as the base', async () => {
     const existing = { ...entry('lunch'), target: 'Lunch', value: 10.1, source: 'category-id', envelopeId: 'budget' };
     const other = { ...entry('other'), value: 2.2 };

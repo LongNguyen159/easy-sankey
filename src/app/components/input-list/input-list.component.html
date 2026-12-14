@@ -54,7 +54,7 @@
   </div>
 
   <div class="flex items-start justify-between gap-2 py-2">
-    <div class="entry-bulk-toolbar min-w-0" role="group" aria-label="Entry editing actions">
+    <div class="flex min-w-0 flex-wrap items-center gap-2" role="group" aria-label="Entry editing actions">
       <button matButton type="button" [disabled]="bulkBusy()" (click)="toggleEditMode()" [attr.aria-pressed]="editMode()">
         <mat-icon fontSet="material-symbols-outlined">{{ editMode() ? 'check' : 'edit' }}</mat-icon>{{ editMode() ? 'Done' : 'Edit' }}
       </button>
@@ -267,7 +267,7 @@
           (deleteRequested)="entryDeletion.delete(dataMonth, linkGroup.get('id').value)">
         <div class="link-row">
         @if (editMode()) {
-          <mat-checkbox class="entry-selection" [checked]="selectedEntryIds.has(linkGroup.get('id')?.value)" [disabled]="bulkBusy()"
+          <mat-checkbox class="mt-2 flex-none" [checked]="selectedEntryIds.has(linkGroup.get('id')?.value)" [disabled]="bulkBusy()"
             [aria-label]="'Select ' + (linkGroup.get('target')?.value || 'new entry')"
             (change)="toggleEntrySelection(linkGroup.get('id')?.value, $event.checked)"></mat-checkbox>
         } @else {
@@ -281,7 +281,7 @@
         </button>
         }
         @if (isDuplicate) {
-          <button mat-button type="button" class="entry-resolve-button app-button-warn" [disabled]="bulkBusy()"
+          <button mat-button type="button" class="mt-2 flex-none app-button-warn" [disabled]="bulkBusy()"
             [attr.aria-label]="'Resolve duplicate entry ' + linkGroup.get('target')?.value"
             (click)="resolveDuplicate(linkGroup, duplicateDialog)">Resolve</button>
         }
@@ -543,7 +543,12 @@
   <mat-dialog-content>
     <p>Keep one entry for <strong data-sensitive-data>{{ data.base.entry.target }}</strong>.</p>
     <div class="overflow-x-auto">
-      <table class="entry-duplicate-comparison" aria-label="Duplicate entries">
+      <table class="w-full border-collapse
+                    [&_:is(th,td)]:[border-block-end-width:1px] [&_:is(th,td)]:border-(--mat-sys-outline-variant)
+                    [&_:is(th,td)]:p-2.5 [&_:is(th,td)]:text-start
+                    [&_thead_th]:bg-(--mat-sys-surface-container)
+                    [&_.entry-duplicate-difference]:bg-[light-dark(#155aac1f,#a5cbff24)]"
+             aria-label="Duplicate entries">
         <thead>
           <tr>
             <th scope="col">Entry</th>
