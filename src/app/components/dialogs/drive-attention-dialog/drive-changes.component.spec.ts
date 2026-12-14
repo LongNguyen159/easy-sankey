@@ -14,6 +14,7 @@ describe(DriveChangesComponent.name, () => {
         rows: [
           { key: 'name', name: 'Coffee', local: true, drive: true, editedSides: { local: true, drive: false }, fields: [
             { label: 'Name', local: 'Coffee beans', drive: 'Toffee beans' },
+            { label: 'Amount', local: '€2.00', drive: '€2.00', highlightWhole: true },
           ] },
           { key: 'order', name: 'Display order', local: true, drive: true, fields: [
             { kind: 'order', label: 'Order', local: [fuel, insurance, parking],
@@ -32,10 +33,11 @@ describe(DriveChangesComponent.name, () => {
       'Item', 'Keep local copy', 'Keep Google Drive',
     ]);
     const cells = Array.from(table.querySelectorAll('td'));
+    expect(table.textContent).not.toContain('Amount');
     expect(cells[0].querySelector('.copy-badge')).toBeNull();
     expect(cells[1].querySelector('.copy-badge')).toBeNull();
     expect(cells.map(cell => cell.querySelector('.field-value')?.textContent)).toEqual([
-      'Coffee beans', 'Toffee beans', 'Car fuel, Car insurance, Car parking', 'Insurance, Car parking, Car fuel',
+      'Coffee', 'Toffee', 'Car fuel', 'Car fuel',
     ]);
     expect(cells.map(cell => Array.from(cell.querySelectorAll('.field-value .changed'), span => span.textContent))).toEqual([
       ['Coffee'], [], ['Car fuel'], ['Car fuel'],

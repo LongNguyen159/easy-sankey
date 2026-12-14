@@ -132,3 +132,12 @@
   border: 1px solid var(--mat-sys-outline);
   border-radius: 50%;
 }
+
+:host(.compact) .comparison-table {
+  min-width: 0;
+
+  th,
+  td {
+    padding: 8px;
+  }
+}

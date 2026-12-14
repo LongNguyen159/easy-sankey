@@ -8,9 +8,9 @@ import { CommonModule } from '@angular/common';
 import { MatIconModule } from '@angular/material/icon';
 import {MatChipsModule} from '@angular/material/chips';
 import { MatDividerModule } from '@angular/material/divider';
-import { DataService, type RecurringEntryChoice } from '../../services/data.service';
+import { DataService } from '../../services/data.service';
 import { DifferenceItem, EntryType, MonthlyData, SingleMonthData, TreeNode, UserDefinedLink } from '../../components/models';
-import { firstValueFrom, map, takeUntil } from 'rxjs';
+import { map, takeUntil } from 'rxjs';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { MobileLayoutService } from '../../services/mobile-layout.service';
@@ -30,11 +30,10 @@ import { MatSlideToggleModule } from '@angular/material/slide-toggle';
 import { FormsModule } from '@angular/forms';
 import { MatDialog } from '@angular/material/dialog';
 import { EnvelopeDialogComponent, mobileBudgetDialogOptions } from '../../components/dialogs/envelope-dialog/envelope-dialog.component';
-import { calculateDifferences, formatYYYYMMtoDate, getLastMonth } from '../../utils/utils';
+import { calculateDifferences, getLastMonth } from '../../utils/utils';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { EntryDeletionService } from '../../services/entry-deletion.service';
 import { MobileEntryRowComponent } from '../../components/mobile-entry-row/mobile-entry-row.component';
-import { RecurringEntryConflictDialogComponent, type RecurringEntryConflictDialogData } from '../../components/dialogs/recurring-entry-conflict-dialog/recurring-entry-conflict-dialog.component';
 
 @Component({
     selector: 'app-main-page',
@@ -88,21 +87,7 @@ export class MainPageComponent extends BasePageComponent implements OnInit, OnCh
     if (this.applyingRecurring()) return;
     this.applyingRecurring.set(true);
     try {
-      await this.dataService.applyMonthlyRecurring(month, conflicts => firstValueFrom(
-        this.dialog.open<RecurringEntryConflictDialogComponent, RecurringEntryConflictDialogData, ReadonlyMap<string, RecurringEntryChoice>>(
-          RecurringEntryConflictDialogComponent, {
-            width: '30rem',
-            maxWidth: 'calc(100vw - 2rem)',
-            maxHeight: 'calc(100dvh - 2rem)',
-            autoFocus: 'dialog',
-            data: {
-              month: formatYYYYMMtoDate(month),
-              conflicts,
-              budgets: [...(this.monthData()?.envelopes ?? []), ...this.dataService.globalEnvelopes()],
-            },
-          },
-        ).afterClosed(),
-      ));
+      await this.dataService.applyMonthlyRecurring(month);
     } catch (error) {
       this.ui.showSnackBar(error instanceof Error ? error.message : 'Could not apply recurring amounts', 'Dismiss');
     } finally {

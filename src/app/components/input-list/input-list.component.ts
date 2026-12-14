@@ -1043,25 +1043,17 @@ export class InputListComponent extends BasePageComponent implements OnInit, OnD
   }
 
   async pasteFixCosts() {
-    const fixedLinks = this.dataService.retrieveFixCostsLinks(this.dataMonth);
-    if (fixedLinks.length == 0) {
-      this.uiService.showSnackBar('No recurring amounts set up', 'Dismiss');
-      return;
+    if (this.bulkBusy()) return;
+    this.bulkBusy.set(true);
+    try {
+      if (await this.dataService.applyMonthlyRecurring(this.dataMonth)) {
+        this.isFixCostsExpanded = true;
+      }
+    } catch (error) {
+      this.uiService.showSnackBar(error instanceof Error ? error.message : 'Could not apply recurring amounts', 'Dismiss');
+    } finally {
+      this.bulkBusy.set(false);
     }
-  
-    const entries = this.dataService.buildRecurringMonthEntries(this.linkArray.value, fixedLinks);
-    if (!entries) {
-      this.uiService.showSnackBar('No changes', 'Dismiss');
-      return;
-    }
-
-    this.isFixCostsExpanded = true;
-    this.hasDuplicates = this._checkDuplicateName();
-    this.populateInputFields({ rawInput: entries } as SingleMonthData, false);
-    this.updateSavedFormValuesOnFormChanges();
-
-    const saved = await this.dataService.saveMonthDraft(this.linkForm.value.links, this.dataMonth);
-    if (saved) this.uiService.showSnackBar('Recurring amounts updated!', 'OK');
   }
   //#endregion
 
@@ -1602,7 +1594,7 @@ export class InputListComponent extends BasePageComponent implements OnInit, OnD
     if(!this.linkForm.valid){this.uiService.showSnackBar('Correct the current entries before leaving.');return false;}
     try {
       const result = await this.onSubmit();
-      if (this.web() && (!result || this.web()?.draft(this.dataMonth))) return false;
+      if (!result || this.web()?.draft(this.dataMonth)) return false;
       this.hasChanges = false;
       this.linkForm.markAsPristine();
       return true;

@@ -38,52 +38,71 @@ describe('MainPageComponent', () => {
     const data = component.dataService;
     const templates = TestBed.inject(FixedCostService);
     const salary = { id: 'template', type: EntryType.Income, target: 'Salary', value: 1000 };
-    const manualSalary = { ...salary, id: 'manual-salary', target: 'salary', type: EntryType.Expense, value: 900 };
+    const rent = { id: 'rent-template', type: EntryType.Expense, target: 'Rent', value: 500 };
+    const internet = { id: 'internet-template', type: EntryType.Expense, target: 'Internet', value: 30 };
     const groceries = { id: 'groceries', type: EntryType.Expense, target: 'Groceries', value: 20 };
     const month = '2000-01';
     await data.ready;
     await data.selectMonth(month);
     await data.saveMonthDraft([groceries], month);
-    await templates.save([salary]);
+    await templates.save([salary, rent]);
     const apply = spyOn(data, 'applyMonthlyRecurring').and.callThrough();
 
     const recurringButton = () => [...fixture.nativeElement.querySelectorAll('button') as NodeListOf<HTMLButtonElement>]
       .find(button => button.textContent?.includes('Monthly Recurring'))!;
     fixture.detectChanges();
     expect(recurringButton().textContent).toContain('Apply Monthly Recurring');
-    recurringButton().click();
-    await apply.calls.mostRecent().returnValue;
-    await fixture.whenStable();
-    fixture.detectChanges();
-    expect(apply).toHaveBeenCalledOnceWith(month, jasmine.any(Function));
-    expect(component.entriesOfOneMonth.rawInput.map(entry => entry.target)).toEqual(['Groceries', 'Salary']);
-
-    const savedSalary = component.entriesOfOneMonth.rawInput[1];
-    await templates.save([{ ...salary, value: 1200 }]);
-    expect(recurringButton().textContent).toContain('Update Monthly Recurring');
-
-    const dialog = TestBed.inject(MatDialog);
-    const openReview = async () => {
+    const openConfirmation = async () => {
       recurringButton().click();
       await fixture.whenStable();
       fixture.detectChanges();
-      return document.querySelector<HTMLElement>('app-recurring-entry-conflict-dialog')!;
+      return document.querySelector<HTMLElement>('app-confirm-dialog')!;
     };
 
-    let review = await openReview();
-    expect(review.textContent).toContain('Keep month’s entry');
-    expect(review.querySelector('input[type="radio"]:checked')).toBe(review.querySelector('input[type="radio"]'));
-    dialog.closeAll();
-    await apply.calls.mostRecent().returnValue;
-    expect(component.entriesOfOneMonth.rawInput[1]).toEqual(savedSalary);
-
-    review = await openReview();
-    review.querySelectorAll<HTMLInputElement>('input[type="radio"]')[1].click();
+    let confirmation = await openConfirmation();
+    expect(confirmation.textContent).toContain('January 2000');
+    const updates = confirmation.querySelector<HTMLElement>('#confirm-updates')!;
+    const showUpdates = confirmation.querySelector<HTMLButtonElement>('button[mat-button]')!;
+    expect(showUpdates.textContent).toContain('Show updates');
+    expect(updates.hidden).toBeTrue();
+    showUpdates.click();
     fixture.detectChanges();
-    review.querySelector<HTMLButtonElement>('button[mat-flat-button]')!.click();
+    expect(updates.hidden).toBeFalse();
+    expect(updates.querySelector('th[scope=row]')?.textContent).toContain('Salary');
+    expect(updates.querySelector('td .added')).not.toBeNull();
+    confirmation.querySelector<HTMLButtonElement>('button[mat-stroked-button]')!.click();
+    await apply.calls.mostRecent().returnValue;
+    expect(component.entriesOfOneMonth.rawInput.map(entry => entry.target)).toEqual(['Groceries']);
+
+    fixture.detectChanges();
+    confirmation = await openConfirmation();
+    confirmation.querySelector<HTMLButtonElement>('button[mat-flat-button]')!.click();
     await apply.calls.mostRecent().returnValue;
     await fixture.whenStable();
-    expect(component.entriesOfOneMonth.rawInput.map(entry => entry.value)).toEqual([20, 1200]);
+    fixture.detectChanges();
+    expect(apply).toHaveBeenCalledWith(month);
+    expect(component.entriesOfOneMonth.rawInput.map(entry => entry.target)).toEqual(['Groceries', 'Salary', 'Rent']);
+
+    const savedSalary = component.entriesOfOneMonth.rawInput[1];
+    await templates.save([{ ...salary, value: 1200 }, internet]);
+    fixture.detectChanges();
+    expect(recurringButton().textContent).toContain('Update Monthly Recurring');
+
+    confirmation = await openConfirmation();
+    expect(confirmation.textContent).toContain('1 addition, 1 update, 1 deletion');
+    confirmation.querySelector<HTMLButtonElement>('button[mat-button]')!.click();
+    fixture.detectChanges();
+    const comparisonRows = [...confirmation.querySelectorAll('tbody tr')];
+    expect(comparisonRows.map(row => row.querySelector('th')?.textContent?.trim()))
+      .toEqual(['Salary', 'Internet', 'Rent']);
+    expect(comparisonRows[0].querySelector('td .changed')).not.toBeNull();
+    expect(comparisonRows[1].querySelector('td .added')).not.toBeNull();
+    expect(comparisonRows[2].querySelector('td .removed')?.textContent).toBe('Deleted');
+    confirmation.querySelector<HTMLButtonElement>('button[mat-flat-button]')!.click();
+    await apply.calls.mostRecent().returnValue;
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(component.entriesOfOneMonth.rawInput.map(entry => entry.value)).toEqual([20, 1200, 30]);
     expect(component.entriesOfOneMonth.rawInput[1].id).toBe(savedSalary.id);
 
     const updated = component.entriesOfOneMonth.rawInput;
@@ -91,23 +110,13 @@ describe('MainPageComponent', () => {
     await apply.calls.mostRecent().returnValue;
     expect(component.entriesOfOneMonth.rawInput).toBe(updated);
 
-    await data.saveMonthDraft([groceries, manualSalary], month);
-    review = await openReview();
-    review.querySelector<HTMLButtonElement>('button[mat-flat-button]')!.click();
-    await apply.calls.mostRecent().returnValue;
-    expect(component.entriesOfOneMonth.rawInput[1]).toEqual(jasmine.objectContaining(manualSalary));
-
-    expect(review.textContent).not.toContain('Sum both amounts');
-    await data.saveMonthDraft([groceries, { ...manualSalary, type: EntryType.Income }], month);
-    review = await openReview();
-    expect(review.textContent).toContain('Sum both amounts');
-    review.querySelectorAll<HTMLInputElement>('input[type="radio"]')[2].click();
+    await templates.save([]);
     fixture.detectChanges();
-    review.querySelector<HTMLButtonElement>('button[mat-flat-button]')!.click();
+    confirmation = await openConfirmation();
+    expect(confirmation.textContent).toContain('0 additions, 0 updates, 2 deletions');
+    confirmation.querySelector<HTMLButtonElement>('button[mat-flat-button]')!.click();
     await apply.calls.mostRecent().returnValue;
-    expect(component.entriesOfOneMonth.rawInput[1]).toEqual(jasmine.objectContaining({
-      id: manualSalary.id, target: manualSalary.target, value: 2100, isFixCost: true,
-    }));
+    expect(component.entriesOfOneMonth.rawInput).toEqual([jasmine.objectContaining(groceries)]);
   });
 
   it('keeps the compact entry draft when desktop charts take over after a resize', async () => {

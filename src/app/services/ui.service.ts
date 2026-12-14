@@ -1,8 +1,12 @@
-import { Component, inject, Injectable } from '@angular/core';
+import { Component, inject, Injectable, Injector } from '@angular/core';
 import { MatDialog } from '@angular/material/dialog';
 import { MAT_SNACK_BAR_DATA, MatSnackBar, MatSnackBarModule, MatSnackBarRef } from '@angular/material/snack-bar';
 import { MatButtonModule } from '@angular/material/button';
 import { ConfirmDialogComponent, ConfirmDialogData } from '../components/dialogs/confirm-dialog/confirm-dialog.component';
+
+import { CategoryService } from './category.service';
+import { CurrencyService } from './currency.service';
+import type { BudgetEnvelope, UserDefinedLink } from '../components/models';
 
 @Component({
   imports: [MatSnackBarModule, MatButtonModule],
@@ -81,6 +85,81 @@ export class UiService {
 
 
     return dialogRef.afterClosed();
+  }
+
+  private readonly injector = inject(Injector);
+
+  confirmMonthlyRecurring(
+    month: Date,
+    updating: boolean,
+    next: readonly UserDefinedLink[],
+    previous: readonly UserDefinedLink[] = [],
+    budgets: readonly BudgetEnvelope[] = [],
+  ) {
+    const categories = this.injector.get(CategoryService);
+    const currency = new Intl.NumberFormat(undefined, {
+      style: 'currency',
+      currency: this.injector.get(CurrencyService).getSelectedCurrency(),
+    });
+    const describe = (entry?: UserDefinedLink) => ({
+      Amount: entry && currency.format(entry.value),
+      Type: entry?.type,
+      Category: entry && (entry.source ? categories.label(entry.source) : 'None'),
+      Budget: entry && (budgets.find(budget => budget.id === entry.envelopeId)?.name ?? 'None'),
+    });
+    type ComparisonRow = NonNullable<ConfirmDialogData['updates']>['groups'][number]['rows'][number];
+    const makeRow = (current: UserDefinedLink | undefined, updated: UserDefinedLink | undefined): ComparisonRow => {
+      const fieldsBefore = describe(current);
+      const fieldsAfter = describe(updated);
+      const fields = (Object.keys(fieldsBefore) as (keyof typeof fieldsBefore)[]).map(label => ({
+        label,
+        local: fieldsBefore[label],
+        drive: fieldsAfter[label],
+      }));
+      return {
+        key: current ? current.id : `add-${updated!.id}`,
+        name: (current ?? updated)!.target,
+        local: !!current,
+        drive: !!updated,
+        difference: !current ? { kind: 'added', side: 'drive' }
+          : !updated ? { kind: 'deleted', side: 'drive' } : undefined,
+        fields,
+      };
+    };
+    const remaining = [...previous];
+    const rows: ComparisonRow[] = [];
+    let added = 0;
+    let changed = 0;
+    for (const entry of next) {
+      const index = remaining.findIndex(current => current.target === entry.target);
+      const current = index < 0 ? undefined : remaining.splice(index, 1)[0];
+      if (!current) {
+        added++;
+        rows.push(makeRow(undefined, entry));
+      } else if (current.value !== entry.value || current.type !== entry.type
+          || (current.source || '') !== (entry.source || '')
+          || (current.envelopeId || null) !== (entry.envelopeId || null)) {
+        changed++;
+        rows.push(makeRow(current, entry));
+      }
+    }
+    for (const entry of remaining) {
+      rows.push(makeRow(entry, undefined));
+    }
+    const countLabel = (count: number, label: string) => `${count} ${label}${count === 1 ? '' : 's'}`;
+    const summary = [
+      countLabel(added, 'addition'),
+      countLabel(changed, 'update'),
+      countLabel(remaining.length, 'deletion'),
+    ].join(', ');
+    const monthLabel = new Intl.DateTimeFormat(undefined, { month: 'long', year: 'numeric' }).format(month);
+    return this.openConfirmDialog({
+      title: updating ? 'Update monthly recurring?' : 'Apply monthly recurring?',
+      message: `Apply these changes to ${monthLabel}?<br><br>${summary}.`,
+      updates: { showYear: false, groups: [{ name: 'Recurring entries', rows }] },
+      cancelLabel: 'Cancel',
+      confirmLabel: updating ? 'Update' : 'Apply',
+    }, '40rem', 'auto');
   }
 
   scrollToTop() {

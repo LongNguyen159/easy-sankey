@@ -78,7 +78,7 @@
               </button>
             }
           </div>
-          @if (dataService.retrieveFixCostsLinks(month.month).length) {
+          @if (dataService.retrieveFixCostsLinks(month.month).length || month.rawInput.some(isRecurringEntry)) {
             <button mat-button disableRipple type="button" [disabled]="applyingRecurring()"
                     (click)="applyMonthlyRecurring(month.month)">
               <mat-icon fontSet="material-symbols-outlined">event_repeat</mat-icon>
