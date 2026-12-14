@@ -37,6 +37,10 @@ defineItemSliding();
       --color: CanvasText;
     }
 
+    :host([data-presentation='editor']) ion-item::part(native) {
+      border-radius: var(--app-editor-entry-row-radius, 0px);
+    }
+
     :host([data-presentation='list']) {
       display: block;
     }

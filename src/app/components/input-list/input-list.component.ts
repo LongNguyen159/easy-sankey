@@ -163,13 +163,13 @@ export class InputListComponent extends BasePageComponent implements OnInit, OnD
   colorService = inject(ColorService);
   private readonly document = inject(DOCUMENT);
   protected readonly revealedEntry = signal<{ id: string; month: string } | null>(null);
+  protected readonly revealingInitialEntry = signal(false);
   protected readonly revealedEntryStyle = computed(() => {
     const darkMode = this.colorService.isDarkMode();
     const tint = darkMode ? '56%' : '24%';
     return {
       '--app-swipe-row-tint': tint,
       backgroundColor: `color-mix(in srgb, var(--mat-sys-primary) ${tint}, transparent)`,
-      boxShadow: `0 3px 14px color-mix(in srgb, var(--mat-sys-primary) ${darkMode ? 42 : 25}%, transparent)`,
     };
   });
 
@@ -1461,14 +1461,21 @@ export class InputListComponent extends BasePageComponent implements OnInit, OnD
       this.isVariableCostsExpanded = true;
     }
 
+    // Render the sections at full height before calculating the initial scroll position.
+    this.revealingInitialEntry.set(true);
     this.revealedEntry.set({ id, month: this.dataMonth });
     this.changeDetector.markForCheck();
     afterNextRender(() => {
-      const input = this.entryNames.find(ref => ref.nativeElement.dataset['entryId'] === id)?.nativeElement;
-      if (!input) return;
+      this.revealingInitialEntry.set(false);
+      // The Ionic swipe elements lay out their projected content asynchronously.
+      // Scroll the outer row so the swipe wrapper's overflow cannot intercept it.
+      requestAnimationFrame(() => {
+        if (this.destroyRef.destroyed || this.revealedEntry()?.id !== id || this.revealedEntry()?.month !== this.dataMonth) return;
 
-      input.scrollIntoView({ behavior: 'instant', block: 'center', inline: 'nearest' });
-      input.focus({ preventScroll: true });
+        const input = this.entryNames.find(ref => ref.nativeElement.dataset['entryId'] === id)?.nativeElement;
+        input?.closest('.entry-editor-row')?.scrollIntoView({ behavior: 'instant', block: 'center', inline: 'nearest' });
+        input?.focus({ preventScroll: true });
+      });
     }, { injector: this.injector });
   }
 

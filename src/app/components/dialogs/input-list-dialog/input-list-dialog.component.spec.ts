@@ -31,26 +31,38 @@ describe('InputListDialogComponent', () => {
     expect(component).toBeTruthy();
   });
 
-  it('renders the requested entry highlighted on the first frame and focuses its name', async () => {
+  it('highlights the requested entry on the first render, then scrolls its row into view and focuses its name', async () => {
     const data = TestBed.inject(DataService);
     await data.ready;
     const month = '2026-03';
     fake.months.set(month, {
       month, lastUpdated: '2026-03-01T00:00:00.000Z', revision: 1,
-      entries: [{ id: 'coffee', type: EntryType.Expense, target: 'Coffee', value: 5 }],
+      entries: [
+        ...Array.from({ length: 16 }, (_, index) => ({
+          id: `expense-${index}`, type: EntryType.Expense, target: `Expense ${index}`, value: 10,
+        })),
+        { id: 'coffee', type: EntryType.Expense, target: 'Coffee', value: 5 },
+      ],
     });
     await data.selectMonth(month);
 
     fixture.destroy();
     TestBed.inject(MAT_DIALOG_DATA).initialEntryId = 'coffee';
     fixture = TestBed.createComponent(InputListDialogComponent);
+    fixture.nativeElement.style.cssText = 'display:block;height:480px;width:1000px';
     fixture.detectChanges();
 
+    const viewport = fixture.nativeElement.querySelector('.entry-sections-scroll') as HTMLElement;
     const input = fixture.nativeElement.querySelector('[data-entry-id="coffee"]') as HTMLInputElement;
     const row = input.closest<HTMLElement>('.entry-editor-row')!;
     expect(row.style.backgroundColor).toContain('color-mix');
+    expect(getComputedStyle(row).borderRadius).toBe('16px');
 
     await fixture.whenStable();
+    await new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
+    expect(viewport.scrollTop).toBeGreaterThan(0);
+    expect(row.getBoundingClientRect().top).toBeGreaterThanOrEqual(viewport.getBoundingClientRect().top - 1);
+    expect(row.getBoundingClientRect().bottom).toBeLessThanOrEqual(viewport.getBoundingClientRect().bottom + 1);
     expect(document.activeElement).toBe(input);
   });
 

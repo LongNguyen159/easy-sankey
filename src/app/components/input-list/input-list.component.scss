@@ -126,7 +126,11 @@ mat-card {
 .entry-bulk-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
 .entry-selection { flex: none; margin-top: .5rem; }
 
-.entry-editor-row { margin-bottom: .5rem; }
+.entry-editor-row {
+  --app-editor-entry-row-radius: 16px;
+  margin-bottom: .5rem;
+  border-radius: var(--app-editor-entry-row-radius);
+}
 
 app-input-list .entry-sticky-header {
   position: sticky;
