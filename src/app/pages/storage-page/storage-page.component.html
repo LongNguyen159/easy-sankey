@@ -19,4 +19,16 @@
   </app-navbar>
 </ng-template>
 
-<app-storage-manager class="block" [navbarTemplate]="navbar"></app-storage-manager>
+@if (data.historyLoading() || data.historyLoadFailed()) {
+  <app-navbar [backLink]="RoutePath.MainPage" backLabel="Main" [showLogo]="false"></app-navbar>
+  <div class="p-4" role="status">
+    @if (data.historyLoadFailed()) {
+      <p>Could not load month history.</p>
+      <button mat-button type="button" (click)="data.loadMonthHistory()">Retry</button>
+    } @else {
+      <p>Loading month history…</p>
+    }
+  </div>
+} @else {
+  <app-storage-manager class="block" [navbarTemplate]="navbar"></app-storage-manager>
+}

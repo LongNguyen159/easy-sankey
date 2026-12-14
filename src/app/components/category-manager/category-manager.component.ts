@@ -2,12 +2,11 @@ import { NgTemplateOutlet } from '@angular/common';
 import { firstValueFrom } from 'rxjs';
 import { LiveAnnouncer } from '@angular/cdk/a11y';
 import { CdkDrag, CdkDragDrop, CdkDragHandle, CdkDragPlaceholder, CdkDragPreview, CdkDropList, moveItemInArray } from '@angular/cdk/drag-drop';
-import { afterNextRender, ChangeDetectorRef, Component, computed, inject, Injector, input, signal } from '@angular/core';
+import { afterNextRender, ChangeDetectorRef, Component, computed, DestroyRef, inject, Injector, input, signal } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDialog } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
 import { MatTooltipModule } from '@angular/material/tooltip';
-import { CATEGORY_EDITOR_DIALOG_SIZE, CategoryEditorDialogComponent } from '../dialogs/category-editor-dialog/category-editor-dialog.component';
 import { ExpenseCategoryDetails } from '../models';
 import { CategoryService } from '../../services/category.service';
 import { ColorService } from '../../services/color.service';
@@ -26,6 +25,7 @@ export class CategoryManagerComponent {
   readonly showHeading = input(true);
 
   private readonly injector = inject(Injector);
+  private readonly destroyRef = inject(DestroyRef);
   private readonly changeDetector = inject(ChangeDetectorRef);
   private readonly announcer = inject(LiveAnnouncer);
   private readonly dialog = inject(MatDialog);
@@ -37,8 +37,20 @@ export class CategoryManagerComponent {
   private deleting = false;
   protected readonly pendingOrder = signal<ExpenseCategoryDetails[] | null>(null);
   protected readonly categories = computed(() => this.pendingOrder() ?? this.categoryService.categories());
-  protected openEditor(category: ExpenseCategoryDetails | null = null): void {
-    this.dialog.open(CategoryEditorDialogComponent, { data: category, ...CATEGORY_EDITOR_DIALOG_SIZE });
+  private openingEditor = false;
+  protected async openEditor(category: ExpenseCategoryDetails | null = null): Promise<void> {
+    if (this.openingEditor) return;
+    this.openingEditor = true;
+    try {
+      const { CategoryEditorDialogComponent, CATEGORY_EDITOR_DIALOG_SIZE } = await import('../dialogs/category-editor-dialog/category-editor-dialog.component');
+      if (!this.destroyRef.destroyed) {
+        this.dialog.open(CategoryEditorDialogComponent, { data: category, ...CATEGORY_EDITOR_DIALOG_SIZE });
+      }
+    } catch {
+      if (!this.destroyRef.destroyed) this.uiService.showSnackBar('Could not open the category editor.');
+    } finally {
+      this.openingEditor = false;
+    }
   }
 
   protected async drop(event: CdkDragDrop<ExpenseCategoryDetails[], ExpenseCategoryDetails[], ExpenseCategoryDetails>): Promise<void> {

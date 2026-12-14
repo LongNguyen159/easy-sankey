@@ -188,6 +188,8 @@ export class MainPageComponent extends BasePageComponent implements OnInit, OnCh
 
       this.monthlyData = filteredMonthlyData;
       this.highlightMonths.set(Object.keys(filteredMonthlyData));
+      const currentMonth = this.entriesOfOneMonth?.month;
+      if (currentMonth) this.getMonthInsights(currentMonth, getLastMonth(currentMonth));
     })
 
     this.dataService.getSingleMonthData().pipe(takeUntil(this.componentDestroyed$)).subscribe((data: SingleMonthData) => {

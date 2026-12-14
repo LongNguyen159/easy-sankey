@@ -7,10 +7,11 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
 import { MatTooltipModule } from '@angular/material/tooltip';
-import { CATEGORY_COLORS, CATEGORY_ICON_GROUPS, CategoryService } from '../../../services/category.service';
+import { CATEGORY_COLORS, CategoryService } from '../../../services/category.service';
 import { ColorService } from '../../../services/color.service';
 import { ExpenseCategoryDetails } from '../../models';
 import { createCategoryIconSearch } from './category-icon-search';
+import { CATEGORY_ICON_GROUPS } from './category-icon-groups';
 
 // cspell:words fastfood horiz icecream
 

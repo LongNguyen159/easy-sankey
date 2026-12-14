@@ -93,7 +93,7 @@ function openDatabase(filename, { onQuery, onChange, pauseDriveOnLocalReplace = 
     if (result.changed) onChange?.();
     return result.outcome;
   }
-  async function readMonths(db, monthIds) {
+  async function readMonths(db, monthIds = { gte: "" }) {
     const months = await db.month.findMany({
       where: { id: monthIds },
       orderBy: { id: "asc" },
@@ -455,12 +455,10 @@ function openDatabase(filename, { onQuery, onChange, pauseDriveOnLocalReplace = 
       fixCosts: await listTemplates(db),
       ...((await listGlobalEnvelopes(db)).length ? {globalEnvelopes: await listGlobalEnvelopes(db)} : {}),
     };
-    const months = await db.month.findMany({ orderBy: { id: "asc" } });
     data.monthlyData = {};
-    for (const month of months) {
-      const saved = await getMonth(db, month.id);
-      data.monthlyData[month.id] = {
-        month: month.id,
+    for (const saved of await readMonths(db)) {
+      data.monthlyData[saved.month] = {
+        month: saved.month,
         lastUpdated: saved.lastUpdated,
         rawInput: saved.entries,
         ...(saved.envelopes.length ? { envelopes: saved.envelopes } : {}),

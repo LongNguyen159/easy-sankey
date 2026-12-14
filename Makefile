@@ -10,7 +10,7 @@ help:
 		'make web-publish-test  Build and push the ARM64 web-test image to GHCR' \
 		'make web-stop     Stop the web app' \
 		'make web-logs     Follow the web app logs' \
-		'make pi-update' Pull image on Pi server and deploy
+		'make pi-update     Pull image on Pi server and deploy' \ 
 
 web:
 	docker compose up -d web

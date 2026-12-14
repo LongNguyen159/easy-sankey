@@ -98,6 +98,11 @@ async function startWeb() {
     startup.destroy();
     host.remove();
     runtime.start();
+    requestAnimationFrame(() => {
+      setTimeout(() => {
+        if (!app.destroyed) void app.injector.get(DataService).loadMonthHistory();
+      }, 0);
+    });
   } catch (error) {
     screen.showFailure(error);
     showStartupScreen();

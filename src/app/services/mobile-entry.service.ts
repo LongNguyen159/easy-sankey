@@ -26,7 +26,10 @@ export class MobileEntryService {
     try {
       if (!await this.data.flushEdits()) return;
       const entry = await this.data.readEntry(month, id);
-      if (entry) this.open({ month, entry });
+      if (entry) {
+        if (!this.data.monthlyData[month]) await this.data.loadSingleMonth(month);
+        this.open({ month, entry });
+      }
       else this.ui.showSnackBar('Entry no longer available');
     } catch {
       this.ui.showSnackBar('Could not open the entry');

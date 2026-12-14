@@ -8,6 +8,8 @@
 
 /* Glass opacity and blur */
 :root {
+  --app-field-surface: light-dark(rgba(35, 35, 35, 0.15), rgba(230, 230, 230, 0.22));
+  --app-field-blur: 8px;
   --app-overlay-opacity: 70%;
   --app-overlay-blur: 12px;
   --app-snackbar-blur: 6px;
@@ -160,6 +162,7 @@ html, body, h1, h2, h3, h4, h5, h6, p, span, button, input, textarea, select, a,
   @include mat.form-field-overrides((
     outlined-outline-width: 0px,
     outlined-container-shape: var(--app-radius-compact),
+    filled-container-color: var(--app-field-surface),
     filled-container-shape: var(--app-radius-compact),
   ));
 
@@ -444,8 +447,17 @@ html:has(.app-mobile-layout) .cdk-global-overlay-wrapper:has(> .cdk-overlay-pane
 
 
 .mat-mdc-form-field .mat-mdc-text-field-wrapper {
-  background-color: var(--app-surface-container-highest);
   border-radius: var(--app-radius-compact);
+
+  &.mdc-text-field--outlined {
+    background-color: var(--app-field-surface);
+  }
+}
+
+.mat-mdc-form-field .mat-mdc-text-field-wrapper,
+.app-touch-sheet .app-sheet-field {
+  -webkit-backdrop-filter: blur(var(--app-field-blur));
+  backdrop-filter: blur(var(--app-field-blur));
 }
 
 // Keep sensitive values in their form controls while masking their displayed value.

@@ -57,6 +57,64 @@ describe('initial demo data', () => {
   });
 });
 
+describe('web month history loading', () => {
+  afterEach(() => webRuntime.set(undefined));
+
+  it('shows the current month first and preserves edits while history loads', async () => {
+    const fake = testDatabase();
+    const current = formatDateToYYYYMM(new Date());
+    const earlier = '2000-02';
+    const oldest = '2000-01';
+    const entry = { id: 'coffee', type: EntryType.Expense, target: 'Coffee', value: 5 };
+    for (const month of [current, earlier, oldest]) {
+      fake.months.set(month, { month, lastUpdated: '-', revision: 1, entries: [entry] });
+    }
+    let reportStarted!: () => void;
+    let finishHistory!: () => void;
+    const started = new Promise<void>(resolve => reportStarted = resolve);
+    const pending = new Promise<void>(resolve => finishHistory = resolve);
+    const range = fake.api.months.range.bind(fake.api.months);
+    const rangeSpy = spyOn(fake.api.months, 'range').and.callFake(async filter => {
+      const saved = await range();
+      reportStarted();
+      await pending;
+      return { ...saved, value: saved.value.filter(month => month.month >= filter!.from! && month.month <= filter!.to!) };
+    });
+    const get = spyOn(fake.api.months, 'get').and.callThrough();
+    webRuntime.set(new WebRuntime());
+    TestBed.configureTestingModule({providers: [
+      ...fake.providers, DatePipe,
+      { provide: MatDialog, useValue: { openDialogs: [] } },
+      { provide: UiService, useValue: { showSnackBar: () => {} } },
+    ]});
+    const data = TestBed.inject(DataService);
+    let active!: SingleMonthData;
+    const view = data.getSingleMonthData().subscribe(value => active = value);
+
+    await data.ready;
+    expect(active.month).toBe(current);
+    expect(get).toHaveBeenCalledOnceWith(current);
+    expect(rangeSpy).not.toHaveBeenCalled();
+
+    const history = data.loadMonthHistory();
+    try {
+      await started;
+      expect(rangeSpy).toHaveBeenCalledOnceWith({ from: oldest, to: earlier });
+      await data.selectMonth(earlier);
+      expect(active.month).toBe(earlier);
+      await data.saveMonthDraft([{ ...entry, value: 8 }], earlier, { emitObservable: true });
+    } finally { finishHistory(); }
+    await history;
+
+    expect(data.historyLoading()).toBeFalse();
+    expect(data.historyLoadFailed()).toBeFalse();
+    expect(data.monthlyData[oldest].rawInput).toEqual([entry]);
+    expect(data.monthlyData[earlier].rawInput[0].value).toBe(8);
+    expect(active.rawInput[0].value).toBe(8);
+    view.unsubscribe();
+  });
+});
+
 describe('envelope editing and month copying', () => {
   it('appends copied entries with unique names and replaces only the selected destination entries', async () => {
     const fake = testDatabase();

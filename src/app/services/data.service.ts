@@ -58,6 +58,10 @@ export class DataService {
     readonly loading=signal(true);
     readonly loadError=signal<string|null>(null);
     readonly ready:Promise<void>;
+    readonly historyLoading = signal(!!webRuntime());
+    readonly historyLoadFailed = signal(false);
+    private historyRequest?: Promise<void>;
+    private readonly destroyRef = inject(DestroyRef);
     private selection=0;
     private sources=new Map<string,StoredMonth>();
     private editors = new Map<() => Promise<boolean>, () => boolean>();
@@ -158,7 +162,6 @@ export class DataService {
 
     constructor() {
         this.ready=this.initializeData().catch(error => {this.loadError.set(error.message);this.UiService.showSnackBar(`Could not load data: ${error.message}`);}).finally(()=>this.loading.set(false));
-        const destroyRef = inject(DestroyRef);
         const disposePrepare = window.electronAPI?.onDrivePreparePull?.(id => {
             void this.prepareDrivePull(id).catch(() => {});
         });
@@ -175,7 +178,7 @@ export class DataService {
             !this.failedDrafts.size &&
             [...this.editors.values()].every(canApply => canApply());
         const disposeWeb = web?.onRefresh(() => this.refreshFromDrive(canRefresh));
-        destroyRef.onDestroy(() => {
+        this.destroyRef.onDestroy(() => {
             disposeWeb?.();
             disposePrepare?.();
             disposeRestore?.();
@@ -220,10 +223,16 @@ export class DataService {
 
     //#region: Initialise Data
     private async initializeData(): Promise<void> {
-    
+        if (webRuntime()) {
+            const month = formatDateToYYYYMM(this.selectedActiveDate);
+            const current = await this.loadSingleMonth(month);
+            this.processedSingleMonthEntries$.next(current ?? this.calculateMonth([], month, '-'));
+            return;
+        }
+
         // Check if it's the user's first time
         // Welcome navigation can update preferences while the first query is in flight.
-        const showDemo = !webRuntime() && (this.isFirstTimeUser() || this.isOldVersion());
+        const showDemo = this.isFirstTimeUser() || this.isOldVersion();
         this.monthlyData=await this.loadData();
         if (!Object.keys(this.monthlyData).length && showDemo) {
             console.log('First time user or outdated app version. Processing demo data.');
@@ -633,6 +642,53 @@ export class DataService {
 
     private project(source:StoredMonth):SingleMonthData {return this.calculateMonth(source.entries,source.month,source.lastUpdated,undefined,source.envelopes ?? []);}
 
+    loadMonthHistory(): Promise<void> {
+        if (!this.historyLoading() && !this.historyLoadFailed()) return Promise.resolve();
+        if (this.historyRequest) return this.historyRequest;
+        this.historyLoading.set(true);
+        this.historyLoadFailed.set(false);
+        this.historyRequest = this.readMonthHistory().catch(() => {
+            if (!this.destroyRef.destroyed) this.historyLoadFailed.set(true);
+        }).finally(() => {
+            this.historyRequest = undefined;
+            if (!this.destroyRef.destroyed) this.historyLoading.set(false);
+        });
+        return this.historyRequest;
+    }
+
+    private async readMonthHistory(): Promise<void> {
+        await this.ready;
+        const sources = this.sources;
+        const months = (await this.database.api.months.list())
+            .filter(month => !Object.hasOwn(this.monthlyData, month)).sort().reverse();
+        const batchSize = 6;
+        const history: { source: StoredMonth; data: SingleMonthData }[] = [];
+        for (let i = 0; i < months.length; i += batchSize) {
+            // Give rendering, navigation and new edits a chance to run between batches.
+            await new Promise<void>(resolve => setTimeout(resolve, 0));
+            if (this.destroyRef.destroyed) return;
+            if (this.sources !== sources) return this.readMonthHistory();
+            const batch = months.slice(i, i + batchSize);
+            const { value } = await this.database.api.months.range({ from: batch[batch.length - 1], to: batch[0] });
+            if (this.destroyRef.destroyed) return;
+            if (this.sources !== sources) return this.readMonthHistory();
+            for (const source of value) {
+                if (!Object.hasOwn(this.monthlyData, source.month)) history.push({ source, data: this.project(source) });
+            }
+        }
+        if (this.destroyRef.destroyed) return;
+        if (this.sources !== sources) return this.readMonthHistory();
+        const data = { ...this.monthlyData };
+        for (const { source, data: month } of history) {
+            // A month may have been opened or edited since its batch was requested.
+            if (Object.hasOwn(data, source.month)) continue;
+            sources.set(source.month, source);
+            data[source.month] = month;
+        }
+        this.monthlyData = data;
+        this.multiMonthEntries$.next(data);
+    }
+
     async loadData():Promise<MonthlyData> {
       const [globals, result] = await Promise.all([this.database.api.envelopes.listGlobal(), this.database.api.months.range()]);
       this.globalEnvelopes.set(globals);
@@ -640,12 +696,29 @@ export class DataService {
       return Object.fromEntries(sources.map(source=>[source.month,this.project(source)]));
     }
     async loadSingleMonth(month:string):Promise<SingleMonthData|null> {
-      const source=await this.database.api.months.get(month);if(!this.failedDrafts.has(month)){if(source)this.sources.set(month,source);else this.sources.delete(month);}return source?this.project(source):null;
+        const sources = this.sources;
+        const cached = sources.get(month);
+        const source = await this.database.api.months.get(month);
+        if (this.sources !== sources || sources.get(month) !== cached) return this.monthlyData[month] ?? null;
+        const data = source ? this.project(source) : null;
+        if (!this.failedDrafts.has(month)) {
+            if (source) sources.set(month, source);
+            else sources.delete(month);
+            if (webRuntime()) {
+                const months = { ...this.monthlyData };
+                if (data) months[month] = data;
+                else delete months[month];
+                this.monthlyData = months;
+                this.multiMonthEntries$.next(months);
+            }
+        }
+        return data;
     }
     /** Querying a month never saves it. Stale responses cannot replace the active selection. */
     async selectMonth(month:string):Promise<void> {
       const selection=++this.selection;
       await this.ready;
+      if (webRuntime() && this.processedSingleMonthEntries$.value.month === month && !this.loadError()) return;
       const loaded=await this.loadSingleMonth(month);
       const draft=this.failedDrafts.get(month);
       const preview=this.monthlyData[month];

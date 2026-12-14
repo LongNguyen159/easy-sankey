@@ -9,7 +9,7 @@ import { MatSelect, MatSelectChange, MatSelectModule } from '@angular/material/s
 import { NgxMatSelectSearchModule } from 'ngx-mat-select-search';
 import { CategoryService } from '../../services/category.service';
 import { ColorService } from '../../services/color.service';
-import { CATEGORY_EDITOR_DIALOG_SIZE, CategoryEditorDialogComponent } from '../dialogs/category-editor-dialog/category-editor-dialog.component';
+import { UiService } from '../../services/ui.service';
 import { ManageCategoriesDialogComponent } from '../dialogs/manage-categories-dialog/manage-categories-dialog.component';
 import { ExpenseCategoryDetails } from '../models';
 
@@ -27,6 +27,7 @@ export class CategorySelectComponent {
   private readonly categories = inject(CategoryService);
   private readonly dialog = inject(MatDialog);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly uiService = inject(UiService);
   private readonly errorMatcher = inject(ErrorStateMatcher);
   protected readonly entryErrorMatcher: ErrorStateMatcher = {
     isErrorState: (_, form) => this.errorMatcher.isErrorState(this.control(), form),
@@ -78,7 +79,7 @@ export class CategorySelectComponent {
       source.focus();
 
       if (value === this.addAction) {
-        this.addCategory(control);
+        void this.addCategory(control);
       } else {
         this.dialog.open(ManageCategoriesDialogComponent, { width: '540px' });
       }
@@ -90,15 +91,26 @@ export class CategorySelectComponent {
     this.categoryChange.emit();
   }
 
-  private addCategory(control: FormControl<string>): void {
-    this.dialog.open<CategoryEditorDialogComponent, null, ExpenseCategoryDetails>(
-      CategoryEditorDialogComponent, { data: null, ...CATEGORY_EDITOR_DIALOG_SIZE },
-    ).afterClosed().pipe(takeUntilDestroyed(this.destroyRef)).subscribe(saved => {
-      if (saved && control === this.control() && control.enabled) {
-        control.markAsDirty();
-        control.setValue(saved.value);
-        this.categoryChange.emit();
-      }
-    });
+  private addingCategory = false;
+  private async addCategory(control: FormControl<string>): Promise<void> {
+    if (this.addingCategory) return;
+    this.addingCategory = true;
+    try {
+      const { CategoryEditorDialogComponent, CATEGORY_EDITOR_DIALOG_SIZE } = await import('../dialogs/category-editor-dialog/category-editor-dialog.component');
+      if (this.destroyRef.destroyed || control !== this.control() || !control.enabled) return;
+      this.dialog.open<InstanceType<typeof CategoryEditorDialogComponent>, null, ExpenseCategoryDetails>(
+        CategoryEditorDialogComponent, { data: null, ...CATEGORY_EDITOR_DIALOG_SIZE },
+      ).afterClosed().pipe(takeUntilDestroyed(this.destroyRef)).subscribe(saved => {
+        if (saved && control === this.control() && control.enabled) {
+          control.markAsDirty();
+          control.setValue(saved.value);
+          this.categoryChange.emit();
+        }
+      });
+    } catch {
+      if (!this.destroyRef.destroyed) this.uiService.showSnackBar('Could not open the category editor.');
+    } finally {
+      this.addingCategory = false;
+    }
   }
 }
