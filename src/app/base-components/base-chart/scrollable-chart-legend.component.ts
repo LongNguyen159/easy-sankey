@@ -41,6 +41,8 @@ import type { EChartsOption } from 'echarts';
       justify-content: safe center;
       gap: 0.25rem;
       overflow-x: auto;
+      -webkit-user-select: none;
+      user-select: none;
       padding-inline: 0.5rem;
     }
 

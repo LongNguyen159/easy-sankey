@@ -354,6 +354,13 @@ html :is(.mat-mdc-select-panel, .mat-mdc-autocomplete-panel)
   backdrop-filter: blur(var(--app-overlay-blur));
 }
 
+[echarts],
+[cdkDragHandle],
+app-navbar :is(button, a) {
+  -webkit-user-select: none;
+  user-select: none;
+}
+
 .app-chart-touch-preview {
   touch-action: pan-y pinch-zoom;
 }
