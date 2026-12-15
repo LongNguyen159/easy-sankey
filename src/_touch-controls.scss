@@ -48,12 +48,23 @@
 }
 
 @media (display-mode: standalone) {
-  // Match the tab bar's viewport anchor while keeping the sheet surface at the screen edge.
   .cdk-global-overlay-wrapper:has(> .app-touch-sheet) {
     position: fixed;
-    inset: 0 0 auto;
-    height: var(--mobile-page-height, 100lvh);
+    inset: 0;
+    width: auto;
+    height: auto;
   }
+
+  .cdk-global-overlay-wrapper:has(> .app-touch-sheet) > .cdk-overlay-backdrop,
+  .cdk-overlay-backdrop:has(+ .cdk-global-overlay-wrapper > .app-touch-sheet) {
+    touch-action: none;
+  }
+}
+
+// Keep the sheet backdrop in place during the exit animation. CDK removes it with the overlay.
+.cdk-global-overlay-wrapper:has(> .app-touch-sheet > .mdc-dialog--closing) > .cdk-overlay-backdrop,
+.cdk-overlay-backdrop:has(+ .cdk-global-overlay-wrapper > .app-touch-sheet > .mdc-dialog--closing) {
+  opacity: 1;
 }
 
 .app-touch-sheet {

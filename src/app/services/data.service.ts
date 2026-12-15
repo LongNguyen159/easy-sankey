@@ -481,7 +481,7 @@ export class DataService {
             ? await this.database.api.entries.update({
               month, id, changes: {
                 target, type, value, source: category, envelopeId,
-                ...(hasNewTimestamp ? { lastEditedAt } : {}),
+                lastEditedAt: hasNewTimestamp ? lastEditedAt : Date.now(),
               }, expected: original, ...(history ? { history } : {}),
             })
             : await this.database.api.entries.create({ month, entry });

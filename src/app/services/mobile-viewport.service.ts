@@ -52,10 +52,42 @@ export class MobileViewportService {
       keyboardTop = bottom > 0 ? window.innerHeight - bottom : undefined;
       revealField();
     });
+    const stopBlockingScroll = window.matchMedia('(display-mode: standalone)').matches
+      ? this.blockSheetScrollThrough(panel, content)
+      : undefined;
     panel.addEventListener('focusin', revealField);
     return () => {
+      stopBlockingScroll?.();
       stopWatching();
       panel.removeEventListener('focusin', revealField);
+    };
+  }
+
+  private blockSheetScrollThrough(panel: HTMLElement, content: HTMLElement): () => void {
+    let previousTouch: Touch | undefined;
+
+    const onTouchStart = (event: TouchEvent) => {
+      previousTouch = event.touches[0];
+    };
+    const onTouchMove = (event: TouchEvent) => {
+      const start = previousTouch;
+      previousTouch = event.touches[0];
+      if (!start || event.touches.length !== 1) return;
+
+      const deltaY = previousTouch.clientY - start.clientY;
+      if (Math.abs(deltaY) <= Math.abs(previousTouch.clientX - start.clientX)) return;
+
+      const canScroll = event.target instanceof Node && content.contains(event.target) &&
+        (deltaY > 0 ? content.scrollTop > 0 : content.scrollTop + content.clientHeight < content.scrollHeight - 1);
+      if (!canScroll && event.cancelable) event.preventDefault();
+    };
+
+    // Keep Safari from handing the gesture to the page without repositioning the document.
+    panel.addEventListener('touchstart', onTouchStart, {passive: true});
+    panel.addEventListener('touchmove', onTouchMove, {passive: false});
+    return () => {
+      panel.removeEventListener('touchstart', onTouchStart);
+      panel.removeEventListener('touchmove', onTouchMove);
     };
   }
 

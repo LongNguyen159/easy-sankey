@@ -345,6 +345,41 @@ describe('compact entry saves', () => {
     expect(create).toHaveBeenCalledTimes(1);
   });
 
+  it('publishes the new edit time only when a compact entry changes', async () => {
+    const fake = testDatabase();
+    const month = '2000-01';
+    const older = { id: 'lunch', target: 'Lunch', value: 8, type: EntryType.Expense };
+    const newer = { id: 'dinner', target: 'Dinner', value: 15, type: EntryType.Expense, lastEditedAt: 200 };
+    await fake.api.months.save({ month, entries: [older, newer], lastUpdated: '-' });
+    const update = jasmine.createSpy().and.callFake(async ({ changes }) => {
+      const entries = fake.months.get(month)!.entries;
+      entries[0] = { ...entries[0], ...changes };
+      return { value: entries[0] };
+    });
+    fake.api.entries.update = update;
+    TestBed.configureTestingModule({ providers: [...fake.providers, DatePipe] });
+    const data = TestBed.inject(DataService);
+    await data.selectMonth(month);
+    let active!: SingleMonthData;
+    const subscription = data.getSingleMonthData().subscribe(value => active = value);
+    const clock = spyOn(Date, 'now').and.returnValue(300);
+
+    await data.saveSingleEntry(month, older, older);
+    expect(update).not.toHaveBeenCalled();
+
+    const edited = { ...older, value: 10 };
+    await data.saveSingleEntry(month, edited, older);
+    clock.and.returnValue(400);
+    await data.saveSingleEntry(month, edited, older);
+
+    expect(update).toHaveBeenCalledTimes(1);
+    expect(active.rawInput).toEqual([
+      jasmine.objectContaining({ ...edited, lastEditedAt: 300 }),
+      newer,
+    ]);
+    subscription.unsubscribe();
+  });
+
   it('keeps the original revision check and reports an unconfirmed update', async () => {
     const fake = testDatabase();
     const month = '2026-11';
@@ -354,11 +389,12 @@ describe('compact entry saves', () => {
     fake.api.entries.update = update;
     TestBed.configureTestingModule({ providers: [...fake.providers, DatePipe] });
     const data = TestBed.inject(DataService);
+    spyOn(Date, 'now').and.returnValue(300);
     await expectAsync(data.saveSingleEntry(month, { ...entry, value: 10 }, entry))
       .toBeRejectedWithError('The entry could not be saved. Try again.');
     expect(update).toHaveBeenCalledOnceWith({
       month, id: entry.id, expected: entry,
-      changes: { target: 'Lunch', value: 10, type: EntryType.Expense, source: undefined, envelopeId: undefined },
+      changes: { target: 'Lunch', value: 10, type: EntryType.Expense, source: undefined, envelopeId: undefined, lastEditedAt: 300 },
     });
     expect(data.monthlyData[month].rawInput).toEqual([entry]);
   });
