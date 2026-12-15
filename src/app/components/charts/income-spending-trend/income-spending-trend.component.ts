@@ -34,7 +34,7 @@ export class IncomeSpendingTrendComponent extends BaseChartComponent implements 
   constructor() {
     super()
     effect(() => {
-      this.updateChart();
+      this.updateChart(false);
     })
   }
 
@@ -55,12 +55,12 @@ export class IncomeSpendingTrendComponent extends BaseChartComponent implements 
 
   ngOnChanges(changes: SimpleChanges): void {
     if (changes) {
-      this.updateChart();
+      this.updateChart(!!changes['chartData']);
     }
   }
 
 
-  updateChart() {
+  updateChart(resetSeries = true) {
     const months = this.chartData.map(data => data.month);
     this.xAxisData = months;
     // Extract financial trends
@@ -70,13 +70,15 @@ export class IncomeSpendingTrendComponent extends BaseChartComponent implements 
     /** Clear Series before changing chart type to avoid conflicts.
      *
     */
-    this._clearSeries()
+    if (resetSeries) this._clearSeries();
 
     const finalOptions: EChartsOption = {
       color: this.colorService.isDarkMode() ? this.colorService.chartColorPaletteDark : this.colorService.chartColorPaletteLight,
       tooltip: {
         ...this.getTooltipStyle(),
         trigger: 'axis',
+        confine: this.compact,
+        triggerOn: this.compactTouch ? 'none' : 'mousemove|click|mousewheel',
         axisPointer: {
           type: 'line',
         },
@@ -113,6 +115,7 @@ export class IncomeSpendingTrendComponent extends BaseChartComponent implements 
           fontSize: 12,
         },
         formatter: (name: string) => this.categoryService.label(name),
+        ...this.financeLegendPosition(),
         data: [
           {
             name: 'Net Income',
@@ -141,6 +144,7 @@ export class IncomeSpendingTrendComponent extends BaseChartComponent implements 
       },
       xAxis: {
         type: 'category',
+        axisPointer: this.financeMonthPointer(),
         data: months,
         axisLine: {
           lineStyle: {
@@ -162,11 +166,7 @@ export class IncomeSpendingTrendComponent extends BaseChartComponent implements 
           },
         },
       },
-      dataZoom: [
-        {
-          type: 'inside',
-        }
-      ],
+      ...this.financePlotOptions(),
       series: this._getIncomeGrowthAndExpenseSeries(totalExpenses, totalNetIncome),
     };
 

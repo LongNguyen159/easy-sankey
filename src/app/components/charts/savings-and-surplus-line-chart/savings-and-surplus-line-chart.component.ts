@@ -1,4 +1,4 @@
-import { Component, Input, OnChanges, SimpleChanges, effect, inject, ChangeDetectionStrategy, output } from '@angular/core';
+import { Component, Input, OnChanges, SimpleChanges, effect, inject, ChangeDetectionStrategy, output, LOCALE_ID, signal } from '@angular/core';
 import { EChartsOption, EChartsType } from 'echarts';
 import { NgxEchartsDirective } from 'ngx-echarts';
 import { provideAppEcharts } from '../../../base-components/base-chart/echarts.provider';
@@ -23,10 +23,21 @@ export class SavingsAndSurplusLineChartComponent extends BaseChartComponent impl
   @Input() chartData: MonthlyTrendChartData[] = [];
   readonly monthSelected = output<string>();
 
-  private legendSelection: Record<string, boolean> = {
+  private readonly legendSelection = signal<Record<string, boolean>>({
     Invested: false,
+    'Savings rate': false,
     'Cumulative cash surplus': false,
-  };
+  });
+
+  private readonly percentFormat = new Intl.NumberFormat(inject(LOCALE_ID), {
+    style: 'percent',
+    maximumFractionDigits: 1,
+  });
+  private hasSavingsRates = false;
+
+  get savingsRateUnavailable(): boolean {
+    return this.legendSelection()['Savings rate'] && !this.hasSavingsRates;
+  }
 
   chartOptions: EChartsOption = this.getBaseOption()
   mergeOptions: EChartsOption = {};
@@ -43,7 +54,7 @@ export class SavingsAndSurplusLineChartComponent extends BaseChartComponent impl
   override onChartInit(chart: EChartsType): void {
     super.onChartInit(chart);
     chart.on('legendselectchanged', event => {
-      this.legendSelection = (event as { selected: Record<string, boolean> }).selected;
+      this.legendSelection.set((event as { selected: Record<string, boolean> }).selected);
     });
     this.bindMonthSelection(chart, index => {
       const entry = this.chartData[index];
@@ -56,13 +67,16 @@ export class SavingsAndSurplusLineChartComponent extends BaseChartComponent impl
       tooltip: {
         ...this.getTooltipStyle(),
         trigger: 'axis',
+        confine: this.compact,
+        triggerOn: this.compactTouch ? 'none' : 'mousemove|click|mousewheel',
         formatter: (param: any) => {
           return this.getCustomTooltip(param);
         }
       },
       legend: {
         type: 'scroll',
-        selected: this.legendSelection,
+        width: this.compact ? '94%' : 'auto',
+        selected: this.legendSelection(),
         itemGap: 22,
         textStyle: {
           padding: 8,
@@ -76,11 +90,13 @@ export class SavingsAndSurplusLineChartComponent extends BaseChartComponent impl
           inactiveWidth: 8,
           cap: 'round',
         },
-        data: ['Monthly savings', 'Cash surplus', 'Invested', 'Cumulative cash surplus'],
+        ...this.financeLegendPosition(),
+        data: ['Monthly savings', 'Cash surplus', { name: 'Savings rate', icon: 'none' }, 'Invested', 'Cumulative cash surplus'],
       },
-      grid: { top: 84, containLabel: true },
+      ...this.financePlotOptions(84, true),
       xAxis: {
         type: 'category',
+        axisPointer: this.financeMonthPointer(),
         data: months,
         axisLine: {
           lineStyle: {
@@ -89,7 +105,7 @@ export class SavingsAndSurplusLineChartComponent extends BaseChartComponent impl
           },
         },
       },
-      yAxis: {
+      yAxis: [{
         type: 'value',
         axisLabel: {
           formatter: (value: number) =>
@@ -107,12 +123,15 @@ export class SavingsAndSurplusLineChartComponent extends BaseChartComponent impl
           },
         },
       },
+      {
+        id: 'savings-rate-axis',
+        type: 'value',
+        position: 'right',
+        show: this.legendSelection()['Savings rate'] && this.hasSavingsRates,
+        axisLabel: { formatter: (value: number) => this.percentFormat.format(value / 100) },
+        splitLine: { show: false },
+      }],
       series: [],
-      dataZoom: [
-        {
-          type: 'inside',
-        }
-      ]
     };
 
   }
@@ -124,12 +143,13 @@ export class SavingsAndSurplusLineChartComponent extends BaseChartComponent impl
       .filter((item: any) => !item.seriesId.startsWith('forecast-') || this.chartData[item.value[0]]?.isPrediction)
       .map((item: any) => ({
         ...item,
+        isRate: item.seriesName === 'Savings rate',
         seriesName: item.seriesId.startsWith('forecast-') ? `Forecasted ${item.seriesName.toLowerCase()}` : item.seriesName,
       }));
     const index = rows[0]?.value[0];
     const month = this.chartData[index];
     if (month?.savings && !month.isMissing && !month.isPrediction &&
-        !rows.some((item: any) => item.seriesName === 'Invested')) {
+        rows.some((item: any) => !item.isRate) && !rows.some((item: any) => item.seriesName === 'Invested')) {
       rows.push({ marker: '', seriesName: 'Invested', value: [index, month.savings.investments] });
     }
     rows.sort((a: any, b: any) =>
@@ -144,7 +164,8 @@ export class SavingsAndSurplusLineChartComponent extends BaseChartComponent impl
         </div>
         <div style="width: 22px;"></div>
         <div style="flex: 1; text-align: right;">
-          <strong>${this.currencyPipe.transform(item.value[1], this.currencyService.getSelectedCurrency())}</strong>
+          <strong>${item.isRate ? this.percentFormat.format(item.value[1] / 100)
+            : this.currencyPipe.transform(item.value[1], this.currencyService.getSelectedCurrency())}</strong>
         </div>
       </div>`).join('');
   
@@ -152,7 +173,7 @@ export class SavingsAndSurplusLineChartComponent extends BaseChartComponent impl
   }
 
   ngOnChanges(changes: SimpleChanges): void {
-    if (changes && changes['chartData']) {
+    if (changes && (changes['chartData'] || changes['compact'])) {
       this.updateChart();
     }
   }
@@ -238,6 +259,10 @@ export class SavingsAndSurplusLineChartComponent extends BaseChartComponent impl
         }
       }
     }
+
+    const rates = this.chartData.map(month => month.isMissing ? null : month.savings?.savingsRate ?? null);
+    this.hasSavingsRates = rates.some(rate => rate !== null);
+    const rateColor = this.colorService.isDarkMode() ? '#67e8f9' : '#0e7490';
 
     this.mergeOptions = {
       ...this.getBaseOption(months),
@@ -351,6 +376,21 @@ export class SavingsAndSurplusLineChartComponent extends BaseChartComponent impl
           lineStyle: { color: colors.totalSavings, width: 3, type: 'dashed' },
           z: 3,
         },
+        ...[false, true].map(forecast => ({
+          id: forecast ? 'forecast-savings-rate' : 'savings-rate',
+          name: 'Savings rate',
+          type: 'line' as const,
+          yAxisIndex: 1,
+          connectNulls: false,
+          symbol: 'none',
+          itemStyle: { color: rateColor },
+          lineStyle: { color: rateColor, width: 2, type: forecast ? 'dashed' as const : 'solid' as const },
+          data: this.chartData.map((month, index) => {
+            const forecastBridge = forecast && !month.isPrediction &&
+              this.chartData[index + 1]?.isPrediction && rates[index + 1] !== null;
+            return [index, month.isPrediction === forecast || forecastBridge ? rates[index] : null];
+          }),
+        })),
         this.getForecastAreaSeries(
           this.chartData.some(month => month.isPrediction)
             ? months[months.length - (MONTHS_TO_PREDICT + 1)] : undefined,

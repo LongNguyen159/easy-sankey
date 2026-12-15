@@ -46,7 +46,7 @@
 </ng-template>
 
 <ng-template #periodDates>
-    <span class="whitespace-nowrap text-sm font-semibold" aria-label="Selected period">
+    <span class="whitespace-nowrap" [class]="compact() ? 'text-xs' : 'text-sm font-semibold'" aria-label="Selected period">
       <span data-sensitive-data>{{ startMonthDate | date: 'MMM y' }}</span>
       @if (startMonth !== endMonth) {
         <span aria-hidden="true"> – </span><span data-sensitive-data>{{ endMonthDate | date: 'MMM y' }}</span>
@@ -65,7 +65,8 @@
   <ng-container [ngTemplateOutlet]="navbar" [ngTemplateOutletContext]="{ $implicit: periodSummary, periodDates, timeframeSelector, hasPeriod: !!(startMonth && endMonth) }"></ng-container>
 }
 
-<div [class]="navbarTemplate() ? 'p-8' : 'p-4'">
+<div [class.finance-compact]="compact()"
+  [class]="compact() ? '' : navbarTemplate() ? 'p-8' : 'p-4'">
   @if (!navbarTemplate()) {
     <div class="flex flex-wrap items-baseline gap-x-4">
       <mat-slide-toggle disableRipple hideIcon [checked]="showPredictions()" (change)="setShowPredictions($event.checked)">
@@ -77,41 +78,48 @@
 
   @let savings = periodSavings();
   @let currency = currencyService.getSelectedCurrency();
+  <ng-template #forecastToggle>
+    <mat-slide-toggle disableRipple hideIcon
+      [checked]="showPredictions()" (change)="setShowPredictions($event.checked)">
+      Show forecasts
+    </mat-slide-toggle>
+  </ng-template>
   <section class="mt-4" aria-labelledby="finance-overview-title">
-    <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
+    <div [class]="compact() ? 'sr-only' : 'mb-3 flex flex-wrap items-center justify-between gap-2'">
       <h2 id="finance-overview-title" class="m-0! text-2xl font-bold">Overview</h2>
-      @if (navbarTemplate()) {
-        <mat-slide-toggle disableRipple hideIcon class="ml-auto"
-          [checked]="showPredictions()" (change)="setShowPredictions($event.checked)">
-          Show forecasts
-        </mat-slide-toggle>
+      @if (navbarTemplate() && !compact()) {
+        <div class="ml-auto"><ng-container [ngTemplateOutlet]="forecastToggle"></ng-container></div>
       }
     </div>
-    <dl class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5
-      [&>div]:rounded-2xl [&>div]:bg-(--app-summary-card-background) [&>div]:p-4
-      [&_dt]:text-sm [&_dt]:font-medium [&_dd]:mt-1 [&_dd]:tabular-nums">
-      <div class="sm:col-span-2">
-        <dt class="text-base!">Total savings</dt>
-        <dd class="text-3xl font-bold"><span data-sensitive-data>{{ savings.totalSavings | currency: currency }}</span></dd>
+    <dl class="grid gap-3 [&_dd]:mt-1 [&_dd]:tabular-nums"
+      [class]="compact()
+        ? 'grid-cols-3 gap-y-6 px-2 wrap-anywhere [&_dt]:text-xs [&_dt]:opacity-70'
+        : 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 [&_dt]:text-sm [&_dt]:font-medium [&>div]:rounded-2xl [&>div]:bg-(--app-summary-card-background) [&>div]:p-4'">
+      <div [class]="compact() ? 'col-span-full' : 'sm:col-span-2'">
+        <dt [class]="compact() ? 'text-sm!' : 'text-base!'">Total savings</dt>
+        <dd class="font-bold" [class]="compact() ? 'text-[clamp(2rem,8vw,3rem)]! leading-tight' : 'text-3xl'"><span data-sensitive-data>{{ savings.totalSavings | currency: currency }}</span></dd>
+        @if (compact() && startMonth && endMonth && selectedOption !== 'custom-range') {
+          <dd class="text-xs opacity-70"><ng-container [ngTemplateOutlet]="periodDates"></ng-container></dd>
+        }
       </div>
       <div>
-        <dt matTooltip="The sum of recorded monthly cash surplus in the selected period.">Cumulative cash surplus</dt>
-        <dd class="text-xl font-semibold">
-          <span [ngClass]="getBalanceClass()" class="inline-block rounded-full px-3 text-neutral-950">
+        <dt matTooltip="The sum of recorded monthly cash surplus in the selected period.">{{ compact() ? 'Cash surplus' : 'Cumulative cash surplus' }}</dt>
+        <dd [class]="compact() ? 'text-sm' : 'text-xl font-semibold'">
+          <span [ngClass]="compact() ? '' : getBalanceClass() + ' inline-block rounded-full px-3 text-neutral-950'">
             <span data-sensitive-data>{{ calculateTotalSurplusAllTimeFiltered() }}</span>
           </span>
         </dd>
       </div>
       <div>
         <dt class="opacity-75">Invested</dt>
-        <dd class="text-lg font-medium"><span data-sensitive-data>{{ savings.investments | currency: currency }}</span></dd>
+        <dd [class]="compact() ? 'text-sm' : 'text-lg font-medium'"><span data-sensitive-data>{{ savings.investments | currency: currency }}</span></dd>
         @if (savings.totalSavings > 0) {
           <dd class="text-xs opacity-75"><span data-sensitive-data>{{ savings.investments / savings.totalSavings | percent: '1.0-1' }}</span> of total savings</dd>
         }
       </div>
       <div>
         <dt class="opacity-75" matTooltip="Total savings divided by total net income in the selected period.">Savings rate</dt>
-        <dd class="text-lg font-medium"><span data-sensitive-data>{{ savings.savingsRate === null ? '—' : (savings.savingsRate / 100 | percent: '1.0-1') }}</span></dd>
+        <dd [class]="compact() ? 'text-sm' : 'text-lg font-medium'"><span data-sensitive-data>{{ savings.savingsRate === null ? '—' : (savings.savingsRate / 100 | percent: '1.0-1') }}</span></dd>
         @if (savings.savingsRate !== null) {
           <dd class="text-xs opacity-75">of net income</dd>
         }
@@ -119,7 +127,7 @@
     </dl>
   </section>
 
-  @if (!navbarTemplate() && startMonth && endMonth) {
+  @if (!navbarTemplate() && !compact() && startMonth && endMonth) {
     <div class="finance-summary-position sticky top-0 z-[998] h-0">
       <div class="finance-summary-bar mx-auto w-fit max-w-full translate-y-3 rounded-full
         bg-(--app-summary-card-background)/80 px-5 py-2 shadow-md backdrop-blur-md">
@@ -135,9 +143,14 @@
   }
 
   <!-- SURPLUS & BALANCE LINE CHART -->
-  <app-savings-and-surplus-line-chart class="mt-10 block w-full" [chartData]="monthlyTrendChartData()" (monthSelected)="getMonthsDetails($event)"></app-savings-and-surplus-line-chart>
+  @if (compact() && navbarTemplate()) {
+    <div class="mt-12 mb-3 flex justify-end px-2">
+      <ng-container [ngTemplateOutlet]="forecastToggle"></ng-container>
+    </div>
+  }
+  <app-savings-and-surplus-line-chart class="block w-full" [class]="compact() && navbarTemplate() ? '' : compact() ? 'mt-16' : 'mt-10'" [compact]="compact()" [chartData]="monthlyTrendChartData()" (monthSelected)="getMonthsDetails($event)"></app-savings-and-surplus-line-chart>
 
-  <mat-divider class="my-10! w-full" [ngClass]="colorService.isDarkMode() ? 'border-gray-700!' : 'border-gray-300!'"></mat-divider>
+  <mat-divider class="w-full" [class]="compact() ? 'my-12! border-0!' : 'my-10!'" [ngClass]="colorService.isDarkMode() ? 'border-gray-700!' : 'border-gray-300!'"></mat-divider>
 
   <!-- REPORTING/INSIGHTS SECTION -->
   <section class="mb-3">
@@ -145,14 +158,15 @@
     <!-- Chart Container -->
     <div class="flex flex-col items-center">
 
-      <app-income-spending-trend class="block w-full" [chartData]="monthlyTrendChartData()"
+      <app-income-spending-trend class="block w-full" [compact]="compact()" [chartData]="monthlyTrendChartData()"
         (monthSelected)="getMonthsDetails($event)"></app-income-spending-trend>
 
-      <mat-divider class="my-10! w-full" [ngClass]="colorService.isDarkMode() ? 'border-gray-700!' : 'border-gray-300!'"></mat-divider>
+      <mat-divider class="w-full" [class]="compact() ? 'my-12! border-0!' : 'my-10!'" [ngClass]="colorService.isDarkMode() ? 'border-gray-700!' : 'border-gray-300!'"></mat-divider>
 
       <div class="w-full min-w-0">
         <h2 class="mb-4 text-center text-2xl font-bold">Category Trends</h2>
-        <div class="mb-4 flex justify-center">
+        <ng-template #trendMode>
+        <div class="finance-trend-mode flex justify-center" [class]="compact() ? 'mt-3' : 'mb-4'">
           <mat-button-toggle-group appGlassSwitchBar
             aria-label="Category trend chart type" hideSingleSelectionIndicator
             [(value)]="categoryTrendView">
@@ -161,17 +175,25 @@
             <mat-button-toggle disableRipple value="stacked-area">Stacked area</mat-button-toggle>
           </mat-button-toggle-group>
         </div>
-        <app-category-trends-chart class="block w-full" [chartData]="monthlyTrendChartData()"
+        </ng-template>
+        @if (!compact()) {
+          <ng-container [ngTemplateOutlet]="trendMode"></ng-container>
+        }
+        <app-category-trends-chart class="block w-full" [compact]="compact()" [chartData]="monthlyTrendChartData()"
           [categoryView]="categoryTrendView"
           (categorySelected)="openCategoryDetail(categoryDetailDialog, $event)"></app-category-trends-chart>
+        @if (compact()) {
+          <ng-container [ngTemplateOutlet]="trendMode"></ng-container>
+        }
 
-        <section class="mt-8 w-full min-w-0">
+        <section class="w-full min-w-0" [class]="compact() ? 'mt-24' : 'mt-8'">
           <h2 class="mb-4 text-center text-2xl font-bold">Category Detail</h2>
 
+          <ng-template #categoryControls>
           @if (selectedCategoryReport(); as category) {
             <div class="flex w-full justify-center">
-              <div>
-                <mat-form-field appearance="outline" class="w-full sm:w-80">
+              <div [class]="compact() ? 'w-full max-w-72' : ''">
+                <mat-form-field appearance="outline" [class]="compact() ? 'w-full' : 'w-full sm:w-80'">
                   <mat-label>Category</mat-label>
                   <mat-select class="category-detail-select" aria-label="Spending category" [value]="category.categoryName"
                     (selectionChange)="selectedCategoryId.set($event.value)">
@@ -204,16 +226,21 @@
 
           @if (categoryChanges(); as changes) {
             @if (changes.items.length) {
-              <div class="mb-4 text-center">
+              <div class="mb-4 text-center" [class.mt-5]="compact()">
                 <p class="mb-2 text-sm opacity-75">
                   Biggest changes · {{ changes.latest | date:'MMM yyyy' }} vs {{ changes.previous | date:'MMM yyyy' }}
                 </p>
-                <div class="flex flex-wrap justify-center gap-2" role="group" aria-label="Categories with the biggest spending changes">
-                  @for (change of changes.items; track change.id) {
-                    <button type="button" [matButton]="change.id === (selectedCategoryId() || selectedCategoryReport()?.categoryName) ? 'tonal' : 'outlined'"
+                <div [class]="compact() ? 'grid' : 'flex flex-wrap justify-center gap-2'" role="group" aria-label="Categories with the biggest spending changes">
+                  @for (change of changes.items; track change.id; let first = $first) {
+                    @if (compact() && !first) {
+                      <div class="mx-3 h-px bg-current opacity-10" aria-hidden="true"></div>
+                    }
+                    <button type="button" [class]="compact() ? 'finance-category-change w-full min-h-11 h-auto! py-2! rounded-xl!' : ''"
+                      [matButton]="compact() ? 'text' : change.id === (selectedCategoryId() || selectedCategoryReport()?.categoryName) ? 'tonal' : 'outlined'"
                       [attr.aria-pressed]="change.id === (selectedCategoryId() || selectedCategoryReport()?.categoryName)"
                       (click)="selectedCategoryId.set(change.id)">
-                      <span class="inline-flex flex-wrap items-baseline justify-center gap-x-2">
+                      <span class="items-baseline gap-x-2"
+                        [class]="compact() ? 'grid grid-cols-[minmax(0,1fr)_auto] text-start wrap-anywhere' : 'inline-flex flex-wrap justify-center'">
                         <span data-sensitive-data>{{ change.label }}</span>
                         <span class="tabular-nums opacity-75" data-sensitive-data>{{ change.amount > 0 ? '+' : '' }}{{ change.amount | currency: currency }}</span>
                       </span>
@@ -232,23 +259,36 @@
             </div>
           }
 
+          </ng-template>
+          @if (!compact()) {
+            <ng-container [ngTemplateOutlet]="categoryControls"></ng-container>
+          }
+
           @if (selectedCategoryReport(); as category) {
+            @if (compact()) {
+              <p class="mb-2 wrap-anywhere text-center opacity-75" data-sensitive-data>{{ category.name }}</p>
+            }
             <app-category-regression-chart class="block"
-              [chartData]="category.chartData" [showInsights]="false"
+              [compact]="compact()" [chartData]="category.chartData" [showInsights]="false"
               (monthSelected)="getMonthsDetails($event, category.categoryName)">
             </app-category-regression-chart>
           } @else {
             <p class="text-center opacity-70">No category spending to analyze for this period.</p>
           }
+          @if (compact()) {
+            <div class="mt-3">
+              <ng-container [ngTemplateOutlet]="categoryControls"></ng-container>
+            </div>
+          }
         </section>
       </div>
 
-      <mat-divider class="my-10! w-full" [ngClass]="colorService.isDarkMode() ? 'border-gray-700!' : 'border-gray-300!'"></mat-divider>
+      <mat-divider class="w-full" [class]="compact() ? 'my-12! border-0!' : 'my-10!'" [ngClass]="colorService.isDarkMode() ? 'border-gray-700!' : 'border-gray-300!'"></mat-divider>
 
       <!-- TREEMAP CHART -->
       <div class="flex flex-col w-full justify-center items-center">
         <h2 class="text-2xl font-bold text-center mt-4">Net Income Distribution</h2>
-        <app-treemap-chart class="w-[80%]" [treeData]="treeMapData" [totalNetIncome]="totalNetIncome" [actionsPosition]="'top'"></app-treemap-chart>
+        <app-treemap-chart [class]="compact() ? 'w-full' : 'w-[80%]'" [compact]="compact()" [treeData]="treeMapData" [totalNetIncome]="totalNetIncome" [actionsPosition]="'top'"></app-treemap-chart>
       </div>
 
     </div>

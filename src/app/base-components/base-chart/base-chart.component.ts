@@ -1,7 +1,11 @@
 import { CategoryService } from '../../services/category.service';
 
-import { Component, inject, OnDestroy, ChangeDetectionStrategy } from '@angular/core';
-import { EChartsType, format, type LineSeriesOption, type TooltipComponentOption } from 'echarts';
+import { Component, inject, Input, OnDestroy, ChangeDetectionStrategy, DestroyRef } from '@angular/core';
+import { DOCUMENT } from '@angular/common';
+import { BreakpointObserver } from '@angular/cdk/layout';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { map } from 'rxjs';
+import { EChartsOption, EChartsType, format, type LineSeriesOption, type TooltipComponentOption } from 'echarts';
 import { NgxEchartsDirective } from 'ngx-echarts';
 import { appChartInitOptions, provideAppEcharts } from './echarts.provider';
 import { ColorService } from '../../services/color.service';
@@ -17,6 +21,53 @@ import { ColorService } from '../../services/color.service';
     styleUrl: './base-chart.component.scss'
 })
 export class BaseChartComponent implements OnDestroy {
+  @Input() compact = false;
+  private readonly chartDocument = inject(DOCUMENT);
+  private readonly destroyRef = inject(DestroyRef);
+  private readonly narrowPortrait = toSignal(inject(BreakpointObserver)
+    .observe('(width < 600px) and (orientation: portrait)')
+    .pipe(map(state => state.matches)), { requireSync: true });
+
+  protected get compactTouch(): boolean {
+    return this.compact && !!this.chartDocument.defaultView?.matchMedia('(pointer: coarse)').matches;
+  }
+
+  protected financePlotOptions(desktopTop = 65, containLabel = false): EChartsOption {
+    return {
+      grid: this.compact
+        ? { left: 8, right: 8, top: 32, bottom: this.compactTouch ? 118 : 68, containLabel: true }
+        : { left: '15%', right: '10%', top: desktopTop, bottom: 80, containLabel },
+      dataZoom: [
+        {
+          type: 'inside',
+          disabled: this.compact && this.narrowPortrait(),
+          moveOnMouseMove: !this.compactTouch,
+        },
+        {
+          type: 'slider', show: this.compactTouch, height: 24, bottom: 43,
+          left: 24, right: 24, showDetail: false, showDataShadow: false,
+          brushSelect: false,
+        },
+      ],
+    };
+  }
+
+  protected financeLegendPosition() {
+    return this.compact ? { top: 'auto', bottom: 0, width: '94%', itemGap: 12, pageIconSize: 18 }
+      : { top: 'auto', bottom: 15, pageIconSize: 15 };
+  }
+
+  protected financeMonthPointer() {
+    return {
+      handle: {
+        show: this.compactTouch,
+        size: 24,
+        margin: 28,
+        color: this.colorService.isDarkMode() ? '#9ca3af' : '#4b5563',
+      },
+    };
+  }
+
   protected readonly chartInitOptions = appChartInitOptions;
   protected colorService = inject(ColorService)
   protected readonly categoryService = inject(CategoryService);
@@ -46,6 +97,14 @@ export class BaseChartComponent implements OnDestroy {
         ]] : [],
       },
     };
+  }
+
+  protected dismissCompactTooltipOnScroll(chart: EChartsType): void {
+    const hideTooltip = () => {
+      if (this.compact && !chart.isDisposed()) chart.dispatchAction({ type: 'hideTip' });
+    };
+    this.chartDocument.addEventListener('scroll', hideTooltip, { capture: true, passive: true });
+    this.destroyRef.onDestroy(() => this.chartDocument.removeEventListener('scroll', hideTooltip, true));
   }
 
   /** On chart init, assign chart instance. */
@@ -97,6 +156,7 @@ export class BaseChartComponent implements OnDestroy {
     monthAt: (index: number) => string | undefined,
     selectMonth: (month: string) => void
   ): void {
+    this.dismissCompactTooltipOnScroll(chart);
     const renderer = chart.getZr();
     const monthAtPoint = (x: number, y: number) => {
       if (!chart.containPixel({gridIndex: 0}, [x, y])) {
@@ -114,6 +174,7 @@ export class BaseChartComponent implements OnDestroy {
     renderer.on('click', ({offsetX, offsetY}) => {
       const month = monthAtPoint(offsetX, offsetY);
       if (month) {
+        if (this.compact) chart.dispatchAction({ type: 'hideTip' });
         selectMonth(month);
       }
     });

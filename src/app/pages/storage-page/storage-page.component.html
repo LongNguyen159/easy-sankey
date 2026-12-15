@@ -1,10 +1,11 @@
 <ng-template #navbar let-summary let-periodDates="periodDates" let-hasPeriod="hasPeriod" let-timeframeSelector="timeframeSelector">
-  <app-navbar [backLink]="RoutePath.MainPage" backLabel="Main" [showLogo]="false">
+  <app-navbar class="app-navbar-inline-center [--app-navbar-compact-padding:0.375rem]"
+    [backLink]="RoutePath.MainPage" backLabel="Main" [showLogo]="false">
     <div class="app-navbar-center-switch">
       <div class="app-navbar-center-expanded">
         <ng-container [ngTemplateOutlet]="timeframeSelector"></ng-container>
       </div>
-      @if (hasPeriod) {
+      @if (!compact() && hasPeriod) {
         <div class="app-navbar-center-collapsed app-navbar-island flex flex-wrap items-center justify-center gap-2 px-4 py-1">
           <div class="flex items-center gap-2 whitespace-nowrap">
             <ng-container [ngTemplateOutlet]="periodDates"></ng-container>
@@ -20,7 +21,7 @@
 </ng-template>
 
 @if (data.historyLoading() || data.historyLoadFailed()) {
-  <app-navbar [backLink]="RoutePath.MainPage" backLabel="Main" [showLogo]="false"></app-navbar>
+  <app-navbar class="[--app-navbar-compact-padding:0.375rem]" [backLink]="RoutePath.MainPage" backLabel="Main" [showLogo]="false" [showMobileCenter]="false"></app-navbar>
   <div class="p-4" role="status">
     @if (data.historyLoadFailed()) {
       <p>Could not load month history.</p>

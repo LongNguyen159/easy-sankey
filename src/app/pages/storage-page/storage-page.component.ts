@@ -1,3 +1,4 @@
+import { MobileLayoutService } from '../../services/mobile-layout.service';
 import { Component, inject } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
 import { MatButtonModule } from '@angular/material/button';
@@ -14,5 +15,6 @@ import { DataService } from '../../services/data.service';
 })
 export class StoragePageComponent {
   protected readonly RoutePath = RoutePath;
+  protected readonly compact = inject(MobileLayoutService).active;
   protected readonly data = inject(DataService);
 }

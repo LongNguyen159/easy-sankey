@@ -43,18 +43,20 @@ export class CategoryTrendsChartComponent extends BaseChartComponent implements 
   constructor() {
     super()
     effect(() => {
-      this.updateChart();
+      this.updateChart(false);
     })
   }
 
   override onChartInit(chart: EChartsType): void {
     super.onChartInit(chart);
+    this.dismissCompactTooltipOnScroll(chart);
     chart.on('click', 'series', ({ seriesType, seriesName, dataIndex, event }) => {
       if ((seriesType !== 'bar' && seriesType !== 'line') || seriesName === undefined) return;
 
       // Area clicks identify the series but have no data index.
       const monthIndex = dataIndex ?? (event && chart.convertFromPixel({ xAxisIndex: 0 }, event.offsetX));
       const month = typeof monthIndex === 'number' ? this.chartData[monthIndex]?.month : undefined;
+      if (this.compact) chart.dispatchAction({ type: 'hideTip' });
       this.categorySelected.emit({ categoryId: seriesName, month });
     });
   }
@@ -68,22 +70,24 @@ export class CategoryTrendsChartComponent extends BaseChartComponent implements 
 
   ngOnChanges(changes: SimpleChanges): void {
     if (changes) {
-      this.updateChart();
+      this.updateChart(!!(changes['chartData'] || changes['categoryView']));
     }
   }
 
 
-  updateChart() {
+  updateChart(resetSeries = true) {
     const months = this.chartData.map(data => data.month);
     const categories = this.getSortedCategories();
     this.xAxisData = months;
-    this.clearSeries();
+    if (resetSeries) this.clearSeries();
 
     const finalOptions: EChartsOption = {
       color: this.colorService.isDarkMode() ? this.colorService.chartColorPaletteDark : this.colorService.chartColorPaletteLight,
       tooltip: {
         ...this.getTooltipStyle(),
         trigger: 'axis',
+        confine: this.compact,
+        triggerOn: this.compactTouch ? 'none' : 'mousemove|click|mousewheel',
         axisPointer: {
           type: this.categoryView !== 'stacked-area' ? 'shadow' : 'line',
         },
@@ -119,10 +123,12 @@ export class CategoryTrendsChartComponent extends BaseChartComponent implements 
           fontSize: 12,
         },
         formatter: (name: string) => this.categoryService.label(name),
+        ...this.financeLegendPosition(),
         data: categories,
       },
       xAxis: {
         type: 'category',
+        axisPointer: this.financeMonthPointer(),
         boundaryGap: true,
         data: months,
         axisLine: {
@@ -145,11 +151,7 @@ export class CategoryTrendsChartComponent extends BaseChartComponent implements 
           },
         },
       },
-      dataZoom: [
-        {
-          type: 'inside',
-        }
-      ],
+      ...this.financePlotOptions(),
       series: [
         ...this.getCategorySeries(categories),
         this.getCategoryForecastSeries(),

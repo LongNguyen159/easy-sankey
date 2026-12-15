@@ -1,3 +1,5 @@
+import { signal } from '@angular/core';
+import { MobileLayoutService } from '../../services/mobile-layout.service';
 import { calculateMonth } from '../../utils/month-calculation';
 import { EntryType, ExpenseCategory } from '../models';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
@@ -16,11 +18,13 @@ import { StorageManagerComponent } from './storage-manager.component';
 
 describe('StorageManagerComponent', () => {
   let component: StorageManagerComponent;
+  const compact = signal(false);
   let fixture: ComponentFixture<StorageManagerComponent>;
 
   beforeEach(async () => {
+    compact.set(false);
     await TestBed.configureTestingModule({
-      providers: [DatePipe, provideNoopAnimations(), provideRouter([]), { provide: MAT_DIALOG_DATA, useValue: {} }, { provide: MatDialogRef, useValue: { close: () => {} } }, ...provideTestDatabase()],
+      providers: [{ provide: MobileLayoutService, useValue: { active: compact } }, DatePipe, provideNoopAnimations(), provideRouter([]), { provide: MAT_DIALOG_DATA, useValue: {} }, { provide: MatDialogRef, useValue: { close: () => {} } }, ...provideTestDatabase()],
       imports: [StorageManagerComponent]
     })
     .compileComponents();
@@ -32,6 +36,37 @@ describe('StorageManagerComponent', () => {
 
   it('should create', () => {
     expect(component).toBeTruthy();
+  });
+
+  it('moves compact controls without recreating the charts or resetting the timeframe', async () => {
+    await fixture.whenStable();
+    const host: HTMLElement = fixture.nativeElement;
+    const savingsChart = host.querySelector('app-savings-and-surplus-line-chart')!;
+    const categoryChart = host.querySelector('app-category-trends-chart')!;
+    component.selectedOption = '6-months';
+    component.categoryTrendView = 'stacked-area';
+
+    const expectBefore = (first: Element, second: Element) => {
+      expect(first.compareDocumentPosition(second) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    };
+    expectBefore(host.querySelector('.finance-timeframe')!, savingsChart);
+    expectBefore(host.querySelector('.finance-trend-mode')!, categoryChart);
+
+    compact.set(true);
+    fixture.detectChanges();
+
+    expect(host.querySelector('app-savings-and-surplus-line-chart')).toBe(savingsChart);
+    expect(host.querySelector('app-category-trends-chart')).toBe(categoryChart);
+    expect(host.querySelectorAll('.finance-timeframe')).toHaveSize(1);
+    expectBefore(host.querySelector('.finance-timeframe')!, savingsChart);
+    expectBefore(categoryChart, host.querySelector('.finance-trend-mode')!);
+    expect(component.selectedOption).toBe('6-months');
+    expect(component.categoryTrendView).toBe('stacked-area');
+
+    compact.set(false);
+    fixture.detectChanges();
+    expectBefore(host.querySelector('.finance-timeframe')!, savingsChart);
+    expectBefore(host.querySelector('.finance-trend-mode')!, categoryChart);
   });
 
   it('falls back to recorded months when custom timeframe endpoints are out of bounds', async () => {

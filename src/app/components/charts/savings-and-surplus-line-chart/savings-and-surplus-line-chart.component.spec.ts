@@ -44,7 +44,17 @@ describe('SavingsAndSurplusLineChartComponent', () => {
     component.updateChart();
 
     const series = component.mergeOptions.series as Array<{ id: string; name: string; data: unknown[] }>;
-    expect(series.some(item => item.name === 'Savings rate')).toBeFalse();
+    expect(series.find(item => item.id === 'savings-rate')).toEqual(jasmine.objectContaining({
+      name: 'Savings rate',
+      yAxisIndex: 1,
+      data: [[0, -12], [1, null], [2, null]],
+    }));
+    expect(series.find(item => item.id === 'forecast-savings-rate')).toEqual(jasmine.objectContaining({
+      name: 'Savings rate',
+      yAxisIndex: 1,
+      data: [[0, null], [1, null], [2, 16]],
+      lineStyle: jasmine.objectContaining({ type: 'dashed' }),
+    }));
     expect(series.find(item => item.id === 'monthly-savings')?.data).toEqual([
       { value: [0, -300], visualMap: false },
       { value: [1, null], visualMap: false },
@@ -59,4 +69,47 @@ describe('SavingsAndSurplusLineChartComponent', () => {
       lineStyle: jasmine.objectContaining({ type: 'dashed' }),
     }));
   });
+  it('keeps undefined rates as gaps and formats recorded and forecast rates as percentages', () => {
+    const actual = {
+      month: '2026-07', isMissing: false, isPrediction: false, surplus: 0, balance: 0,
+      totalNetIncome: 2500, totalExpenses: 2500, categories: [],
+      savings: { investments: 0, totalSavings: 0, savingsRate: 0 },
+    };
+    component.chartData = [
+      actual,
+      { ...actual, month: '2026-08', totalNetIncome: 0, savings: { ...actual.savings, savingsRate: null } },
+      { ...actual, month: '2026-09', totalNetIncome: -10, savings: { ...actual.savings, savingsRate: null } },
+      { ...actual, month: '2026-10', savings: undefined },
+      { ...actual, month: '2026-11', savings: { ...actual.savings, savingsRate: -15.5 } },
+      { ...actual, month: '2026-12', isPrediction: true, savings: { ...actual.savings, savingsRate: 125 } },
+    ];
+    component.updateChart();
+
+    const series = component.mergeOptions.series as Array<{ id: string; data: unknown[] }>;
+    expect(series.find(item => item.id === 'savings-rate')?.data)
+      .toEqual([[0, 0], [1, null], [2, null], [3, null], [4, -15.5], [5, null]]);
+    expect(series.find(item => item.id === 'forecast-savings-rate')?.data)
+      .toEqual([[0, null], [1, null], [2, null], [3, null], [4, -15.5], [5, 125]]);
+    expect(component.mergeOptions.legend).toEqual(jasmine.objectContaining({
+      selected: jasmine.objectContaining({ 'Savings rate': false }),
+    }));
+    expect(component.mergeOptions.yAxis).toEqual(jasmine.arrayContaining([
+      jasmine.objectContaining({ position: 'right', show: false, splitLine: { show: false } }),
+    ]));
+    const recorded = component.getCustomTooltip([
+      { seriesId: 'savings-rate', seriesName: 'Savings rate', value: [0, 0] },
+      { seriesId: 'monthly-savings', seriesName: 'Monthly savings', value: [0, 0] },
+    ]);
+    expect(recorded).toContain('<strong>0%</strong>');
+    expect(recorded.indexOf('Monthly savings')).toBeLessThan(recorded.indexOf('Savings rate'));
+    expect(recorded).toContain(component.currencyPipe.transform(0, component.currencyService.getSelectedCurrency())!);
+
+    const forecast = component.getCustomTooltip([
+      { seriesId: 'forecast-savings-rate', seriesName: 'Savings rate', value: [5, 125] },
+    ]);
+    expect(forecast).toContain('Forecasted savings rate');
+    expect(forecast).toContain('<strong>125%</strong>');
+    expect(forecast).not.toContain('Invested');
+  });
+
 });

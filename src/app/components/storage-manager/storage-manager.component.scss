@@ -44,3 +44,32 @@
 .mat-mdc-select {
     display: flex !important;
 }
+app-storage-manager .finance-compact {
+    padding: 1rem max(0.625rem, env(safe-area-inset-right)) 1rem max(0.625rem, env(safe-area-inset-left));
+
+    .finance-trend-mode mat-button-toggle-group {
+        max-width: 100%;
+
+        .mat-button-toggle-label-content {
+            padding-inline: clamp(0.35rem, 2vw, 0.75rem);
+            line-height: 2.75rem;
+            font-size: 0.8125rem;
+        }
+    }
+
+    .finance-category-change {
+        color: inherit;
+
+        &[aria-pressed='true'] {
+            background: color-mix(in srgb, currentColor 9%, transparent);
+        }
+
+        .mdc-button__label {
+            width: 100%;
+        }
+    }
+}
+
+.app-navbar-mobile.app-navbar-inline-center .finance-timeframe {
+    inline-size: clamp(9rem, 49vw, 11.5rem);
+}

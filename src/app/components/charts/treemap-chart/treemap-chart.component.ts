@@ -1,12 +1,12 @@
 import { GlassSwitchBarDirective } from '../../../base-components/glass-switch-bar.directive';
 import { Component, effect, inject, Input, OnChanges, OnInit, SimpleChanges, ChangeDetectionStrategy } from '@angular/core';
-import { EChartsOption } from 'echarts';
+import { EChartsOption, EChartsType } from 'echarts';
 import { NgxEchartsDirective } from 'ngx-echarts';
 import { provideAppEcharts } from '../../../base-components/base-chart/echarts.provider';
 import { TreeNode } from '../../models';
 import { ColorService } from '../../../services/color.service';
 import { MatButtonModule } from '@angular/material/button';
-import { CurrencyPipe } from '@angular/common';
+import { CurrencyPipe, NgTemplateOutlet } from '@angular/common';
 import { CurrencyService } from '../../../services/currency.service';
 import {MatButtonToggleModule} from '@angular/material/button-toggle';
 import { MatIconModule } from '@angular/material/icon';
@@ -15,7 +15,7 @@ import { UiService } from '../../../services/ui.service';
 import { BaseChartComponent } from '../../../base-components/base-chart/base-chart.component';
 @Component({
     selector: 'app-treemap-chart',
-    imports: [NgxEchartsDirective,
+    imports: [NgxEchartsDirective, NgTemplateOutlet,
         MatButtonModule,
         MatButtonToggleModule, GlassSwitchBarDirective,
         MatIconModule,
@@ -60,6 +60,11 @@ export class TreemapChartComponent extends BaseChartComponent implements OnInit,
     this.updateChart(this.currentChartType === 'treemap' ? this.getTreemapSeries() : this.getSunburstSeries())
   }
 
+  override onChartInit(chart: EChartsType): void {
+    super.onChartInit(chart);
+    this.dismissCompactTooltipOnScroll(chart);
+  }
+
   getBaseOptions(): EChartsOption {
     return { 
       color: this.colorService.isDarkMode() 
@@ -67,6 +72,7 @@ export class TreemapChartComponent extends BaseChartComponent implements OnInit,
         : this.colorService.chartColorPaletteLight,
       tooltip: {
         ...this.getTooltipStyle(),
+        confine: this.compact,
         formatter: (info: any) => {
           const value = this.currencyPipe.transform(info.value, this.currencyService.getSelectedCurrency());
           const path = info.treePathInfo;
@@ -108,7 +114,7 @@ export class TreemapChartComponent extends BaseChartComponent implements OnInit,
     if (changes['chartType'] && this.chartType) {
       this.setChartType(this.chartType);
     }
-    if (changes['treeData'] || changes['chartType']) {
+    if (changes['treeData'] || changes['chartType'] || changes['compact']) {
       this.updateChart(this.currentChartType === 'treemap' ? this.getTreemapSeries() : this.getSunburstSeries())
     }
   }
@@ -119,6 +125,7 @@ export class TreemapChartComponent extends BaseChartComponent implements OnInit,
       type: 'treemap',
       id: 'treemap-sunburst-transition',
       animationDurationUpdate: 600,
+      roam: this.compactTouch ? 'scale' : true,
       left: 12,
       right: 12,
       top: 12,

@@ -1,9 +1,10 @@
+import { MobileLayoutService } from '../../services/mobile-layout.service';
 import { GlassSwitchBarDirective } from '../../base-components/glass-switch-bar.directive';
 import { A11yModule } from '@angular/cdk/a11y';
 import { OverlayModule } from '@angular/cdk/overlay';
 import { calculateMonth, savingsRate } from '../../utils/month-calculation';
 import { CategoryService } from '../../services/category.service';
-import { ChangeDetectionStrategy, Component, computed, inject, input, OnInit, signal, TemplateRef, ViewEncapsulation } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, inject, input, OnInit, signal, TemplateRef, untracked, ViewEncapsulation, afterNextRender, Injector, ElementRef } from '@angular/core';
 import { FormControl, FormsModule, ReactiveFormsModule } from '@angular/forms';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { MatFormFieldModule } from '@angular/material/form-field';
@@ -53,6 +54,20 @@ import { PredictService } from '../../services/predict.service';
     changeDetection: ChangeDetectionStrategy.Eager
 })
 export class StorageManagerComponent extends BasePageComponent implements OnInit {
+  protected readonly compact = inject(MobileLayoutService).active;
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly injector = inject(Injector);
+
+  private readonly closeMovedTimeframe = effect(() => {
+    this.compact();
+    untracked(() => {
+      if (!this.customRangeOpen()) return;
+      void this.closeCustomRange();
+      afterNextRender(() => this.host.nativeElement.querySelector<HTMLElement>('.finance-timeframe mat-select')?.focus(),
+        { injector: this.injector });
+    });
+  });
+
   readonly uncategorizedId = 'Uncategorized';
   readonly navbarTemplate = input<TemplateRef<{
     $implicit: TemplateRef<unknown>;

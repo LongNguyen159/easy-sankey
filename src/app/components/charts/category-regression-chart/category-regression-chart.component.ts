@@ -62,12 +62,15 @@ export class CategoryRegressionChartComponent extends BaseChartComponent impleme
       tooltip: {
         ...this.getTooltipStyle(),
         trigger: 'axis',
+        confine: this.compact,
+        triggerOn: this.compactTouch ? 'none' : 'mousemove|click|mousewheel',
         formatter: (params: any) => {
           return this.getCustomTooltip(params);
         },
       },
       
       legend: {
+        type: this.compact ? 'scroll' : 'plain',
         itemGap: 22,
         textStyle: {
           padding: 8,
@@ -81,6 +84,7 @@ export class CategoryRegressionChartComponent extends BaseChartComponent impleme
           inactiveWidth: 8,
           cap: 'round',
         },
+        ...this.financeLegendPosition(),
         data: [{
           name: 'Actual Spending',
           itemStyle: {
@@ -106,6 +110,7 @@ export class CategoryRegressionChartComponent extends BaseChartComponent impleme
       },
       xAxis: {
         type: 'category',
+        axisPointer: this.financeMonthPointer(),
         data: [],
         axisLine: {
           lineStyle: {
@@ -131,11 +136,7 @@ export class CategoryRegressionChartComponent extends BaseChartComponent impleme
           },
         },
       },
-      dataZoom: [
-        {
-          type: 'inside',
-        }
-      ],
+      ...this.financePlotOptions(),
       series: []
     };
   }
@@ -221,6 +222,7 @@ export class CategoryRegressionChartComponent extends BaseChartComponent impleme
       ...baseOption,
       xAxis: {
         type: 'category',
+        axisPointer: this.financeMonthPointer(),
         data: xAxisData,
         axisLine: {
           lineStyle: {
