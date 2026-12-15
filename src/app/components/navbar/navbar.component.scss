@@ -435,14 +435,20 @@ html:has(.app-mobile-tab-bar) {
     --tab-bar-inset: 0.375rem;
     --tab-bar-content-height: 3.5rem;
     --mobile-tab-bar-height: calc(var(--tab-bar-content-height) + 2 * var(--tab-bar-inset));
-    --mobile-tab-bar-bottom: calc(0.625rem + env(safe-area-inset-bottom));
+
+    // With padding
+    // --mobile-tab-bar-bottom: calc(0.625rem + env(safe-area-inset-bottom));
+
+    // without paddding
+    --mobile-tab-bar-bottom: env(safe-area-inset-bottom);
     scroll-padding-block-end: calc(4.875rem + var(--mobile-tab-bar-bottom));
 
     @media (display-mode: standalone) {
         --mobile-page-height: 100lvh;
         --mobile-page-top-inset: env(safe-area-inset-top, 0px);
+        
         // Use only the system safe area in standalone mode.
-        --mobile-tab-bar-bottom: env(safe-area-inset-bottom, 0px);
+        --mobile-tab-bar-bottom: 1.25rem;
     }
 }
 
