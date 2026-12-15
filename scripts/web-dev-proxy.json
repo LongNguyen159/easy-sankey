@@ -1,0 +1,12 @@
+{
+  "/api": {
+    "target": "http://127.0.0.1:3031",
+    "secure": false,
+    "changeOrigin": false
+  },
+  "/oauth": {
+    "target": "http://127.0.0.1:3031",
+    "secure": false,
+    "changeOrigin": false
+  }
+}

@@ -225,7 +225,7 @@ function production(env) {
   const { PUBLIC_ORIGIN: origin, GOOGLE_WEB_CLIENT_ID: clientId, GOOGLE_WEB_CLIENT_SECRET: clientSecret,
     GOOGLE_DESKTOP_CLIENT_ID: desktopClientId, WRITER_STATE_DIR: journal } = env;
   if (!origin || new URL(origin).origin !== origin ||
-    !(origin.startsWith('https://') || origin === 'http://localhost:8080') ||
+    !(origin.startsWith('https://') || origin === 'http://localhost:8080' || origin === 'http://localhost:3030') ||
     !clientId || !clientSecret || !journal) {
     throw new Error('Configure PUBLIC_ORIGIN, the Google Web OAuth client, and WRITER_STATE_DIR.');
   }
@@ -259,7 +259,7 @@ function production(env) {
 
 if (require.main === module) {
   const app = production(process.env);
-  const listener = app.server.listen(Number(process.env.PORT ?? 8080), '0.0.0.0');
+  const listener = app.server.listen(Number(process.env.PORT ?? 8080), process.env.HOST ?? '0.0.0.0');
   for (const signal of ['SIGINT', 'SIGTERM']) {
     process.once(signal, () => listener.close(() => void app.close()));
   }

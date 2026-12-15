@@ -11,7 +11,15 @@ The web service serves the same Angular production build as Electron. Google Dri
 
 ## Run locally
 
-Use Node from `.nvmrc`. The app uses localhost port 8080 for the local OAuth callback.
+Use Node from `.nvmrc`. For live development, run from the project root.
+
+```sh
+npm run dev:web
+```
+
+Open [http://localhost:3030](http://localhost:3030). Angular reloads on frontend changes, and the API restarts when its source changes. The command reads the root `.env` and uses `http://localhost:3030` as the local OAuth origin, even if `.env` contains a deployment origin. Register `http://localhost:3030/oauth/callback` on the Google Web OAuth client. The API listens internally on port 3031. If `WRITER_STATE_DIR` is unset, development state lives in `.writer-state-dev/`.
+
+For a production build served locally, use the commands below. `start:web` also reads the root `.env`.
 
 ```sh
 npm ci

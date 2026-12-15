@@ -17,7 +17,8 @@
     "test": "node scripts/verify.cjs test",
     "check": "node scripts/verify.cjs check",
     "build:web": "node scripts/build-web.cjs",
-    "start:web": "node .web-dist/server.cjs",
+    "start:web": "node --env-file-if-exists=.env .web-dist/server.cjs",
+    "dev:web": "node --env-file-if-exists=.env scripts/start-web-dev.cjs",
     "ng": "ng",
     "orm:studio": "prisma studio"
   },

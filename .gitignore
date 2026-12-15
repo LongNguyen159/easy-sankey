@@ -56,3 +56,4 @@ Thumbs.db
 /.web-dist/
 /.web-test-*/
 /.writer-state/
+/.writer-state-dev/
