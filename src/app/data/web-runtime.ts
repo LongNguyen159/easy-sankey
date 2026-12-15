@@ -1,5 +1,6 @@
 import type { DriveComparison } from '../../../features/drive-sync/status';
 import { computed, signal } from '@angular/core';
+import { v4 as uuidv4 } from 'uuid';
 import { databaseChannelPrefix, isOperation, operations, type DatabaseApi, type OperationTree } from '../../../features/database/operations';
 
 interface WorkspaceStatus {
@@ -35,7 +36,7 @@ export const webRuntime = signal<WebRuntime | undefined>(undefined);
 
 export class WebRuntime {
   private readonly snapshot = signal<string | null>(null);
-  private readonly tab = crypto.randomUUID();
+  private readonly tab = uuidv4();
   private draftPrefix = '';
   private readonly drafts = signal(new Map<string, { snapshot: string | null; entries: unknown[] }>());
   private readonly writeStatus = signal('');
@@ -182,7 +183,7 @@ export class WebRuntime {
     if (this.paused) throw new Error('Review the latest Drive changes before saving.');
     ++this.writes;
     this.writeStatus.set('Saving…');
-    const payload = { input, expected: this.snapshot(), writeId: crypto.randomUUID() };
+    const payload = { input, expected: this.snapshot(), writeId: uuidv4() };
     try {
       let result: Reply<unknown>;
       try {

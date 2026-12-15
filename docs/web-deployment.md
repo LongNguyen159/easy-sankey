@@ -17,7 +17,9 @@ Use Node from `.nvmrc`. For live development, run from the project root.
 npm run dev:web
 ```
 
-Open [http://localhost:3030](http://localhost:3030). Angular reloads on frontend changes, and the API restarts when its source changes. The command reads the root `.env` and uses `http://localhost:3030` as the local OAuth origin, even if `.env` contains a deployment origin. Register `http://localhost:3030/oauth/callback` on the Google Web OAuth client. The API listens internally on port 3031. If `WRITER_STATE_DIR` is unset, development state lives in `.writer-state-dev/`.
+Open [http://localhost:3030](http://localhost:3030) on your Mac or `http://<mac-ip>:3030` on your phone on the same Wi-Fi. Angular reloads on frontend changes, and the API restarts when its source changes. The LAN workspace opens automatically and stores its data in `.writer-state-dev/lan/` on your Mac. Use it for test data because devices on the network share this workspace over HTTP.
+
+For Google Drive development on the Mac, run `DEV_GOOGLE_AUTH=1 npm run dev:web`. This mode reads the Web OAuth credentials from the root `.env` and uses `http://localhost:3030/oauth/callback` as the callback. Register that URL on the Google Web OAuth client. The API listens internally on port 3031 in both modes.
 
 For a production build served locally, use the commands below. `start:web` also reads the root `.env`.
 

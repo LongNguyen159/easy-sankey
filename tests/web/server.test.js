@@ -8,6 +8,7 @@ const { tmpdir } = require('node:os');
 const { join } = require('node:path');
 const { setTimeout: delay } = require('node:timers/promises');
 const { createServer } = require('../../web/server');
+const { createLanApi } = require('../../scripts/web-dev-api.cjs');
 const { createWorkspaces } = require('../../web/account-workspaces');
 const { createWriter } = require('../../features/drive-sync/upload-coordinator');
 const { createWebOAuth } = require('../../web/oauth');
@@ -62,7 +63,7 @@ function fakeDrive() {
   };
 }
 
-async function fixture(t, { canWrite = () => true, pollInterval = 15000, lease = 45000, idle = 60000 } = {}) {
+async function fixture(t, { canWrite = () => true, pollInterval = 15000, lease = 45000, idle = 60000, lan = false } = {}) {
   const root = await mkdtemp(join(tmpdir(), 'sankey-http-test-'));
   const temporary = join(root, 'temporary');
   const journal = join(root, 'journal');
@@ -75,7 +76,7 @@ async function fixture(t, { canWrite = () => true, pollInterval = 15000, lease =
     await app.close();
   }
   async function start() {
-    app = createServer({
+    app = lan ? createLanApi({ origin: publicOrigin, journal }) : createServer({
       origin: publicOrigin, temporary, journal, angular, canWrite, pollInterval, lease, idle,
       driveFor: () => drive, desktopDrive: drive, desktopIdentity: async bearer => bearer,
       oauth: {
@@ -165,6 +166,37 @@ async function fixture(t, { canWrite = () => true, pollInterval = 15000, lease =
   return { send, signIn, browser, drive, desktop, temporary, journal, angular, restart: async () => { await stop(); await start(); } };
 }
 
+test('opens the LAN development workspace over HTTP without Google sign-in', async t => {
+  const { send, restart } = await fixture(t, { lan: true });
+  const host = '192.168.1.10:3030';
+  async function openWorkspace() {
+    const session = await send('/api/session', { headers: { host } });
+    const { binding } = await json(session);
+    const headers = {
+      host, origin: 'http://' + host,
+      cookie: session.headers.getSetCookie()[0].split(';')[0],
+      'x-easy-sankey-session': binding,
+    };
+    const body = { tab: randomUUID(), mode: 'open' };
+    const activity = () => send('/api/activity', { method: 'POST', headers, body });
+    const { ready, snapshot } = await json(await activity());
+    assert.equal(ready, true);
+    assert.equal((await send('/api/activity', {
+      method: 'POST', headers: { ...headers, origin: publicOrigin }, body,
+    })).status, 403);
+    return (name, input) => send('/api/operation/' + name, {
+      method: 'POST', headers, body: { input, expected: snapshot, writeId: randomUUID() },
+    });
+  }
+  const save = await openWorkspace();
+  const response = await json(await save('months:save', newMonth));
+  assert.equal(response.value.value.entries[0].target, 'Coffee');
+  await restart();
+  const read = await openWorkspace();
+  const saved = await json(await read('months:get', month));
+  assert.equal(saved.value.entries[0].target, 'Coffee');
+});
+
 async function json(response, status = 200) {
   const body = await response.json();
   assert.equal(response.status, status, JSON.stringify(body));
@@ -179,6 +211,7 @@ const newMonth = {
 
 test('authorizes finance operations and shares initialization, defaults, and handlers', async t => {
   const f = await fixture(t);
+  assert.equal((await f.send('/api/session')).status, 401);
   const request = { method: 'POST', headers: { origin: publicOrigin }, body: {} };
   assert.equal((await f.send('/api/operation/status', request)).status, 401);
   assert.equal((await f.send('/api/operation/status', { ...request, headers: { origin: 'https://other.example' } })).status, 403);

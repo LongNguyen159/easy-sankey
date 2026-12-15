@@ -19,7 +19,7 @@ const authError = () => new DriveError('Sign in with Google to continue.', 'auth
 const asyncRoute = handler => (req, res, next) => Promise.resolve().then(() => handler(req, res)).catch(next);
 
 function createServer({ origin, oauth, driveFor, desktopIdentity, desktopDrive, journal, temporary,
-  angular = resolve('dist/easy-sankey/browser'), canWrite = () => false, pollInterval, lease, idle }) {
+  angular = resolve('dist/easy-sankey/browser'), canWrite = () => false, pollInterval, lease, idle, developmentAccount }) {
   const server = express();
   const index = join(angular, 'index.html');
   let scripts = "script-src 'self'";
@@ -70,7 +70,8 @@ function createServer({ origin, oauth, driveFor, desktopIdentity, desktopDrive, 
     return session;
   }
   function sameOrigin(req, res, next) {
-    if (req.get('origin') !== origin) return next(new DriveError('Request origin is not allowed.', 'auth', 403));
+    const expected = developmentAccount ? 'http://' + req.get('host') : origin;
+    if (req.get('origin') !== expected) return next(new DriveError('Request origin is not allowed.', 'auth', 403));
     next();
   }
 
@@ -81,6 +82,7 @@ function createServer({ origin, oauth, driveFor, desktopIdentity, desktopDrive, 
   });
   const json = express.json({ limit: '16mb' });
   server.get('/oauth/login', (req, res, next) => {
+    if (!oauth) return res.sendStatus(404);
     if (req.get('sec-fetch-site') === 'cross-site') return next(invalid());
     if (callbacks.size >= 256) return next(new DriveError('Too many sign-in attempts. Try again shortly.', 'retry', 503));
     const key = secret();
@@ -108,6 +110,10 @@ function createServer({ origin, oauth, driveFor, desktopIdentity, desktopDrive, 
       sessions.delete(previousKey);
       await workspaces.drop(previous);
     }
+    openSession(res, credential);
+    res.redirect(flow.destination);
+  }));
+  function openSession(res, credential) {
     if (sessions.size >= 256) throw new DriveError('Too many active sessions. Try again shortly.', 'retry', 503);
     const id = secret();
     const session = {
@@ -115,10 +121,14 @@ function createServer({ origin, oauth, driveFor, desktopIdentity, desktopDrive, 
       valid: () => sessions.get(id) === session && Date.now() < session.expires,
     };
     sessions.set(id, session);
-    res.cookie(cookie, id, { ...options, maxAge: ttl }).redirect(flow.destination);
-  }));
+    res.cookie(cookie, id, { ...options, maxAge: ttl });
+    return session;
+  }
   server.get('/api/session', asyncRoute((req, res) => {
-    const session = authenticate(req, false);
+    const current = sessions.get(cookieValue(req, cookie));
+    const session = developmentAccount && !current?.valid()
+      ? openSession(res, developmentAccount)
+      : authenticate(req, false);
     res.json({ binding: session.binding, email: session.credential.email, accountId: session.credential.accountId });
   }));
   server.post('/api/signout', sameOrigin, asyncRoute(async (req, res) => {
@@ -175,7 +185,7 @@ function createServer({ origin, oauth, driveFor, desktopIdentity, desktopDrive, 
   }));
   server.post('/api/desktop/upload', json, asyncRoute(async (req, res) => {
     const bearer = /^Bearer ([\w.~+/-]+=*)$/.exec(req.get('authorization') ?? '')?.[1];
-    if (!bearer) throw authError();
+    if (!bearer || !desktopIdentity) throw authError();
     const accountId = await desktopIdentity(bearer);
     const { snapshot, replace, accountId: claimed } = req.body ?? {};
     if (accountId !== claimed) throw authError();

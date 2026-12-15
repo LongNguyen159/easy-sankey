@@ -48,7 +48,7 @@ process.on('SIGTERM', () => void stop());
 async function start() {
   build = await context({
     absWorkingDir: root,
-    entryPoints: ['web/server.js'],
+    entryPoints: ['scripts/web-dev-api.cjs'],
     outfile: '.web-dist/dev-server.cjs',
     bundle: true,
     packages: 'external',
@@ -69,17 +69,22 @@ async function start() {
   await build.watch();
   if (stopping) return;
 
-  // Local OAuth needs a localhost callback even when .env names a deployed origin.
+  const googleAuth = process.env.DEV_GOOGLE_AUTH === '1';
   backendEnv = {
     ...process.env,
     PUBLIC_ORIGIN: 'http://localhost:3030',
     PORT: '3031',
     HOST: '127.0.0.1',
-    WRITER_STATE_DIR: process.env.WRITER_STATE_DIR || resolve(root, '.writer-state-dev'),
+    WRITER_STATE_DIR: googleAuth
+      ? process.env.WRITER_STATE_DIR || resolve(root, '.writer-state-dev')
+      : resolve(root, '.writer-state-dev/lan'),
   };
   backend = run(['.web-dist/dev-server.cjs'], backendEnv);
-  run([require.resolve('@angular/cli/bin/ng.js'), 'serve', '--host', '127.0.0.1',
-    '--port', '3030', '--proxy-config', 'scripts/web-dev-proxy.json']);
+  const frontendHost = googleAuth ? '127.0.0.1' : process.env.DEV_HOST || '0.0.0.0';
+  const frontendArgs = [require.resolve('@angular/cli/bin/ng.js'), 'serve', '--host', frontendHost,
+    '--port', '3030', '--ssl=false', '--live-reload', '--proxy-config', 'scripts/web-dev-proxy.json'];
+  if (!googleAuth) frontendArgs.push('--define', 'ALLOW_LAN_HTTP=true');
+  run(frontendArgs);
 }
 
 start().catch(error => {

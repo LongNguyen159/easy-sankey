@@ -3,6 +3,7 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
 import { MatIconModule } from '@angular/material/icon';
 import { WebError } from '../../data/web-runtime';
+import { isAllowedWebContext } from '../../data/web-context';
 
 @Component({
   selector: 'app-web-startup',
@@ -11,7 +12,7 @@ import { WebError } from '../../data/web-runtime';
   styleUrl: './web-startup.component.scss',
 })
 export class WebStartupComponent {
-  protected readonly secureContext = window.isSecureContext;
+  protected readonly secureContext = isAllowedWebContext();
   protected readonly failure = signal<{ message: string; canRetry: boolean; returning: boolean } | null>(null);
   protected readonly loginUrl = '/oauth/login?' + new URLSearchParams({
     returnTo: location.pathname + location.hash,

@@ -11,6 +11,7 @@ import { AppComponent } from './app/app.component';
 import { WebRuntime, webRuntime } from './app/data/web-runtime';
 import { SESSION_STORAGE } from './app/services/session.service';
 import { WebStartupComponent } from './app/components/web-startup/web-startup.component';
+import { isAllowedWebContext } from './app/data/web-context';
 
 function removeStartupSkeleton(): void {
   document.getElementById('app-startup-skeleton')?.remove();
@@ -68,7 +69,7 @@ async function startWeb() {
     host.hidden = false;
     removeStartupSkeleton();
   };
-  if (!window.isSecureContext) {
+  if (!isAllowedWebContext()) {
     showStartupScreen();
     return;
   }
