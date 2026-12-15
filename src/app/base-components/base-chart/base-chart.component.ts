@@ -1,6 +1,6 @@
 import { CategoryService } from '../../services/category.service';
 
-import { Component, inject, Input, OnDestroy, ChangeDetectionStrategy, DestroyRef } from '@angular/core';
+import { Component, inject, Input, OnDestroy, ChangeDetectionStrategy, DestroyRef, signal } from '@angular/core';
 import { DOCUMENT } from '@angular/common';
 import { BreakpointObserver } from '@angular/cdk/layout';
 import { toSignal } from '@angular/core/rxjs-interop';
@@ -32,10 +32,17 @@ export class BaseChartComponent implements OnDestroy {
     return this.compact && !!this.chartDocument.defaultView?.matchMedia('(pointer: coarse)').matches;
   }
 
-  protected financePlotOptions(desktopTop = 65, containLabel = false): EChartsOption {
+  protected readonly legendSelection = signal<Record<string, boolean>>({});
+
+  protected toggleLegendItem(name: string): void {
+    this._chartInstance?.dispatchAction({ type: 'legendToggleSelect', name });
+  }
+
+  protected financePlotOptions(desktopTop = 65, containLabel = false, htmlLegend = false): EChartsOption {
+    const legendSpace = htmlLegend && this.compact ? 44 : 0;
     return {
       grid: this.compact
-        ? { left: 8, right: 8, top: 32, bottom: this.compactTouch ? 118 : 68, containLabel: true }
+        ? { left: 8, right: 8, top: 32, bottom: (this.compactTouch ? 100 : 68) - legendSpace, containLabel: true }
         : { left: '15%', right: '10%', top: desktopTop, bottom: 80, containLabel },
       dataZoom: [
         {
@@ -44,7 +51,7 @@ export class BaseChartComponent implements OnDestroy {
           moveOnMouseMove: !this.compactTouch,
         },
         {
-          type: 'slider', show: this.compactTouch, height: 24, bottom: 43,
+          type: 'slider', show: this.compactTouch, height: 24, bottom: Math.max(4, 43 - legendSpace),
           left: 24, right: 24, showDetail: false, showDataShadow: false,
           brushSelect: false,
         },

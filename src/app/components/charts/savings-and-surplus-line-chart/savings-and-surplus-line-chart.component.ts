@@ -3,6 +3,7 @@ import { EChartsOption, EChartsType } from 'echarts';
 import { NgxEchartsDirective } from 'ngx-echarts';
 import { provideAppEcharts } from '../../../base-components/base-chart/echarts.provider';
 import { MonthlyTrendChartData } from '../../models';
+import { ScrollableChartLegendComponent } from '../../../base-components/base-chart/scrollable-chart-legend.component';
 import { BaseChartComponent } from '../../../base-components/base-chart/base-chart.component';
 import { CurrencyPipe } from '@angular/common';
 import { CurrencyService } from '../../../services/currency.service';
@@ -10,7 +11,7 @@ import { MONTHS_TO_PREDICT } from '../../../utils/utils';
 
 @Component({
     selector: 'app-savings-and-surplus-line-chart',
-    imports: [NgxEchartsDirective],
+    imports: [NgxEchartsDirective, ScrollableChartLegendComponent],
     providers: [
         provideAppEcharts(),
         CurrencyPipe
@@ -23,7 +24,7 @@ export class SavingsAndSurplusLineChartComponent extends BaseChartComponent impl
   @Input() chartData: MonthlyTrendChartData[] = [];
   readonly monthSelected = output<string>();
 
-  private readonly legendSelection = signal<Record<string, boolean>>({
+  protected override readonly legendSelection = signal<Record<string, boolean>>({
     Invested: false,
     'Savings rate': false,
     'Cumulative cash surplus': false,
@@ -53,9 +54,6 @@ export class SavingsAndSurplusLineChartComponent extends BaseChartComponent impl
 
   override onChartInit(chart: EChartsType): void {
     super.onChartInit(chart);
-    chart.on('legendselectchanged', event => {
-      this.legendSelection.set((event as { selected: Record<string, boolean> }).selected);
-    });
     this.bindMonthSelection(chart, index => {
       const entry = this.chartData[index];
       return entry && !entry.isPrediction && !entry.isMissing ? entry.month : undefined;
@@ -75,6 +73,7 @@ export class SavingsAndSurplusLineChartComponent extends BaseChartComponent impl
       },
       legend: {
         type: 'scroll',
+        show: !this.compact,
         width: this.compact ? '94%' : 'auto',
         selected: this.legendSelection(),
         itemGap: 22,
@@ -93,7 +92,7 @@ export class SavingsAndSurplusLineChartComponent extends BaseChartComponent impl
         ...this.financeLegendPosition(),
         data: ['Monthly savings', 'Cash surplus', { name: 'Savings rate', icon: 'none' }, 'Invested', 'Cumulative cash surplus'],
       },
-      ...this.financePlotOptions(84, true),
+      ...this.financePlotOptions(84, true, true),
       xAxis: {
         type: 'category',
         axisPointer: this.financeMonthPointer(),

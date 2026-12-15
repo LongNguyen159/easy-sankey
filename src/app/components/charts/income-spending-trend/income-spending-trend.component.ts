@@ -2,6 +2,7 @@ import { Component, effect, inject, Input, OnChanges, SimpleChanges, ChangeDetec
 import { EChartsOption, EChartsType, format, LineSeriesOption } from 'echarts';
 import { NgxEchartsDirective } from 'ngx-echarts';
 import { provideAppEcharts } from '../../../base-components/base-chart/echarts.provider';
+import { ScrollableChartLegendComponent } from '../../../base-components/base-chart/scrollable-chart-legend.component';
 import { BaseChartComponent } from '../../../base-components/base-chart/base-chart.component';
 import { MonthlyTrendChartData } from '../../models';
 import { MONTHS_TO_PREDICT } from '../../../utils/utils';
@@ -10,7 +11,7 @@ import { CurrencyService } from '../../../services/currency.service';
 
 @Component({
     selector: 'app-income-spending-trend',
-    imports: [NgxEchartsDirective],
+    imports: [NgxEchartsDirective, ScrollableChartLegendComponent],
     providers: [
         provideAppEcharts(),
         CurrencyPipe
@@ -89,6 +90,7 @@ export class IncomeSpendingTrendComponent extends BaseChartComponent implements 
       },
       legend: {
         type: 'scroll',
+        show: !this.compact,
         itemGap: 22, // Space between legend items
         width: '80%',
         padding: 12,
@@ -166,7 +168,7 @@ export class IncomeSpendingTrendComponent extends BaseChartComponent implements 
           },
         },
       },
-      ...this.financePlotOptions(),
+      ...this.financePlotOptions(65, false, true),
       series: this._getIncomeGrowthAndExpenseSeries(totalExpenses, totalNetIncome),
     };
 

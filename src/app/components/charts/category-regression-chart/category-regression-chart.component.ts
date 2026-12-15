@@ -7,11 +7,12 @@ import { CurrencyPipe } from '@angular/common';
 import { CurrencyService } from '../../../services/currency.service';
 import { evaluateMetrics, getNextMonths } from '../../../utils/utils';
 import { MatButtonModule } from '@angular/material/button';
+import { ScrollableChartLegendComponent } from '../../../base-components/base-chart/scrollable-chart-legend.component';
 import { BaseChartComponent } from '../../../base-components/base-chart/base-chart.component';
 
 @Component({
     selector: 'app-category-regression-chart',
-    imports: [NgxEchartsDirective,
+    imports: [NgxEchartsDirective, ScrollableChartLegendComponent,
         MatButtonModule
     ],
     providers: [
@@ -71,6 +72,7 @@ export class CategoryRegressionChartComponent extends BaseChartComponent impleme
       
       legend: {
         type: this.compact ? 'scroll' : 'plain',
+        show: !this.compact,
         itemGap: 22,
         textStyle: {
           padding: 8,
@@ -136,7 +138,7 @@ export class CategoryRegressionChartComponent extends BaseChartComponent impleme
           },
         },
       },
-      ...this.financePlotOptions(),
+      ...this.financePlotOptions(65, false, true),
       series: []
     };
   }

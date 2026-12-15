@@ -132,7 +132,7 @@ export class StorageManagerComponent extends BasePageComponent implements OnInit
   /** Chart data to plot the surplus and balance of each month  */
   readonly recordedChartData = signal<MonthlyTrendChartData[]>([]);
   private readonly forecastChartData = signal<MonthlyTrendChartData[]>([]);
-  readonly showPredictions = signal(true);
+  readonly showPredictions = signal(false);
   readonly monthlyTrendChartData = computed(() => {
     const data = this.recordedChartData();
     return this.showPredictions() ? [...data, ...this.forecastChartData()] : data;

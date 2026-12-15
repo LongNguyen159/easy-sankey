@@ -38,6 +38,10 @@ describe('StorageManagerComponent', () => {
     expect(component).toBeTruthy();
   });
 
+  it('hides predictions by default', () => {
+    expect(component.showPredictions()).toBeFalse();
+  });
+
   it('moves compact controls without recreating the charts or resetting the timeframe', async () => {
     await fixture.whenStable();
     const host: HTMLElement = fixture.nativeElement;

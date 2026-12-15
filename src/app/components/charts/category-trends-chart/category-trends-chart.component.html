@@ -1,7 +1,16 @@
 <div
     echarts [initOpts]="chartInitOptions"
-    class="h-100"
     [options]="chartOptions"
     [merge]="mergeOptions"
     (chartInit)="onChartInit($event)"
+    (chartLegendSelectChanged)="legendSelection.set($event.selected)"
+    class="h-100"
+    [style.height]="compact ? 'calc(25rem - 44px)' : null"
 ></div>
+@if (compact) {
+    <app-scrollable-chart-legend
+        [options]="mergeOptions"
+        [selection]="legendSelection()"
+        (itemToggled)="toggleLegendItem($event)"
+    />
+}

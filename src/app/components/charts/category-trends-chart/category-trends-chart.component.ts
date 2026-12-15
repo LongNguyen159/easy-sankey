@@ -2,6 +2,7 @@ import { Component, effect, inject, Input, OnChanges, SimpleChanges, ChangeDetec
 import { BarSeriesOption, CustomSeriesOption, EChartsOption, EChartsType, format, LineSeriesOption, SeriesOption } from 'echarts';
 import { NgxEchartsDirective } from 'ngx-echarts';
 import { provideAppEcharts } from '../../../base-components/base-chart/echarts.provider';
+import { ScrollableChartLegendComponent } from '../../../base-components/base-chart/scrollable-chart-legend.component';
 import { BaseChartComponent } from '../../../base-components/base-chart/base-chart.component';
 import { MonthlyTrendChartData } from '../../models';
 import { CurrencyPipe } from '@angular/common';
@@ -18,7 +19,7 @@ const CATEGORY_BAR_GAP_PERCENT = 24;
 
 @Component({
     selector: 'app-category-trends-chart',
-    imports: [NgxEchartsDirective],
+    imports: [NgxEchartsDirective, ScrollableChartLegendComponent],
     providers: [
         provideAppEcharts(),
         CurrencyPipe
@@ -99,6 +100,7 @@ export class CategoryTrendsChartComponent extends BaseChartComponent implements 
       },
       legend: {
         type: 'scroll',
+        show: !this.compact,
         icon: this.categoryView === 'stacked-area' ? 'roundRect' : undefined,
         itemGap: 22, // Space between legend items
         width: '80%',
@@ -151,7 +153,7 @@ export class CategoryTrendsChartComponent extends BaseChartComponent implements 
           },
         },
       },
-      ...this.financePlotOptions(),
+      ...this.financePlotOptions(65, false, true),
       series: [
         ...this.getCategorySeries(categories),
         this.getCategoryForecastSeries(),

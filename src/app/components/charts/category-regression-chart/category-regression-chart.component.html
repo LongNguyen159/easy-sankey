@@ -9,10 +9,14 @@
     echarts [initOpts]="chartInitOptions"
     [options]="chartOption"
     [merge]="mergeOption"
-    style="height: 400px; width: 100%;"
+    class="w-full"
+    [style.height.px]="compact ? 356 : 400"
     (chartInit)="onChartInit($event)"
 >
 </div>
+@if (compact) {
+    <app-scrollable-chart-legend [options]="mergeOption" />
+}
 
 @if (showInsights) {
     <p class="text-sm leading-relaxed">
