@@ -90,7 +90,7 @@ export class SavingsAndSurplusLineChartComponent extends BaseChartComponent impl
           cap: 'round',
         },
         ...this.financeLegendPosition(),
-        data: ['Monthly savings', 'Cash surplus', { name: 'Savings rate', icon: 'none' }, 'Invested', 'Cumulative cash surplus'],
+        data: ['Monthly savings', 'Cash surplus', { name: 'Savings rate', icon: 'roundRect' }, 'Invested', 'Cumulative cash surplus'],
       },
       ...this.financePlotOptions(84, true, true),
       xAxis: {
