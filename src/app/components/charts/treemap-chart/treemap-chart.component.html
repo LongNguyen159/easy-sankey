@@ -8,28 +8,14 @@
         </mat-button-toggle-group>
     }
 </ng-template>
-<ng-template #scrollActions>
-    <button mat-icon-button matTooltip="Scroll up" [matTooltipShowDelay]="300" (click)="uiService.scrollUpBy70vh()">
-        <mat-icon fontSet="material-symbols-outlined">arrow_upward</mat-icon>
-    </button>
-
-    <button mat-icon-button matTooltip="Scroll down" [matTooltipShowDelay]="300" (click)="uiService.scrollDownBy70vh()">
-        <mat-icon fontSet="material-symbols-outlined">arrow_downward</mat-icon>
-    </button>
-</ng-template>
-
-<div class="flex flex-col w-full items-center justify-center gap-2" [class.py-4]="!compact && (!chartType || actionsPosition === 'top')">
+<div class="flex w-full flex-col items-center gap-2 pb-2">
     @if (!compact) {
         <ng-container [ngTemplateOutlet]="modeSwitch"></ng-container>
     }
-    @if (actionsPosition == 'top') {
-        <div class="flex w-full justify-center">
-            <ng-container [ngTemplateOutlet]="scrollActions"></ng-container>
-            @if (!compact) {
-                <button mat-button (click)="resetZoom(_chartInstance)">Reset Zoom</button>
-            }
-        </div>
-    }
+    <button mat-icon-button class="scroll-button" aria-label="Scroll down"
+        matTooltip="Scroll down" [matTooltipShowDelay]="300" (click)="uiService.scrollDownBy70vh()">
+        <mat-icon fontSet="material-symbols-outlined">arrow_downward</mat-icon>
+    </button>
 </div>
 
 <div
@@ -42,15 +28,15 @@
 >
 </div>
 
-<!-- ACTIONS -->
-@if (compact) {
+<div class="flex w-full flex-col items-center gap-2 pt-2">
+    <button mat-icon-button class="scroll-button" aria-label="Scroll up"
+        matTooltip="Scroll up" [matTooltipShowDelay]="300" (click)="uiService.scrollUpBy70vh()">
+        <mat-icon fontSet="material-symbols-outlined">arrow_upward</mat-icon>
+    </button>
     <div class="flex flex-wrap items-center justify-center gap-2">
-        <ng-container [ngTemplateOutlet]="modeSwitch"></ng-container>
+        @if (compact) {
+            <ng-container [ngTemplateOutlet]="modeSwitch"></ng-container>
+        }
         <button mat-button (click)="resetZoom(_chartInstance)">Reset Zoom</button>
     </div>
-} @else if (actionsPosition == 'bottom') {
-    <div class="flex w-full justify-center">
-        <ng-container [ngTemplateOutlet]="scrollActions"></ng-container>
-        <button mat-button (click)="resetZoom(_chartInstance)">Reset Zoom</button>
-    </div>
-}
+</div>

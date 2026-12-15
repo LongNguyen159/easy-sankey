@@ -35,8 +35,6 @@ export class TreemapChartComponent extends BaseChartComponent implements OnInit,
   @Input() totalExpenses: number = -1
   @Input() totalNetIncome: number = -1
 
-  @Input() actionsPosition: 'top' | 'bottom' = 'bottom'
-
   currencyPipe = inject(CurrencyPipe)
   uiService = inject(UiService)
   currencyService = inject(CurrencyService)

@@ -93,7 +93,8 @@ export class CategoryTrendsChartComponent extends BaseChartComponent implements 
         formatter: (params: any) => {
           if (!params.length) return "";
           const items = params.filter((item: { seriesType: string }) => item.seriesType !== 'custom');
-          return items.length ? this.getCustomTooltip(items) : '';
+          if (!items.length) return '';
+          return this.compact ? this.getCompactTooltip(items) : this.getCustomTooltip(items);
         },
       },
       legend: {
@@ -203,6 +204,22 @@ export class CategoryTrendsChartComponent extends BaseChartComponent implements 
         };
       },
     };
+  }
+
+  private getCompactTooltip(items: { axisValueLabel: string; seriesName: string; value: number }[]): string {
+    const categories = items.filter(item => item.value !== 0).sort((a, b) => b.value - a.value);
+    const total = categories.reduce((sum, item) => sum + item.value, 0);
+    const currency = this.currencyService.getSelectedCurrency();
+    const rows = categories.slice(0, 3).map(item =>
+      `${format.encodeHTML(this.categoryService.label(item.seriesName))} <strong>${this.currencyPipe.transform(item.value, currency)}</strong>`);
+    const remaining = categories.length - rows.length;
+    if (remaining > 0) rows.push(`+${remaining} more`);
+
+    return [
+      `<strong>${format.encodeHTML(items[0].axisValueLabel)}</strong>`,
+      ...rows,
+      `Total <strong>${this.currencyPipe.transform(total, currency)}</strong>`,
+    ].join('<br>');
   }
 
   getCustomTooltip(params: any): string {
