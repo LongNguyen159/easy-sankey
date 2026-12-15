@@ -26,34 +26,6 @@ app-input-list {
   }
 }
 
-.entry-toolbar {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
-  align-items: center;
-  gap: 0.5rem;
-}
-
-.entry-toolbar-actions {
-  display: flex;
-  align-items: center;
-  gap: 0.25rem;
-  width: 100%;
-  max-width: 19rem;
-  justify-self: end;
-}
-
-@media (max-width: 640px) {
-  .entry-toolbar {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: space-between;
-  }
-
-  .entry-toolbar-actions {
-    max-width: none;
-  }
-}
-  
 mat-form-field {
   flex: 1;
 }
@@ -91,29 +63,10 @@ mat-card {
   padding-right: 8px;
   font-weight: 500;
 }
-.entry-cost-header {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  margin-bottom: 0.5rem;
-}
-
-.entry-fix-cost-actions {
-  display: flex;
-  justify-content: flex-end;
-  flex-wrap: wrap;
-  gap: 0.375rem;
-  margin-inline-start: auto;
-}
-
 .entry-cost-header-compact {
   --mat-button-text-label-text-color: var(--mat-sys-on-surface-variant);
   --mat-button-text-container-height: 2rem;
   min-height: 2.5rem;
-}
-
-.entry-category-drafts {
-  padding-block: 0.5rem 0.75rem;
 }
 
 @media (max-width: 760px) {
@@ -226,15 +179,6 @@ app-input-list .entry-sticky-header {
   background-color: var(--mat-menu-container-color, var(--mat-sys-surface-container, Canvas));
   color: var(--mat-menu-item-label-text-color, var(--mat-sys-on-surface, CanvasText));
   box-shadow: var(--mat-menu-container-elevation-shadow, var(--mat-sys-level2));
-}
-
-.entry-clipboard-name {
-  display: inline-block;
-  max-width: min(34ch, 55dvw);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  vertical-align: bottom;
 }
 
 app-input-list .entry-sections-scroll { overscroll-behavior-x: contain; }

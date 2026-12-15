@@ -10,7 +10,8 @@
 
   <!-- INPUT LIST ACTIONS BAR CONTAINER -->
   <div class="entry-toolbar-container material-background-dialog-custom">
-  <div class="entry-toolbar w-full py-2">
+  <div class="grid w-full grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2 py-2
+               [@media(max-width:640px)]:flex [@media(max-width:640px)]:flex-wrap [@media(max-width:640px)]:justify-between">
 
     <div class="flex items-center gap-2">
       @if (monthData?.lastUpdated && monthData.lastUpdated !== '-') {
@@ -26,7 +27,7 @@
     <!-- MONTH PICKER -->
     <app-month-picker class="justify-self-center" (monthSelected)="onMonthChanges($event)"></app-month-picker>
 
-    <div class="entry-toolbar-actions">
+    <div class="flex w-full max-w-[19rem] items-center gap-1 justify-self-end [@media(max-width:640px)]:max-w-none">
       <mat-form-field class="min-w-0" appearance="outline" floatLabel="always" subscriptSizing="dynamic">
         <input #inputValue matInput aria-label="Search entries" (input)="filterLinks(inputValue.value)"
           (keydown.escape)="clearSearch($event, inputValue)" [value]="filterQuery" placeholder="Search">
@@ -128,7 +129,7 @@
   <!-- LINKS CONTAINER -->
   <div cdkScrollable class="entry-sections-scroll" [@.disabled]="revealingInitialEntry()">
     <mat-divider class="mb-4!" [ngClass]="colorService.isDarkMode() ? 'border-gray-700!' : 'border-gray-300!'"></mat-divider>
-    <div class="entry-cost-header" [class.entry-cost-header-compact]="groupedEntries">
+    <div class="mb-2 flex flex-wrap items-center" [class.entry-cost-header-compact]="groupedEntries">
       @if (!groupedEntries) {
         <button mat-icon-button type="button" class="mr-2" aria-label="Monthly Recurring"
           [attr.aria-expanded]="isFixCostsExpanded || isSearching" (click)="isFixCostsExpanded = !isFixCostsExpanded">
@@ -140,7 +141,7 @@
       }
 
       @if (groupedEntries || isFixCostsExpanded || isSearching) {
-        <div class="entry-fix-cost-actions" role="group" aria-label="Monthly Recurring actions">
+        <div class="ms-auto flex flex-wrap justify-end gap-1.5" role="group" aria-label="Monthly Recurring actions">
           <button mat-button type="button" (click)="navigateToFixCosts()">
             <mat-icon fontSet="material-symbols-outlined">open_in_new</mat-icon>
             Edit Monthly Recurring
@@ -166,7 +167,7 @@
     @if (groupedEntries) {
       @let drafts = draftEntries;
       @if (drafts.length) {
-        <div class="entry-category-drafts">
+        <div class="pt-2 pb-3">
           <ng-container *ngTemplateOutlet="entryList; context: { $implicit: drafts }"></ng-container>
         </div>
       }
@@ -479,12 +480,12 @@
       <button mat-menu-item cdkMenuItem type="button" [disabled]="bulkBusy()"
         [title]="'Copy &quot;' + entryName + '&quot;'" (cdkMenuItemTriggered)="copyLinks([entry])">
         <mat-icon fontSet="material-symbols-outlined">content_copy</mat-icon>
-        Copy "<span class="entry-clipboard-name"><span data-sensitive-data>{{ entryName }}</span></span>"
+        Copy "<span class="inline-block max-w-[min(34ch,55dvw)] truncate align-bottom"><span data-sensitive-data>{{ entryName }}</span></span>"
       </button>
       <button mat-menu-item cdkMenuItem type="button" [disabled]="cutDisabled"
         [title]="'Cut &quot;' + entryName + '&quot;'" (cdkMenuItemTriggered)="cutLinks(entry)">
         <mat-icon fontSet="material-symbols-outlined">content_cut</mat-icon>
-        Cut "<span class="entry-clipboard-name"><span data-sensitive-data>{{ entryName }}</span></span>"
+        Cut "<span class="inline-block max-w-[min(34ch,55dvw)] truncate align-bottom"><span data-sensitive-data>{{ entryName }}</span></span>"
       </button>
       <mat-divider></mat-divider>
     }
