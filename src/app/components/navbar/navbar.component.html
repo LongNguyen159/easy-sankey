@@ -182,13 +182,14 @@
 
 @if (mobile()) {
     <div class="app-mobile-tab-bar-anchor">
-        <nav class="app-mobile-tab-bar app-glass" aria-label="Mobile navigation">
+        <nav class="app-mobile-tab-bar app-glass" aria-label="Mobile navigation"
+             (mousedown)="preventMobileTabPointerFocus($event)" (keydown)="mobileTabPointerInteraction = false">
             <a mat-icon-button disableRipple [routerLink]="RoutePath.MainPage" aria-label="Home"
                routerLinkActive="mobile-tab-active" ariaCurrentWhenActive="page" [routerLinkActiveOptions]="{exact: true}">
                 <mat-icon fontSet="material-symbols-outlined">home</mat-icon>
             </a>
             <button #mobileSearchButton mat-icon-button disableRipple type="button" aria-label="Search all entries"
-                    aria-haspopup="dialog" (click)="openMobileSearch()">
+                    aria-haspopup="dialog" (click)="openMobileSearch($event.detail === 0)">
                 <mat-icon fontSet="material-symbols-outlined">search</mat-icon>
             </button>
             <button mat-icon-button disableRipple type="button" class="mobile-add-entry"
@@ -202,6 +203,7 @@
             </a>
             <button mat-icon-button disableRipple type="button" class="mobile-menu-toggle"
                     #mobileMenuTrigger="matMenuTrigger" [matMenuTriggerFor]="mobileNavigation"
+                    [matMenuTriggerRestoreFocus]="!mobileTabPointerInteraction"
                     (menuOpened)="focusMobileMenuPanel(mobileNavigation.panelId)"
                     [attr.aria-label]="mobileMenuTrigger.menuOpen ? 'Close menu' : 'Open menu'">
                 <svg class="mobile-menu-icon" [class.mobile-menu-icon-open]="mobileMenuTrigger.menuOpen"

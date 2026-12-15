@@ -52,6 +52,8 @@ export class NavbarComponent implements OnDestroy {
   private readonly mobileSearch = viewChild<NavbarSearchComponent>('mobileSearch');
   private stopWatchingSearchViewport?: () => void;
   private closingMobileSearch = false;
+  private restoreMobileSearchTrigger = false;
+  protected mobileTabPointerInteraction = false;
   protected readonly mobileEntries = inject(MobileEntryService);
   protected readonly currentMonth = signal(formatDateToYYYYMM(new Date()));
 
@@ -60,10 +62,22 @@ export class NavbarComponent implements OnDestroy {
     this.document.getElementById(panelId)?.focus({ preventScroll: true });
   }
 
-  protected openMobileSearch(): void {
+  protected preventMobileTabPointerFocus(event: MouseEvent): void {
+    if (event.button !== 0 || !(event.target as Element).closest('button, a')) return;
+
+    this.mobileTabPointerInteraction = true;
+    event.preventDefault();
+    const focused = this.document.activeElement;
+    if (focused instanceof HTMLElement && (event.currentTarget as HTMLElement).contains(focused)) {
+      focused.blur();
+    }
+  }
+
+  protected openMobileSearch(restoreTrigger: boolean): void {
     const dialog = this.mobileSearchDialog()?.nativeElement;
     if (!dialog || dialog.open) return;
 
+    this.restoreMobileSearchTrigger = restoreTrigger;
     this.mobileSearch()?.resetQuery();
     this.currentMonth.set(formatDateToYYYYMM(new Date()));
     this.stopWatchingSearchViewport = this.mobileViewport.watch(dialog, (height, bottom) => {
@@ -106,7 +120,7 @@ export class NavbarComponent implements OnDestroy {
   }
 
   protected async selectMobileSearch(entry: EntrySearchResult): Promise<void> {
-    if (await this.closeMobileSearch(true)) void this.mobileEntries.edit(entry.month, entry.id);
+    if (await this.closeMobileSearch(this.restoreMobileSearchTrigger)) void this.mobileEntries.edit(entry.month, entry.id);
   }
 
   protected activateSyncStatus(): void {
