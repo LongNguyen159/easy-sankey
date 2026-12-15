@@ -4,6 +4,7 @@
     [options]="chartOptions"
     [merge]="mergeOptions"
     (chartInit)="onChartInit($event)"
+    [class.app-chart-touch-preview]="compactTouch"
     (chartLegendSelectChanged)="legendSelection.set($event.selected)"
     class="h-100"
     [style.height]="compact ? 'calc(25rem - 44px)' : null"

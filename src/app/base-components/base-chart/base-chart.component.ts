@@ -64,17 +64,6 @@ export class BaseChartComponent implements OnDestroy {
       : { top: 'auto', bottom: 15, pageIconSize: 15 };
   }
 
-  protected financeMonthPointer() {
-    return {
-      handle: {
-        show: this.compactTouch,
-        size: 24,
-        margin: 28,
-        color: this.colorService.isDarkMode() ? '#9ca3af' : '#4b5563',
-      },
-    };
-  }
-
   protected readonly chartInitOptions = appChartInitOptions;
   protected colorService = inject(ColorService)
   protected readonly categoryService = inject(CategoryService);
@@ -158,12 +147,37 @@ export class BaseChartComponent implements OnDestroy {
     </div>`;
   }
 
+  private monthTooltipAction?: (html: string, index: number) => string | HTMLElement;
+
+  protected withMonthTooltipAction(html: string, index: number): string | HTMLElement {
+    return this.monthTooltipAction?.(html, index) ?? html;
+  }
+
   protected bindMonthSelection(
     chart: EChartsType,
     monthAt: (index: number) => string | undefined,
     selectMonth: (month: string) => void
   ): void {
     this.dismissCompactTooltipOnScroll(chart);
+    this.monthTooltipAction = (html, index) => {
+      const month = this.compactTouch ? monthAt(index) : undefined;
+      if (!month || !html) return html;
+
+      const content = this.chartDocument.createElement('div');
+      content.innerHTML = html;
+      const button = this.chartDocument.createElement('button');
+      button.type = 'button';
+      button.className = 'app-chart-tooltip-action';
+      button.textContent = 'Show month';
+      button.addEventListener('click', event => {
+        event.stopPropagation();
+        chart.dispatchAction({ type: 'hideTip' });
+        selectMonth(month);
+      });
+      content.append(button);
+      return content;
+    };
+
     const renderer = chart.getZr();
     const monthAtPoint = (x: number, y: number) => {
       if (!chart.containPixel({gridIndex: 0}, [x, y])) {
@@ -179,9 +193,9 @@ export class BaseChartComponent implements OnDestroy {
       }
     });
     renderer.on('click', ({offsetX, offsetY}) => {
+      if (this.compactTouch) return;
       const month = monthAtPoint(offsetX, offsetY);
       if (month) {
-        if (this.compact) chart.dispatchAction({ type: 'hideTip' });
         selectMonth(month);
       }
     });

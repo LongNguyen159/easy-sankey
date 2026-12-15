@@ -57,7 +57,6 @@ export class CategoryTrendsChartComponent extends BaseChartComponent implements 
       // Area clicks identify the series but have no data index.
       const monthIndex = dataIndex ?? (event && chart.convertFromPixel({ xAxisIndex: 0 }, event.offsetX));
       const month = typeof monthIndex === 'number' ? this.chartData[monthIndex]?.month : undefined;
-      if (this.compact) chart.dispatchAction({ type: 'hideTip' });
       this.categorySelected.emit({ categoryId: seriesName, month });
     });
   }
@@ -88,7 +87,6 @@ export class CategoryTrendsChartComponent extends BaseChartComponent implements 
         ...this.getTooltipStyle(),
         trigger: 'axis',
         confine: this.compact,
-        triggerOn: this.compactTouch ? 'none' : 'mousemove|click|mousewheel',
         axisPointer: {
           type: this.categoryView !== 'stacked-area' ? 'shadow' : 'line',
         },
@@ -130,7 +128,6 @@ export class CategoryTrendsChartComponent extends BaseChartComponent implements 
       },
       xAxis: {
         type: 'category',
-        axisPointer: this.financeMonthPointer(),
         boundaryGap: true,
         data: months,
         axisLine: {

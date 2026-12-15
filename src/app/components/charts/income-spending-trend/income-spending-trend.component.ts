@@ -79,13 +79,13 @@ export class IncomeSpendingTrendComponent extends BaseChartComponent implements 
         ...this.getTooltipStyle(),
         trigger: 'axis',
         confine: this.compact,
-        triggerOn: this.compactTouch ? 'none' : 'mousemove|click|mousewheel',
+        enterable: this.compactTouch,
         axisPointer: {
           type: 'line',
         },
         formatter: (params: any) => {
           if (!params.length) return "";
-          return this.getCustomTooltip(params);
+          return this.withMonthTooltipAction(this.getCustomTooltip(params), params[0].dataIndex);
         },
       },
       legend: {
@@ -146,7 +146,6 @@ export class IncomeSpendingTrendComponent extends BaseChartComponent implements 
       },
       xAxis: {
         type: 'category',
-        axisPointer: this.financeMonthPointer(),
         data: months,
         axisLine: {
           lineStyle: {

@@ -487,10 +487,11 @@ html:has(.app-mobile-tab-bar) {
     justify-items: center;
     padding: var(--tab-bar-inset);
     pointer-events: auto;
-    background-color: color-mix(in srgb, Canvas 82%, transparent);
 
     &.app-glass {
         border-radius: var(--tab-bar-radius);
+        background-color: color-mix(in srgb, Canvas 40%, transparent);
+        backdrop-filter: blur(12px) saturate(220%);
     }
 
     &:has(> .mobile-tab-budgets.mobile-tab-active) {

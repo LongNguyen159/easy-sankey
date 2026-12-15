@@ -354,6 +354,25 @@ html :is(.mat-mdc-select-panel, .mat-mdc-autocomplete-panel)
   backdrop-filter: blur(var(--app-overlay-blur));
 }
 
+.app-chart-touch-preview {
+  touch-action: pan-y pinch-zoom;
+}
+
+.app-chart-tooltip-action {
+  display: block;
+  width: 100%;
+  min-height: 44px;
+  margin-top: 0.5rem;
+  padding-inline: 0.75rem;
+  border: 0;
+  border-radius: 999px;
+  background: color-mix(in srgb, currentColor 12%, transparent);
+  color: inherit;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
 // Material animates the tooltip wrapper, which bounds blur on its surface.
 .mat-mdc-tooltip {
   border-radius: var(--app-radius-compact);

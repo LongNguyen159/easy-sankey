@@ -66,9 +66,10 @@ export class SavingsAndSurplusLineChartComponent extends BaseChartComponent impl
         ...this.getTooltipStyle(),
         trigger: 'axis',
         confine: this.compact,
-        triggerOn: this.compactTouch ? 'none' : 'mousemove|click|mousewheel',
+        enterable: this.compactTouch,
         formatter: (param: any) => {
-          return this.getCustomTooltip(param);
+          if (!param.length) return '';
+          return this.withMonthTooltipAction(this.getCustomTooltip(param), param[0].dataIndex);
         }
       },
       legend: {
@@ -95,7 +96,6 @@ export class SavingsAndSurplusLineChartComponent extends BaseChartComponent impl
       ...this.financePlotOptions(84, true, true),
       xAxis: {
         type: 'category',
-        axisPointer: this.financeMonthPointer(),
         data: months,
         axisLine: {
           lineStyle: {

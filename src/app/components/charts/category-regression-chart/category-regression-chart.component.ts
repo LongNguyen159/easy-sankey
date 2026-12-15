@@ -64,9 +64,11 @@ export class CategoryRegressionChartComponent extends BaseChartComponent impleme
         ...this.getTooltipStyle(),
         trigger: 'axis',
         confine: this.compact,
-        triggerOn: this.compactTouch ? 'none' : 'mousemove|click|mousewheel',
+        enterable: this.compactTouch,
         formatter: (params: any) => {
-          return this.getCustomTooltip(params);
+          if (!params.length) return '';
+          const monthIndex = this.chartData.xAxisData.indexOf(params[0].axisValue);
+          return this.withMonthTooltipAction(this.getCustomTooltip(params), monthIndex);
         },
       },
       
@@ -112,7 +114,6 @@ export class CategoryRegressionChartComponent extends BaseChartComponent impleme
       },
       xAxis: {
         type: 'category',
-        axisPointer: this.financeMonthPointer(),
         data: [],
         axisLine: {
           lineStyle: {
@@ -224,7 +225,6 @@ export class CategoryRegressionChartComponent extends BaseChartComponent impleme
       ...baseOption,
       xAxis: {
         type: 'category',
-        axisPointer: this.financeMonthPointer(),
         data: xAxisData,
         axisLine: {
           lineStyle: {

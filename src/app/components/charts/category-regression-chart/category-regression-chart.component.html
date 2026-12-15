@@ -12,6 +12,7 @@
     class="w-full"
     [style.height.px]="compact ? 356 : 400"
     (chartInit)="onChartInit($event)"
+    [class.app-chart-touch-preview]="compactTouch"
 >
 </div>
 @if (compact) {
