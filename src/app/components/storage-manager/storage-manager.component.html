@@ -207,6 +207,7 @@
                 </mat-select-trigger>
                 <mat-option>
                   <ngx-mat-select-search [formControl]="categorySearch"
+                    [disableInitialFocus]="compact()"
                     placeholderLabel="Search categories…" noEntriesFoundLabel="No matching categories">
                   </ngx-mat-select-search>
                 </mat-option>

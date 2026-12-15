@@ -202,7 +202,7 @@
             </a>
             <button mat-icon-button disableRipple type="button" class="mobile-menu-toggle"
                     #mobileMenuTrigger="matMenuTrigger" [matMenuTriggerFor]="mobileNavigation"
-                    (menuOpened)="focusMobileMenu(mobileNavigation.panelId)"
+                    (menuOpened)="focusMobileMenuPanel(mobileNavigation.panelId)"
                     [attr.aria-label]="mobileMenuTrigger.menuOpen ? 'Close menu' : 'Open menu'">
                 <svg class="mobile-menu-icon" [class.mobile-menu-icon-open]="mobileMenuTrigger.menuOpen"
                      viewBox="0 0 18 18" width="18" height="18" aria-hidden="true" focusable="false">
