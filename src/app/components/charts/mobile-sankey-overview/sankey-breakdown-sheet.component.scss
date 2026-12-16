@@ -1,0 +1,83 @@
+.app-sheet-toolbar {
+  grid-template-columns: var(--app-touch-target) minmax(0, 1fr) var(--app-touch-target);
+}
+
+h2, .flow-row {
+  overflow-wrap: anywhere;
+}
+
+.group-amount {
+  font-size: 1.25rem;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+
+.flow-entries {
+  padding: 0;
+  list-style: none;
+}
+
+.flow-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  min-block-size: var(--app-mobile-list-row-height, 2.75rem);
+  inline-size: 100%;
+  padding: 0.5rem;
+  text-align: start;
+  cursor: pointer;
+
+  strong,
+  .entry-amount {
+    flex-shrink: 0;
+    max-inline-size: 50%;
+    font-variant-numeric: tabular-nums;
+  }
+
+  strong {
+    font-size: 1rem;
+  }
+}
+
+.flow-breakdown {
+  margin-block-start: 1rem;
+
+  details + details,
+  ul {
+    margin-block-start: 0.25rem;
+  }
+
+  summary {
+    justify-content: start;
+    font-weight: 650;
+
+    &::before {
+      content: '▸';
+    }
+
+    strong {
+      margin-inline-start: auto;
+    }
+  }
+
+  details[open] > summary::before {
+    content: '▾';
+  }
+
+  details > .flow-entries {
+    margin-inline-start: 1.25rem;
+  }
+}
+
+.flow-entries li + li {
+  border-block-start: 1px solid color-mix(in srgb, CanvasText 12%, transparent);
+}
+
+.flow-entries .flow-row {
+  background: transparent;
+}
+
+.entry-amount {
+  color: var(--app-on-surface-variant);
+}

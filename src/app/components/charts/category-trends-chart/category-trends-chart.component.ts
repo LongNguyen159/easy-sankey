@@ -86,7 +86,7 @@ export class CategoryTrendsChartComponent extends BaseChartComponent implements 
       tooltip: {
         ...this.getTooltipStyle(),
         trigger: 'axis',
-        confine: this.compact,
+        confine: this.compact(),
         axisPointer: {
           type: this.categoryView !== 'stacked-area' ? 'shadow' : 'line',
         },
@@ -94,12 +94,12 @@ export class CategoryTrendsChartComponent extends BaseChartComponent implements 
           if (!params.length) return "";
           const items = params.filter((item: { seriesType: string }) => item.seriesType !== 'custom');
           if (!items.length) return '';
-          return this.compact ? this.getCompactTooltip(items) : this.getCustomTooltip(items);
+          return this.compact() ? this.getCompactTooltip(items) : this.getCustomTooltip(items);
         },
       },
       legend: {
         type: 'scroll',
-        show: !this.compact,
+        show: !this.compact(),
         icon: this.categoryView === 'stacked-area' ? 'roundRect' : undefined,
         itemGap: 22, // Space between legend items
         width: '80%',

@@ -59,7 +59,8 @@
 .category-drag-preview {
   box-sizing: border-box;
   padding-inline-end: 0.875rem;
-  font: 500 1.0625rem -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+  font: 500 1.0625rem var(--app-font-family);
+  font-variant-numeric: tabular-nums;
 
   @media (prefers-reduced-motion: reduce) {
     animation: category-preview-fade-in 160ms ease-out both;
@@ -99,7 +100,7 @@
 .category-manager-mobile-page {
   max-inline-size: 34rem;
   margin-inline: auto;
-  font-family: -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+  font-family: var(--app-font-family);
 
   .category-heading {
     flex-wrap: nowrap;

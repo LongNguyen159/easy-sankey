@@ -1,6 +1,6 @@
 import { CategoryService } from '../../services/category.service';
 
-import { Component, inject, Input, OnDestroy, ChangeDetectionStrategy, DestroyRef, signal } from '@angular/core';
+import { Component, inject, input, OnDestroy, ChangeDetectionStrategy, DestroyRef, signal } from '@angular/core';
 import { DOCUMENT } from '@angular/common';
 import { BreakpointObserver } from '@angular/cdk/layout';
 import { toSignal } from '@angular/core/rxjs-interop';
@@ -21,7 +21,7 @@ import { ColorService } from '../../services/color.service';
     styleUrl: './base-chart.component.scss'
 })
 export class BaseChartComponent implements OnDestroy {
-  @Input() compact = false;
+  readonly compact = input(false);
   private readonly chartDocument = inject(DOCUMENT);
   private readonly destroyRef = inject(DestroyRef);
   private readonly narrowPortrait = toSignal(inject(BreakpointObserver)
@@ -29,7 +29,7 @@ export class BaseChartComponent implements OnDestroy {
     .pipe(map(state => state.matches)), { requireSync: true });
 
   protected get compactTouch(): boolean {
-    return this.compact && !!this.chartDocument.defaultView?.matchMedia('(pointer: coarse)').matches;
+    return this.compact() && !!this.chartDocument.defaultView?.matchMedia('(pointer: coarse)').matches;
   }
 
   protected readonly legendSelection = signal<Record<string, boolean>>({});
@@ -39,15 +39,15 @@ export class BaseChartComponent implements OnDestroy {
   }
 
   protected financePlotOptions(desktopTop = 65, containLabel = false, htmlLegend = false): EChartsOption {
-    const legendSpace = htmlLegend && this.compact ? 44 : 0;
+    const legendSpace = htmlLegend && this.compact() ? 44 : 0;
     return {
-      grid: this.compact
+      grid: this.compact()
         ? { left: 8, right: 8, top: 32, bottom: (this.compactTouch ? 100 : 68) - legendSpace, containLabel: true }
         : { left: '15%', right: '10%', top: desktopTop, bottom: 80, containLabel },
       dataZoom: [
         {
           type: 'inside',
-          disabled: this.compact && this.narrowPortrait(),
+          disabled: this.compact() && this.narrowPortrait(),
           moveOnMouseMove: !this.compactTouch,
         },
         {
@@ -60,7 +60,7 @@ export class BaseChartComponent implements OnDestroy {
   }
 
   protected financeLegendPosition() {
-    return this.compact ? { top: 'auto', bottom: 0, width: '94%', itemGap: 12, pageIconSize: 18 }
+    return this.compact() ? { top: 'auto', bottom: 0, width: '94%', itemGap: 12, pageIconSize: 18 }
       : { top: 'auto', bottom: 15, pageIconSize: 15 };
   }
 
@@ -97,7 +97,7 @@ export class BaseChartComponent implements OnDestroy {
 
   protected dismissCompactTooltipOnScroll(chart: EChartsType): void {
     const hideTooltip = () => {
-      if (this.compact && !chart.isDisposed()) chart.dispatchAction({ type: 'hideTip' });
+      if (this.compact() && !chart.isDisposed()) chart.dispatchAction({ type: 'hideTip' });
     };
     this.chartDocument.addEventListener('scroll', hideTooltip, { capture: true, passive: true });
     this.destroyRef.onDestroy(() => this.chartDocument.removeEventListener('scroll', hideTooltip, true));

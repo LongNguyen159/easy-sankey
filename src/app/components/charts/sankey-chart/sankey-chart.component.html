@@ -1,13 +1,15 @@
+@let chartData = sankeyData();
+@let savingsMetrics = savings();
 <div class="sankey-heading">
     <div class="sankey-title">
         <h2 class="font-bold">Income Flow and Expense Allocation</h2>
-        @if (showTooltip) {
+        @if (showTooltip()) {
             <button mat-icon-button aria-label="Chart information" matTooltip="Click a node to open its entry in the editor. Budget labels show spent / allowance; Cash surplus uses actual spending.">
                 <mat-icon fontSet="material-symbols-outlined">info</mat-icon>
             </button>
         }
     </div>
-    @if (sankeyData.categoryView) {
+    @if (chartData?.categoryView) {
         <mat-slide-toggle disableRipple hideIcon [checked]="showEnvelopes" (change)="toggleEnvelopes()"
             matTooltip="Group expenses by budget">Budgets</mat-slide-toggle>
     }
@@ -21,15 +23,16 @@
 }
 
 <!-- MONTH INSIGHTS -->
-@if (showInsights) {
-    <div class="flex flex-row gap-2 my-4 w-full justify-center">
-        <mat-chip-set>
-            @if (monthInsights.length == 0) {
+@if (showInsights()) {
+    <div [appScrollableRow]="compact()" class="flex flex-row gap-2 my-4 w-full justify-center"
+        [attr.tabindex]="compact() ? 0 : null" role="group" aria-label="Monthly trends">
+        <mat-chip-set [class.flex-none]="compact()" [class.w-max]="compact()">
+            @if (monthInsights().length == 0) {
                 <mat-chip disableRipple>
                     No trends available...
                 </mat-chip>
             }
-            @for (item of monthInsights; track $index) {
+            @for (item of monthInsights(); track $index) {
                 <mat-chip disableRipple>
                     <div class="flex flex-row gap-2 items-center justify-center w-full">
                         <span><span data-sensitive-data>{{ categoryLabel(item.name) }}</span>:</span>
@@ -58,9 +61,9 @@
     </div>
 }
 
-@if(!sankeyData || sankeyData.nodes.length === 0) {
+@if(!chartData || chartData.nodes.length === 0) {
     <div class="flex flex-col items-center gap-2">
-        <p>No entries defined...</p>
+        <p>No entries() defined...</p>
         <button mat-stroked-button (click)="dialogService.openInputListDialog()">
             Create Entry
         </button>
@@ -69,9 +72,9 @@
 
 @let currency = currencyService.getSelectedCurrency();
 @let darkMode = colorService.isDarkMode();
-@let cashSurplus = parseLocaleStringToNumber(remainingBalance);
-@let hasInvestments = savings && savings.investments !== 0;
-@let rate = savings?.savingsRate;
+@let cashSurplus = parseLocaleStringToNumber(remainingBalance());
+@let hasInvestments = savingsMetrics && savingsMetrics.investments !== 0;
+@let rate = savingsMetrics?.savingsRate;
 <ng-template #savingsRate>
     <span class="mt-2" matTooltip="Share of net income retained as cash surplus or investments.">
         <span data-sensitive-data>{{ rate == null ? '—' : (rate / 100 | percent: '1.0-1') }}</span> savings rate
@@ -91,23 +94,23 @@
             </span>
             <p class="text-sm opacity-75">
                 <!-- After expenses{{ hasInvestments ? ' and investments' : '' }} -->
-                @if (savings && !hasInvestments) {
+                @if (savingsMetrics && !hasInvestments) {
                     <span aria-hidden="true"> </span><ng-container [ngTemplateOutlet]="savingsRate"></ng-container>
                 }
             </p>
         </div>
 
-        @if (savings && hasInvestments) {
+        @if (savingsMetrics && hasInvestments) {
             <div class="flex flex-col justify-center-center py-3">
                 <h3 class="text-sm">Total savings</h3>
                 <span class="block text-base leading-8 font-medium tabular-nums"
-                [ngClass]="savings.totalSavings < 0
+                [ngClass]="savingsMetrics.totalSavings < 0
                     ? (darkMode ? 'text-red-400' : 'text-red-700')
-                    : savings.totalSavings > 0 ? (darkMode ? 'text-emerald-400' : 'text-emerald-700') : ''">
-                    <span data-sensitive-data>{{ savings.totalSavings | currency: currency }}</span>
+                    : savingsMetrics.totalSavings > 0 ? (darkMode ? 'text-emerald-400' : 'text-emerald-700') : ''">
+                    <span data-sensitive-data>{{ savingsMetrics.totalSavings | currency: currency }}</span>
                 </span>
                 <p class="text-sm opacity-75">
-                    <span data-sensitive-data>{{ savings.investments | currency: currency }}</span> invested
+                    <span data-sensitive-data>{{ savingsMetrics.investments | currency: currency }}</span> invested
                     <span aria-hidden="true"> · </span><ng-container [ngTemplateOutlet]="savingsRate"></ng-container>
                 </p>
             </div>
@@ -116,18 +119,18 @@
 </ng-template>
 
 <ng-template #budgetSummary>
-    @if (surplusAfterBudgets !== undefined) {
+    @if (surplusAfterBudgets() !== undefined) {
         <span matTooltip="Current cash surplus minus the amount left in your budgets.">Cash surplus after using your remaining budgets</span>
-        <strong class="tabular-nums"><span data-sensitive-data>{{ surplusAfterBudgets | currency: currency }}</span></strong>
-    } @else if (totalBudgetOverspending !== undefined) {
+        <strong class="tabular-nums"><span data-sensitive-data>{{ surplusAfterBudgets() | currency: currency }}</span></strong>
+    } @else if (totalBudgetOverspending() !== undefined) {
         <span>Over budget by</span>
-        <strong class="tabular-nums"><span data-sensitive-data>{{ totalBudgetOverspending | currency: currency }}</span></strong>
+        <strong class="tabular-nums"><span data-sensitive-data>{{ totalBudgetOverspending() | currency: currency }}</span></strong>
     }
 </ng-template>
 
 <div>
     <div #chartContainer class="sankey-resize"
-        [style.--chart-height]="chartHeight" [style.--fit-height]="fitChartHeight + 'px'"
+        [style.--chart-height]="chartHeight()" [style.--fit-height]="fitChartHeight + 'px'"
         [style.--minimum-height]="minimumChartHeight + 'px'" [style.height.px]="manualChartHeight">
         <div
             echarts [initOpts]="chartInitOptions"
@@ -137,40 +140,42 @@
             (chartInit)="onChartInit($event)"
         ></div>
     </div>
-    <button type="button" class="sankey-resize-handle"
-        aria-label="Resize chart height with the Up and Down arrow keys"
-        (pointerdown)="startChartResize($event, chartContainer.offsetHeight)"
-        (pointermove)="moveChartResize($event)"
-        (lostpointercapture)="endChartResize($event)"
-        (keydown.arrowup)="$event.preventDefault(); resizeChart(chartContainer.offsetHeight - 32)"
-        (keydown.arrowdown)="$event.preventDefault(); resizeChart(chartContainer.offsetHeight + 32)">
-    </button>
-    @if (sankeyData?.nodes?.length) {
+    @if (showResizeHandle()) {
+        <button type="button" class="sankey-resize-handle"
+            aria-label="Resize chart height with the Up and Down arrow keys"
+            (pointerdown)="startChartResize($event, chartContainer.offsetHeight)"
+            (pointermove)="moveChartResize($event)"
+            (lostpointercapture)="endChartResize($event)"
+            (keydown.arrowup)="$event.preventDefault(); resizeChart(chartContainer.offsetHeight - 32)"
+            (keydown.arrowdown)="$event.preventDefault(); resizeChart(chartContainer.offsetHeight + 32)">
+        </button>
+    }
+    @if (chartData?.nodes?.length) {
         <div class="sticky bottom-4 z-1 w-fit max-w-full">
             <ng-container [ngTemplateOutlet]="financialSummary"></ng-container>
         </div>
     }
 </div>
 
-@if (surplusAtBudgetLimits !== undefined || (surplusAfterBudgets !== undefined && totalBudgetOverspending !== undefined)) {
+@if (surplusAtBudgetLimits() !== undefined || (surplusAfterBudgets() !== undefined && totalBudgetOverspending() !== undefined)) {
     <details class="group mb-2 pt-2 text-sm">
         <summary class="flex w-fit cursor-pointer list-none flex-wrap items-center gap-x-2 gap-y-1 rounded">
             <ng-container [ngTemplateOutlet]="budgetSummary"></ng-container>
             <mat-icon aria-hidden="true" class="group-open:rotate-180">expand_more</mat-icon>
         </summary>
         <div class="mt-1 space-y-1 opacity-75">
-            @if (surplusAtBudgetLimits !== undefined) {
+            @if (surplusAtBudgetLimits() !== undefined) {
                 <p matTooltip="Cash surplus if you had spent exactly the limit in each budget you’ve used.">
                     Theoretical cash surplus at budget limits
-                    <strong class="ml-1 tabular-nums"><span data-sensitive-data>{{ surplusAtBudgetLimits | currency: currency }}</span></strong>
+                    <strong class="ml-1 tabular-nums"><span data-sensitive-data>{{ surplusAtBudgetLimits() | currency: currency }}</span></strong>
                 </p>
             }
-            @if (surplusAfterBudgets !== undefined && totalBudgetOverspending !== undefined) {
-                <p>Total overspent <strong class="ml-1 tabular-nums"><span data-sensitive-data>{{ totalBudgetOverspending | currency: currency }}</span></strong></p>
+            @if (surplusAfterBudgets() !== undefined && totalBudgetOverspending() !== undefined) {
+                <p>Total overspent <strong class="ml-1 tabular-nums"><span data-sensitive-data>{{ totalBudgetOverspending() | currency: currency }}</span></strong></p>
             }
         </div>
     </details>
-} @else if (surplusAfterBudgets !== undefined || totalBudgetOverspending !== undefined) {
+} @else if (surplusAfterBudgets() !== undefined || totalBudgetOverspending() !== undefined) {
     <p class="mb-2 flex flex-wrap items-baseline gap-x-2 gap-y-1 pt-2 text-sm">
         <ng-container [ngTemplateOutlet]="budgetSummary"></ng-container>
     </p>

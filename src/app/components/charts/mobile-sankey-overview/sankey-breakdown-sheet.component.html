@@ -1,0 +1,61 @@
+@let group = sortedGroup();
+@let groups = sortedGroups();
+@let unit = currency.getSelectedCurrency();
+<header class="app-sheet-toolbar">
+  @if (groups && group) {
+    <button mat-icon-button disableRipple class="app-sheet-dismiss" type="button" (click)="data.selectGroup(null)"
+            aria-label="Back to groups">
+      <mat-icon fontSet="material-symbols-outlined">arrow_back</mat-icon>
+    </button>
+  } @else {
+    <button mat-icon-button disableRipple class="app-sheet-dismiss" type="button" mat-dialog-close aria-label="Close breakdown">
+      <mat-icon fontSet="material-symbols-outlined">close</mat-icon>
+    </button>
+  }
+  <h2 mat-dialog-title><span data-sensitive-data>{{ group?.label ?? 'Browse groups' }}</span></h2>
+</header>
+<mat-dialog-content class="flow-breakdown">
+  @if (group) {
+    <p class="group-amount" data-sensitive-data>{{ group.amount | currency: unit }}</p>
+    @if (group.description) {
+      <p>{{ group.description }}</p>
+    }
+    @if (group.entries; as rows) {
+      <ng-container *ngTemplateOutlet="entries; context: { $implicit: rows }" />
+    }
+    @for (child of group.groups; track child.id) {
+      <details>
+        <summary class="flow-row">
+          <span class="row-label" data-sensitive-data>{{ child.label }}</span>
+          <strong data-sensitive-data>{{ child.amount | currency: unit }}</strong>
+        </summary>
+        <ng-container *ngTemplateOutlet="entries; context: { $implicit: child.entries, nested: true }" />
+      </details>
+    }
+  } @else if (groups) {
+    <ul class="flow-entries">
+      @for (item of groups; track item.id) {
+        <li>
+          <button type="button" class="flow-row" (click)="data.selectGroup(item.id)">
+            <span data-sensitive-data>{{ item.label }}</span>
+            <strong data-sensitive-data>{{ item.amount | currency: unit }}</strong>
+          </button>
+        </li>
+      }
+    </ul>
+  }
+</mat-dialog-content>
+
+<ng-template #entries let-rows let-nested="nested">
+  <ul class="flow-entries">
+    @for (row of rows; track row.id) {
+      <li>
+        <button type="button" class="flow-row" (click)="data.editEntry(row.id)">
+          <span class="row-label" data-sensitive-data>{{ row.label }}</span>
+          <span class="entry-amount text-sm" [class]="nested ? 'font-normal' : 'font-bold'"
+                data-sensitive-data>{{ row.amount | currency: unit }}</span>
+        </button>
+      </li>
+    }
+  </ul>
+</ng-template>

@@ -57,7 +57,7 @@ import { EntrySwipeRowComponent } from '../entry-swipe-row/entry-swipe-row.compo
     }
 
     .entry-name, .entry-amount {
-      font-family: var(--app-touch-font, system-ui);
+      font-family: var(--app-font-family);
       overflow-wrap: anywhere;
       min-inline-size: 0;
     }

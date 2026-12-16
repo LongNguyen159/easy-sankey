@@ -10,12 +10,12 @@
     [options]="chartOption"
     [merge]="mergeOption"
     class="w-full"
-    [style.height.px]="compact ? 356 : 400"
+    [style.height.px]="compact() ? 356 : 400"
     (chartInit)="onChartInit($event)"
     [class.app-chart-touch-preview]="compactTouch"
 >
 </div>
-@if (compact) {
+@if (compact()) {
     <app-scrollable-chart-legend [options]="mergeOption" />
 }
 

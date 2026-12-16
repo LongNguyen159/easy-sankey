@@ -1,14 +1,21 @@
 import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
 import type { EChartsOption } from 'echarts';
+import { ScrollableRowComponent } from '../scrollable-row.component';
+
+export interface ChartLegendItem {
+  name: string;
+  label: string;
+  color?: string;
+}
 
 @Component({
   selector: 'app-scrollable-chart-legend',
-  imports: [NgTemplateOutlet],
+  imports: [NgTemplateOutlet, ScrollableRowComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (items().length) {
-      <div class="legend" role="group" aria-label="Chart legend">
+      <div appScrollableRow role="group" [attr.aria-label]="label()">
         @for (item of items(); track item.name) {
           @if (interactive()) {
             <button type="button" class="item" [attr.aria-pressed]="isSelected(item.name)"
@@ -24,7 +31,7 @@ import type { EChartsOption } from 'echarts';
             @if (item.color) {
               <span class="swatch" aria-hidden="true" [style.background-color]="item.color"></span>
             }
-            {{ item.label }}
+            <span [attr.data-sensitive-data]="sensitiveLabels() ? '' : null">{{ item.label }}</span>
           </ng-template>
         }
       </div>
@@ -34,16 +41,6 @@ import type { EChartsOption } from 'echarts';
     :host {
       display: block;
       min-width: 0;
-    }
-
-    .legend {
-      display: flex;
-      justify-content: safe center;
-      gap: 0.25rem;
-      overflow-x: auto;
-      -webkit-user-select: none;
-      user-select: none;
-      padding-inline: 0.5rem;
     }
 
     .item {
@@ -80,6 +77,9 @@ import type { EChartsOption } from 'echarts';
 })
 export class ScrollableChartLegendComponent {
   readonly options = input<EChartsOption>();
+  readonly legendItems = input<readonly ChartLegendItem[]>();
+  readonly label = input('Chart legend');
+  readonly sensitiveLabels = input(false);
   readonly selection = input<Record<string, boolean>>({});
   readonly itemToggled = output<string>();
 
@@ -93,7 +93,9 @@ export class ScrollableChartLegendComponent {
     return (this.selection()[name] ?? this.legend()?.selected?.[name]) !== false;
   }
 
-  protected readonly items = computed(() => {
+  protected readonly items = computed<readonly ChartLegendItem[]>(() => {
+    const explicitItems = this.legendItems();
+    if (explicitItems) return explicitItems;
     const legend = this.legend();
     const series = this.options()?.series;
     if (!legend || !Array.isArray(series)) return [];

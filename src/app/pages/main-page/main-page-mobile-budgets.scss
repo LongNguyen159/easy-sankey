@@ -17,10 +17,6 @@
     max-inline-size: 34rem;
     margin-inline: auto;
 
-    &, :is(h1, p, span, button, small):not(.mat-icon, .mat-icon *) {
-        font-family: -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
-    }
-
     .mat-mdc-button {
         --mat-button-text-label-text-color: var(--budget-muted);
         --mat-button-text-state-layer-color: CanvasText;

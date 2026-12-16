@@ -38,12 +38,12 @@ describe('MainPageDialogComponent', () => {
   it('clears the entry highlight on the next click, including a dialog control', async () => {
     await createDialog({ monthData, entryId: 'coffee' });
     const chart = fixture.debugElement.query(By.directive(SankeyChartComponent)).componentInstance as SankeyChartComponent;
-    expect(chart.highlightedEntryName).toBe('Coffee');
+    expect(chart.highlightedEntryName()).toBe('Coffee');
 
     const orientationButton = fixture.nativeElement.querySelector('app-main-page-single-month section button');
     orientationButton.click();
     fixture.detectChanges();
-    expect(chart.highlightedEntryName).toBeUndefined();
+    expect(chart.highlightedEntryName()).toBeUndefined();
   });
 
   it('clears a category-only highlight on the next click anywhere', async () => {
@@ -53,17 +53,17 @@ describe('MainPageDialogComponent', () => {
       categoryId,
     });
     const chart = fixture.debugElement.query(By.directive(SankeyChartComponent)).componentInstance as SankeyChartComponent;
-    expect(chart.highlightedCategoryId).toBe(categoryId);
+    expect(chart.highlightedCategoryId()).toBe(categoryId);
 
     document.body.click();
     fixture.detectChanges();
-    expect(chart.highlightedCategoryId).toBeUndefined();
+    expect(chart.highlightedCategoryId()).toBeUndefined();
 
     const highlightButton: HTMLButtonElement = fixture.nativeElement.querySelector('.dialog-header button');
     expect(highlightButton.textContent).toContain('Highlight ');
     highlightButton.click();
     fixture.detectChanges();
-    expect(chart.highlightedCategoryId).toBe(categoryId);
+    expect(chart.highlightedCategoryId()).toBe(categoryId);
   });
 
   it('explains why an empty uncategorised highlight has no effect', async () => {
@@ -95,12 +95,12 @@ describe('MainPageDialogComponent', () => {
 
     document.body.click();
     fixture.detectChanges();
-    expect(chart.highlightedCategoryId).toBeUndefined();
+    expect(chart.highlightedCategoryId()).toBeUndefined();
 
     editorClosed.next();
     editorClosed.complete();
     await fixture.whenStable();
-    expect(chart.highlightedCategoryId).toBeUndefined();
+    expect(chart.highlightedCategoryId()).toBeUndefined();
   });
 
   it('reveals an entry in the parent chart when the editor closes with a reveal request', async () => {
@@ -120,13 +120,13 @@ describe('MainPageDialogComponent', () => {
     await fixture.whenStable();
     fixture.detectChanges();
 
-    expect(chart.highlightedEntryName).toBe('Coffee');
-    expect(chart.highlightedCategoryId).toBeUndefined();
+    expect(chart.highlightedEntryName()).toBe('Coffee');
+    expect(chart.highlightedCategoryId()).toBeUndefined();
     expect(data.chartEntryReveal()).toBeNull();
 
     document.body.click();
     fixture.detectChanges();
-    expect(chart.highlightedEntryName).toBeUndefined();
+    expect(chart.highlightedEntryName()).toBeUndefined();
 
     fixture.debugElement.queryAll(By.css('.dialog-header button'))
       .find(button => button.nativeElement.textContent.trim() === 'Edit entries')!.nativeElement.click();

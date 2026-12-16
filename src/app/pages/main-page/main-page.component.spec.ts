@@ -1,3 +1,4 @@
+import { CategoryService } from '../../services/category.service';
 import { MobileEntryService } from '../../services/mobile-entry.service';
 import { FixedCostService } from '../../services/fixed-cost.service';
 import { calculateMonth } from '../../utils/month-calculation';
@@ -7,7 +8,7 @@ import { MobileLayoutService } from '../../services/mobile-layout.service';
 import { EntryType } from '../../components/models';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { DatePipe } from '@angular/common';
-import { provideRouter } from '@angular/router';
+import { provideRouter, Router } from '@angular/router';
 import { MAT_DIALOG_DATA, MatDialog, MatDialogRef } from '@angular/material/dialog';
 import { provideTestDatabase } from '../../testing/database';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
@@ -161,6 +162,110 @@ describe('MainPageComponent', () => {
     expect(row.querySelector('.entry-highlighted')).not.toBeNull();
     expect(row.getBoundingClientRect().bottom).toBeLessThanOrEqual(window.innerHeight);
     expect(row.getBoundingClientRect().top).toBeGreaterThanOrEqual(0);
+  });
+
+  it('drills into compact Sankey groups, switches charts, and keeps reveals in the full chart', async () => {
+    const host = fixture.nativeElement as HTMLElement;
+    const findButton = (label: string) => [...host.querySelectorAll('button')]
+      .find(button => button.textContent?.includes(label))!;
+    const month = '2000-01';
+    const salary = { id: 'salary', target: 'Salary', type: EntryType.Income, value: 1000 };
+    const groceries = { id: 'groceries', target: 'Groceries', type: EntryType.Expense, value: 50 };
+    const data = component.dataService;
+    mobile.set(true);
+    await data.ready;
+    await data.selectMonth(month);
+    await data.saveMonthDraft([salary, groceries], month);
+    await TestBed.inject(Router).navigateByUrl('/?view=sankey');
+    fixture.detectChanges();
+
+    expect(host.querySelector('app-mobile-sankey-overview')).not.toBeNull();
+    expect(host.querySelector('app-sankey-chart')).toBeNull();
+    const browse = () => {
+      findButton('Browse groups').click();
+      fixture.detectChanges();
+      return document.querySelector<HTMLElement>('app-sankey-breakdown-sheet')!;
+    };
+    const sheetButton = (sheet: HTMLElement, label: string) => [...sheet.querySelectorAll('button')]
+      .find(button => button.textContent?.includes(label))!;
+    expect(findButton('Uncategorised')).toBeUndefined();
+    const sheet = browse();
+    expect(sheet.closest('.app-touch-sheet')).not.toBeNull();
+    sheetButton(sheet, 'Uncategorised').click();
+    fixture.detectChanges();
+    expect(sheet.querySelector('h2')?.textContent).toContain('Uncategorised');
+    sheet.querySelector<HTMLButtonElement>('[aria-label="Back to groups"]')!.click();
+    fixture.detectChanges();
+    expect(sheet.querySelector('h2')?.textContent).toContain('Browse groups');
+    sheetButton(sheet, 'Uncategorised').click();
+    const edit = spyOn(TestBed.inject(MobileEntryService), 'edit').and.callThrough();
+    const largerExpense = { ...groceries, id: 'larger', target: 'Larger expense', value: 100 };
+    await data.saveMonthDraft([salary, { ...groceries, target: 'Weekly groceries' }, largerExpense], month);
+    fixture.detectChanges();
+    const entryButton = [...sheet.querySelectorAll('button')]
+      .find(button => button.textContent?.includes('Weekly groceries'))!;
+    expect(sheet.querySelector('.flow-entries button')?.textContent).toContain('Larger expense');
+    entryButton.click();
+    await edit.calls.mostRecent().returnValue;
+    fixture.detectChanges();
+    const editor = TestBed.inject(MatDialog).getDialogById('mobile-entry');
+    expect(editor).toBeDefined();
+    expect(edit).toHaveBeenCalledOnceWith(month, 'groceries');
+    expect(document.querySelector('app-sankey-breakdown-sheet')).toBe(sheet);
+    const editorClosed = firstValueFrom(editor!.afterClosed());
+    editor!.close();
+    await editorClosed;
+    expect(sheet.querySelector('h2')?.textContent).toContain('Uncategorised');
+
+    findButton('Full Sankey').click();
+    fixture.detectChanges();
+    expect(host.querySelector('app-sankey-chart')).not.toBeNull();
+    expect(host.querySelector('.sankey-resize-handle')).toBeNull();
+    expect(host.querySelector('app-mobile-sankey-overview')).toBeNull();
+    expect(component.entriesOfOneMonth.month).toBe(month);
+    findButton('Overview').click();
+    fixture.detectChanges();
+
+    const categoryIds = TestBed.inject(CategoryService).categories().slice(0, 3).map(category => category.value);
+    const categoryExpenses = categoryIds.map((source, index) => ({
+      id: `larger-${index}`, target: `Larger expense ${index}`, type: EntryType.Expense, value: 100, source,
+    }));
+    await data.saveMonthDraft([salary, groceries, ...categoryExpenses], month);
+    fixture.detectChanges();
+    const groups = browse();
+    expect(sheetButton(groups, 'Other spending')).toBeDefined();
+    expect(sheetButton(groups, 'Uncategorised')).toBeUndefined();
+    groups.querySelector<HTMLButtonElement>('[aria-label="Close breakdown"]')!.click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    const scroll = spyOn(HTMLElement.prototype, 'scrollIntoView');
+    data.chartEntryReveal.set({ month, id: 'groceries' });
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(host.querySelector('app-sankey-chart')).not.toBeNull();
+    expect(scroll).toHaveBeenCalled();
+    data.chartEntryReveal.set(null);
+    fixture.detectChanges();
+    expect(host.querySelector('app-sankey-chart')).not.toBeNull();
+
+    findButton('Overview').click();
+    fixture.detectChanges();
+    sheetButton(browse(), 'Other spending').click();
+    fixture.detectChanges();
+    component.entriesOfOneMonth = calculateMonth([salary, groceries], '2000-02', '-', () => false);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(document.querySelector('app-sankey-breakdown-sheet')).toBeNull();
+    findButton('Full Sankey').click();
+    fixture.detectChanges();
+    await TestBed.inject(Router).navigateByUrl('/');
+    fixture.detectChanges();
+    await TestBed.inject(Router).navigateByUrl('/?view=sankey');
+    fixture.detectChanges();
+    expect(host.querySelector('app-mobile-sankey-overview')).not.toBeNull();
   });
 
   it('keeps the compact entry draft when desktop charts take over after a resize', async () => {

@@ -65,7 +65,7 @@ export class SavingsAndSurplusLineChartComponent extends BaseChartComponent impl
       tooltip: {
         ...this.getTooltipStyle(),
         trigger: 'axis',
-        confine: this.compact,
+        confine: this.compact(),
         enterable: this.compactTouch,
         formatter: (param: any) => {
           if (!param.length) return '';
@@ -74,8 +74,8 @@ export class SavingsAndSurplusLineChartComponent extends BaseChartComponent impl
       },
       legend: {
         type: 'scroll',
-        show: !this.compact,
-        width: this.compact ? '94%' : 'auto',
+        show: !this.compact(),
+        width: this.compact() ? '94%' : 'auto',
         selected: this.legendSelection(),
         itemGap: 22,
         textStyle: {

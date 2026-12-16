@@ -1,4 +1,4 @@
-<div class="flex flex-wrap items-center justify-end gap-2">
+<div class="flex flex-wrap items-center mb-4 justify-end gap-2 empty:hidden">
     @if (regularExpenseTree) {
         <mat-slide-toggle disableRipple hideIcon [checked]="expenseDistribution" (change)="setExpenseDistribution($event.checked)">
             Show expenses only
@@ -6,121 +6,168 @@
     }
     <ng-content select="[distribution-action]"></ng-content>
 </div>
-<div class="flex flex-col w-full justify-center items-center gap-2">
-    <h2 class="text-2xl font-bold">
+<header class="flex w-full flex-col items-center gap-2 text-center" [class.mb-4]="compact()">
+    <h2 class="m-0 font-bold" [class]="compact() ? 'text-xl' : 'text-2xl'">
          {{ expenseDistribution ? 'Expense Distribution' : chartTitle }}
     </h2>
     @if (expenseDistribution) {
         @if (distributionTree.length) {
-            <p class="text-base font-medium">
+            <p [class]="compact() ? 'text-sm opacity-75' : 'text-base font-medium'">
                 Total spending <span data-sensitive-data>{{ regularExpenses | currency: currencyService.getSelectedCurrency() }}</span>
             </p>
         }
-    } @else if (totalExpenses !== -1) {
+    } @else if ((!compact() || !savings) && totalExpenses !== -1) {
         <p class="text-base">
             Total outflows <span data-sensitive-data>{{ totalExpenses | currency: currencyService.getSelectedCurrency() }}</span> of <span data-sensitive-data>{{ totalIncome | currency: currencyService.getSelectedCurrency() }}</span>
             @if (totalIncome > 0) {
                 <span class="font-semibold" data-sensitive-data>({{ ((totalExpenses / totalIncome) * 100).toFixed(2) }}% of your net income)</span>
             }
         </p>
-    } @else {
-        <p class="text-base font-medium">
+    } @else if (totalExpenses === -1) {
+        <p [class]="compact() ? 'text-sm opacity-75' : 'text-base font-medium'">
             Total income: <span data-sensitive-data>{{ totalIncome | currency: currencyService.getSelectedCurrency() }}</span>
         </p>
     }
     
-    <p class="text-sm italic" [ngClass]="colorService.isDarkMode() ? 'text-neutral-400' : 'text-neutral-500'">
-         <span data-sensitive-data>{{ chartDescription }}</span>
-    </p>
-</div>
+    @if (chartDescription || !compact()) {
+        <p class="text-sm italic" [ngClass]="colorService.isDarkMode() ? 'text-neutral-400' : 'text-neutral-500'">
+            <span data-sensitive-data>{{ chartDescription }}</span>
+        </p>
+    }
+</header>
 @if (savings; as summary) {
     @let currency = currencyService.getSelectedCurrency();
-    <dl class="my-4 flex flex-wrap justify-center gap-3 text-start
-        [&>div]:max-w-full [&>div]:rounded-2xl [&>div]:bg-(--app-summary-card-background) [&>div]:p-4">
-        <div class="w-56">
-            <dt class="text-sm font-medium">Total savings</dt>
-            <dd class="text-2xl font-bold tabular-nums"><span data-sensitive-data>{{ summary.totalSavings | currency: currency }}</span></dd>
-            <!-- <dd class="text-xs opacity-75">Cash surplus + investments</dd> -->
+    <dl class="gap-3 text-start tabular-nums"
+        [class]="compact()
+            ? 'mb-4 grid grid-cols-3 gap-y-3 px-2 wrap-anywhere [&_dd]:mt-1 [&_dt]:text-xs [&_dt]:opacity-70'
+            : 'my-4 flex flex-wrap justify-center [&>div]:max-w-full [&>div]:rounded-2xl [&>div]:bg-(--app-summary-card-background) [&>div]:p-4 [&_dt]:text-sm [&_dt]:font-medium'">
+        <div [class]="compact() ? 'col-span-full' : 'w-56'">
+            <dt [class]="compact() ? 'text-sm!' : ''">Total savings</dt>
+            <dd class="font-bold" [class]="compact() ? 'text-2xl leading-tight' : 'text-2xl'">
+                <span data-sensitive-data>{{ summary.totalSavings | currency: currency }}</span>
+            </dd>
         </div>
-        <div class="w-40">
-            <dt class="text-sm font-medium">Savings rate</dt>
-            <dd class="text-base font-medium tabular-nums">
+        <div [class.w-40]="!compact()">
+            <dt>Savings rate</dt>
+            <dd class="font-medium" [class]="compact() ? 'text-sm' : 'text-base'">
                 <span data-sensitive-data>{{ summary.savingsRate === null ? '—' : (summary.savingsRate / 100 | percent: '1.0-1') }}</span>
             </dd>
-            @if (summary.savingsRate !== null) {
+            @if (!compact() && summary.savingsRate !== null) {
                 <dd class="text-xs opacity-75">Of net income</dd>
             }
         </div>
-        <div class="w-40">
-            <dt class="text-sm font-medium">Invested</dt>
-            <dd class="text-base font-medium tabular-nums"><span data-sensitive-data>{{ summary.investments | currency: currency }}</span></dd>
+        <div [class.w-40]="!compact()">
+            <dt>Invested</dt>
+            <dd class="font-medium" [class]="compact() ? 'text-sm' : 'text-base'"><span data-sensitive-data>{{ summary.investments | currency: currency }}</span></dd>
         </div>
-        <div class="w-40">
-            <dt class="text-sm font-medium">Cash surplus</dt>
-            <dd class="text-base font-medium tabular-nums"><span data-sensitive-data>{{ (totalIncome - totalExpenses) | currency: currency }}</span></dd>
+        <div [class.w-40]="!compact()">
+            <dt>Cash surplus</dt>
+            <dd class="font-medium" [class]="compact() ? 'text-sm' : 'text-base'"><span data-sensitive-data>{{ (totalIncome - totalExpenses) | currency: currency }}</span></dd>
         </div>
     </dl>
 }
-<div class="chart-view-switcher">
-    <div class="chart-view-controls gap-2 pt-2 pb-8">
-        <mat-button-toggle-group appGlassSwitchBar hideSingleSelectionIndicator
-            [attr.aria-label]="chartTitle + ' chart group'"
-            [value]="chartGroup" (change)="setChartGroup($event.value)">
-            <mat-button-toggle disableRipple value="pie">Pie</mat-button-toggle>
-            <mat-button-toggle disableRipple value="bars">Bars</mat-button-toggle>
-            @if (showBreakdown) {
-                <mat-button-toggle disableRipple value="breakdown">Breakdown</mat-button-toggle>
-            }
-        </mat-button-toggle-group>
-        <div class="chart-view-options flex h-10 items-center justify-center">
-            @if (chartGroup !== 'pie') {
-                @let views = chartGroup === 'bars' ? barViews : breakdownViews;
-                <button matButton type="button" [matMenuTriggerFor]="chartViewMenu">
-                    {{ chartView === views[0].id ? views[0].label : views[1].label }}
-                    <mat-icon iconPositionEnd fontSet="material-symbols-outlined">expand_more</mat-icon>
-                </button>
-                <mat-menu #chartViewMenu="matMenu" class="app-menu">
-                    @for (view of views; track view.id) {
-                        <button mat-menu-item type="button" role="menuitemradio"
-                            [attr.aria-checked]="chartView === view.id"
-                            (click)="setChartView(view.id)">
-                            {{ view.label }}
-                        </button>
-                    }
-                </mat-menu>
-            }
+<ng-template #chartControls>
+    <div class="chart-view-switcher">
+        <div class="chart-view-controls gap-2 pt-2 pb-8">
+            <mat-button-toggle-group appGlassSwitchBar hideSingleSelectionIndicator
+                [attr.aria-label]="chartTitle + ' chart group'"
+                [value]="chartGroup" (change)="setChartGroup($event.value)">
+                <mat-button-toggle disableRipple value="pie">Pie</mat-button-toggle>
+                <mat-button-toggle disableRipple value="bars">Bars</mat-button-toggle>
+                @if (showBreakdown) {
+                    <mat-button-toggle disableRipple value="breakdown">Breakdown</mat-button-toggle>
+                }
+            </mat-button-toggle-group>
+            <div class="chart-view-options flex h-10 items-center justify-center">
+                @if (chartGroup !== 'pie') {
+                    @let views = chartGroup === 'bars' ? barViews : breakdownViews;
+                    <button matButton disableRipple type="button" [matMenuTriggerFor]="chartViewMenu">
+                        {{ chartView === views[0].id ? views[0].label : views[1].label }}
+                        <mat-icon iconPositionEnd fontSet="material-symbols-outlined">expand_more</mat-icon>
+                    </button>
+                    <mat-menu #chartViewMenu="matMenu" class="app-menu">
+                        @for (view of views; track view.id) {
+                            <button mat-menu-item type="button" role="menuitemradio"
+                                [attr.aria-checked]="chartView === view.id"
+                                (click)="setChartView(view.id)">
+                                {{ view.label }}
+                            </button>
+                        }
+                    </mat-menu>
+                }
+            </div>
         </div>
     </div>
-</div>
+</ng-template>
+@if (!compact()) {
+    <ng-container [ngTemplateOutlet]="chartControls" />
+}
 <div #chartContent>
     @if (expenseDistribution && !distributionTree.length) {
-        <p class="py-8 text-center opacity-75">No spending this month.</p>
+        <p class="m-0 py-8 text-center opacity-75"
+            [style.min-height]="compact() ? 'calc(' + compactPlotHeight + ' + 44px)' : null">No spending this month.</p>
     } @else if (chartView === 'totals' || chartView === 'stacked') {
-        <div class="flex flex-wrap justify-center gap-x-3 gap-y-1" role="group" aria-label="Bar chart categories">
-            @for (item of barLegend; track $index) {
-                <button
-                    type="button"
-                    class="inline-flex items-center gap-2 rounded px-2 py-1 text-sm hover:bg-black/5 dark:hover:bg-white/10"
-                    [attr.aria-pressed]="!hiddenBars.has(item.name)"
-                    (click)="toggleBar(item.name)"
-                >
-                    <span class="h-3 w-3 rounded-sm" [style.background-color]="item.itemStyle.color"
-                        [class.opacity-50]="hiddenBars.has(item.name)" aria-hidden="true"></span>
-                    <span [class.line-through]="hiddenBars.has(item.name)"><span data-sensitive-data>{{ categoryService.label(item.name) }}</span></span>
-                </button>
-            }
+        @if (!compact()) {
+            <div class="flex flex-wrap justify-center gap-x-3 gap-y-1" role="group" aria-label="Bar chart categories">
+                @for (item of barLegend; track $index) {
+                    <button
+                        type="button"
+                        class="inline-flex items-center gap-2 rounded px-2 py-1 text-sm hover:bg-black/5 dark:hover:bg-white/10"
+                        [attr.aria-pressed]="!hiddenBars.has(item.name)"
+                        (click)="toggleBar(item.name)"
+                    >
+                        <span class="h-3 w-3 rounded-sm" [style.background-color]="item.itemStyle.color"
+                            [class.opacity-50]="hiddenBars.has(item.name)" aria-hidden="true"></span>
+                        <span [class.line-through]="hiddenBars.has(item.name)"><span data-sensitive-data>{{ categoryService.label(item.name) }}</span></span>
+                    </button>
+                }
+            </div>
+        }
+        <div [class.overflow-y-auto]="compact()" [style.height]="compact() ? compactPlotHeight : null">
+            <div
+                echarts [initOpts]="chartInitOptions"
+                [options]="barOption"
+                [class.app-chart-touch-preview]="compactTouch"
+                [style.height]="compact() ? compactPlotHeight : chartHeight"
+                [style.min-height.px]="visibleBarCount * (compact() ? 24 : 28) + 80"
+            ></div>
         </div>
-        <div
-            echarts [initOpts]="chartInitOptions"
-            [options]="barOption"
-            [style.height]="chartHeight"
-            [style.min-height.px]="visibleBarCount * 28 + 80"
-        ></div>
+        @if (compact()) {
+            <app-scrollable-chart-legend class="h-[44px]" label="Bar chart categories" [sensitiveLabels]="true"
+                [legendItems]="barLegendItems" [selection]="barLegendSelection" (itemToggled)="toggleBar($event)" />
+        }
     } @else if ((chartView === 'treemap' || chartView === 'sunburst') && showBreakdown) {
         <div class="flex justify-center">
-            <app-treemap-chart class="w-[80%]" [treeData]="distributionTree" [chartType]="chartView" [totalNetIncome]="expenseDistribution ? regularExpenses : totalIncome"></app-treemap-chart>
+            <app-treemap-chart [class]="compact() ? 'w-full' : 'w-[80%]'" [compact]="compact()" [plotHeight]="compact() ? compactPlotHeight : null" [treeData]="distributionTree" [chartType]="chartView" [totalNetIncome]="expenseDistribution ? regularExpenses : totalIncome"></app-treemap-chart>
         </div>
     } @else {
-        <div echarts [initOpts]="chartInitOptions" [options]="pieOption" [merge]="pieMergeOption" [style.height]="chartHeight"></div>
+        <div echarts [initOpts]="chartInitOptions" [options]="pieOption" [merge]="pieMergeOption"
+            [class.app-chart-touch-preview]="compactTouch"
+            [style.height]="compact() ? compactPlotHeight : chartHeight"
+            (chartInit)="onChartInit($event); legendSelection.set({})"
+            (chartLegendSelectChanged)="legendSelection.set($event.selected)"></div>
+        @if (compact()) {
+            <app-scrollable-chart-legend class="h-[44px]" label="Pie chart categories" [sensitiveLabels]="true"
+                [legendItems]="pieLegendItems" [selection]="legendSelection()" (itemToggled)="toggleLegendItem($event)" />
+        }
     }
 </div>
+@if (compact()) {
+    <div class="mt-4 flex flex-wrap items-center justify-center gap-x-4 gap-y-1">
+        <button matButton disableRipple type="button" class="w-36" [matMenuTriggerFor]="compactChartMenu"
+            [attr.aria-label]="'Chart type: ' + chartViewLabels[chartView]">
+            {{ chartViewLabels[chartView] }}
+            <mat-icon iconPositionEnd fontSet="material-symbols-outlined">expand_more</mat-icon>
+        </button>
+        <mat-menu #compactChartMenu="matMenu" class="app-menu">
+            @for (view of compactChartViews; track view) {
+                @if (showBreakdown || (view !== 'treemap' && view !== 'sunburst')) {
+                    <button mat-menu-item role="menuitemradio" type="button" [attr.aria-checked]="chartView === view"
+                        (click)="setChartView(view, view === 'treemap' && chartGroup !== 'breakdown')">
+                        {{ chartViewLabels[view] }}
+                    </button>
+                }
+            }
+        </mat-menu>
+    </div>
+}

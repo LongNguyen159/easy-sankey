@@ -32,8 +32,8 @@ $dark-theme: mat.define-theme((
     tertiary: mat.$blue-palette,
   ),
   typography: (
-    plain-family: 'inherit',
-    brand-family: 'inherit',
+    plain-family: Roboto,
+    brand-family: Roboto,
   ),
 ));
 
@@ -42,6 +42,10 @@ $light-theme: mat.define-theme((
     theme-type: light,
     primary: mat.$azure-palette,
     tertiary: mat.$blue-palette,
+  ),
+  typography: (
+    plain-family: Roboto,
+    brand-family: Roboto,
   ),
 ));
 
@@ -75,8 +79,13 @@ html, body {
 }
 
 /* Typography */
+:root {
+  --app-font-family: "Roboto", sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+
 html, body, h1, h2, h3, h4, h5, h6, p, span, button, input, textarea, select, a, blockquote, figcaption {
-  font-family: "Roboto", sans-serif;
+  font-family: var(--app-font-family);
 }
 
 

@@ -78,7 +78,7 @@ export class IncomeSpendingTrendComponent extends BaseChartComponent implements 
       tooltip: {
         ...this.getTooltipStyle(),
         trigger: 'axis',
-        confine: this.compact,
+        confine: this.compact(),
         enterable: this.compactTouch,
         axisPointer: {
           type: 'line',
@@ -90,7 +90,7 @@ export class IncomeSpendingTrendComponent extends BaseChartComponent implements 
       },
       legend: {
         type: 'scroll',
-        show: !this.compact,
+        show: !this.compact(),
         itemGap: 22, // Space between legend items
         width: '80%',
         padding: 12,

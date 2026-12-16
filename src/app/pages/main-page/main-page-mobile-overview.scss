@@ -2,15 +2,10 @@
     --mobile-secondary-text: color-mix(in srgb, CanvasText 65%, Canvas);
     --mobile-divider: color-mix(in srgb, CanvasText 12%, transparent);
     --mobile-group-surface: color-mix(in srgb, CanvasText 5%, Canvas);
-    --mobile-system-font: -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
 
     max-inline-size: 34rem;
     inline-size: 100%;
     margin-inline: auto;
-
-    &, :is(h2, p, span, button, a):not(.mat-icon, .mat-icon *) {
-        font-family: var(--mobile-system-font);
-    }
 
     .mobile-month-picker {
         margin-block-start: 0.25rem;

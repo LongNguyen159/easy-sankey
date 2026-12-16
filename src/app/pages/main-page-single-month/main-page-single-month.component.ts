@@ -1,6 +1,7 @@
 import { Component, inject, Input, output, OnChanges, signal, SimpleChanges, ChangeDetectionStrategy } from '@angular/core';
 import { SankeyChartComponent } from "../../components/charts/sankey-chart/sankey-chart.component";
 import { IncomeDistributionChartComponent } from "../../components/charts/income-distribution-chart/income-distribution-chart.component";
+import { MobileLayoutService } from '../../services/mobile-layout.service';
 import { ColorService } from '../../services/color.service';
 import { MatDividerModule } from '@angular/material/divider';
 import { PieData, SingleMonthData, TreeNode } from '../../components/models';
@@ -28,6 +29,7 @@ export class MainPageSingleMonthComponent implements OnChanges {
   readonly entryClicked = output<string>();
   @Input() highlightedExpenseNames: readonly string[] = [];
 
+  protected readonly compact = inject(MobileLayoutService).active;
   protected readonly isSankeyVertical = signal(false);
 
   colorService = inject(ColorService)

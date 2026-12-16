@@ -18,7 +18,8 @@
 app-month-calendar {
   display: block;
   padding: 0 0.75rem;
-  font: 500 0.875rem/1.2 -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+  font: 500 0.875rem/1.2 var(--app-font-family);
+  font-variant-numeric: tabular-nums;
   color: var(--mat-sys-on-surface);
   --month-range-tint: color-mix(in srgb, var(--mat-sys-primary) 16%, transparent);
 

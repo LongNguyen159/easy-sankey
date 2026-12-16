@@ -63,7 +63,7 @@ export class CategoryRegressionChartComponent extends BaseChartComponent impleme
       tooltip: {
         ...this.getTooltipStyle(),
         trigger: 'axis',
-        confine: this.compact,
+        confine: this.compact(),
         enterable: this.compactTouch,
         formatter: (params: any) => {
           if (!params.length) return '';
@@ -73,8 +73,8 @@ export class CategoryRegressionChartComponent extends BaseChartComponent impleme
       },
       
       legend: {
-        type: this.compact ? 'scroll' : 'plain',
-        show: !this.compact,
+        type: this.compact() ? 'scroll' : 'plain',
+        show: !this.compact(),
         itemGap: 22,
         textStyle: {
           padding: 8,

@@ -1,5 +1,5 @@
 import { UiService } from '../../services/ui.service';
-import { afterNextRender, afterRenderEffect, AnimationCallbackEvent, ChangeDetectionStrategy, Component, computed, effect, ElementRef, inject, Injector, Input, OnChanges, OnInit, SimpleChanges, signal, viewChild, viewChildren, ViewEncapsulation } from '@angular/core';
+import { afterRenderEffect, AnimationCallbackEvent, ChangeDetectionStrategy, Component, computed, effect, ElementRef, inject, Input, linkedSignal, OnChanges, OnInit, SimpleChanges, signal, viewChild, viewChildren, ViewEncapsulation } from '@angular/core';
 import { parseLocaleStringToNumber } from '../../utils/utils';
 import { MatMenuModule } from '@angular/material/menu';
 import { MatCardModule } from '@angular/material/card';
@@ -21,6 +21,7 @@ import { ColorService } from '../../services/color.service';
 import { MonthPickerComponent } from "../../components/month-picker/month-picker.component";
 import { onMonthChanges } from '../../utils/data-utils';
 import { IncomeDistributionChartComponent } from '../../components/charts/income-distribution-chart/income-distribution-chart.component';
+import { MobileSankeyOverviewComponent } from '../../components/charts/mobile-sankey-overview/mobile-sankey-overview.component';
 import { SankeyChartComponent } from '../../components/charts/sankey-chart/sankey-chart.component';
 import { DialogsService } from '../../services/dialogs.service';
 import { DateChanges } from '../../components/models';
@@ -40,7 +41,7 @@ const recentEntryLimit = 3;
 
 @Component({
     selector: 'app-main-page',
-    imports: [SankeyChartComponent, IncomeDistributionChartComponent,
+    imports: [SankeyChartComponent, MobileSankeyOverviewComponent, IncomeDistributionChartComponent,
         MatButtonModule, MatCardModule, CommonModule, MatIconModule, MatMenuModule, MatDividerModule,
         NavbarComponent, MonthPickerComponent, RouterLink,
         MatChipsModule, BudgetRadarChartComponent,
@@ -137,7 +138,10 @@ export class MainPageComponent extends BasePageComponent implements OnInit, OnCh
   protected readonly parseCashSurplus = parseLocaleStringToNumber;
   protected readonly currencyService = inject(CurrencyService);
   private readonly monthData = signal<SingleMonthData>(undefined!);
-  private readonly injector = inject(Injector);
+  protected readonly fullSankey = linkedSignal({
+    source: this.showSankey,
+    computation: () => false,
+  });
   private readonly sankeySection = viewChild<ElementRef<HTMLElement>>('sankeySection');
   protected readonly revealedEntryName = computed(() => {
     const reveal = this.dataService.chartEntryReveal();
@@ -211,10 +215,12 @@ export class MainPageComponent extends BasePageComponent implements OnInit, OnCh
       },
     });
     effect(() => {
-      if (!this.revealedEntryName()) return;
-      afterNextRender(() => {
+      if (this.showSankey() && this.revealedEntryName()) this.fullSankey.set(true);
+    });
+    afterRenderEffect({
+      read: () => {
         if (this.revealedEntryName()) this.sankeySection()?.nativeElement.scrollIntoView();
-      }, { injector: this.injector });
+      },
     });
   }
   ngOnInit(): void {
@@ -287,6 +293,11 @@ export class MainPageComponent extends BasePageComponent implements OnInit, OnCh
       ? budgets.sort((a, b) => Number(b.spent > 0) - Number(a.spent > 0))
       : budgets.filter(envelope => envelope.spent > 0);
   });
+
+  protected showSankeyOverview(): void {
+    this.dataService.chartEntryReveal.set(null);
+    this.fullSankey.set(false);
+  }
 
   protected openChartEntry(id: string): void {
     if (this.mobile()) void this.mobileEntries.edit(this.entriesOfOneMonth.month, id);

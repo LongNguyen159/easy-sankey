@@ -5,10 +5,9 @@
   --app-touch-target: 2.75rem;
   --app-mobile-list-row-height: 3.5rem;
   --app-mobile-list-row-padding-block: 0.875rem;
-  --app-touch-font: -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
 
   :is(button, input, textarea, select, .mat-mdc-select, .mat-mdc-option span, .mat-mdc-menu-item span) {
-    font-family: var(--app-touch-font);
+    font-family: var(--app-font-family);
   }
 
   .mat-mdc-icon-button {
@@ -162,7 +161,8 @@
   .mat-mdc-dialog-title {
     margin: 0;
     padding: 0;
-    font: 650 1.0625rem/1.3 var(--app-touch-font);
+    font: 650 1.0625rem/1.3 var(--app-font-family);
+    font-variant-numeric: tabular-nums;
     overflow-wrap: anywhere;
 
     &::before {

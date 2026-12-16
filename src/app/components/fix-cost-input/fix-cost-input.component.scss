@@ -32,7 +32,7 @@
   margin-inline: auto;
 
   :is(h1, p, dt, dd, .category-section-label span) {
-    font-family: var(--app-touch-font, system-ui);
+    font-family: var(--app-font-family);
   }
 
   .recurring-mobile-header,

@@ -1,0 +1,9 @@
+:host {
+  display: block;
+  --mobile-secondary-text: color-mix(in srgb, CanvasText 65%, Canvas);
+}
+
+.overview-flow {
+  block-size: clamp(16rem, 42vw, 23rem);
+  font-variant-numeric: tabular-nums;
+}

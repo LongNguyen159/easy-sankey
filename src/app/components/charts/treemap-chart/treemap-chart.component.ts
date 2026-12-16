@@ -31,6 +31,7 @@ import { BaseChartComponent } from '../../../base-components/base-chart/base-cha
 })
 export class TreemapChartComponent extends BaseChartComponent implements OnInit, OnChanges {
   @Input() chartType?: 'treemap' | 'sunburst';
+  @Input() plotHeight: string | null = null;
   @Input() treeData: TreeNode[] = []
   @Input() totalExpenses: number = -1
   @Input() totalNetIncome: number = -1
@@ -70,7 +71,7 @@ export class TreemapChartComponent extends BaseChartComponent implements OnInit,
         : this.colorService.chartColorPaletteLight,
       tooltip: {
         ...this.getTooltipStyle(),
-        confine: this.compact,
+        confine: this.compact(),
         formatter: (info: any) => {
           const value = this.currencyPipe.transform(info.value, this.currencyService.getSelectedCurrency());
           const path = info.treePathInfo;
@@ -123,7 +124,7 @@ export class TreemapChartComponent extends BaseChartComponent implements OnInit,
       type: 'treemap',
       id: 'treemap-sunburst-transition',
       animationDurationUpdate: 600,
-      roam: this.compactTouch ? 'scale' : true,
+      roam: true,
       left: 12,
       right: 12,
       top: 12,

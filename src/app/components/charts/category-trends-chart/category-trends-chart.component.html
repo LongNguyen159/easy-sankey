@@ -6,9 +6,9 @@
     [class.app-chart-touch-preview]="compactTouch"
     (chartLegendSelectChanged)="legendSelection.set($event.selected)"
     class="h-100"
-    [style.height]="compact ? 'calc(25rem - 44px)' : null"
+    [style.height]="compact() ? 'calc(25rem - 44px)' : null"
 ></div>
-@if (compact) {
+@if (compact()) {
     <app-scrollable-chart-legend
         [options]="mergeOptions"
         [selection]="legendSelection()"

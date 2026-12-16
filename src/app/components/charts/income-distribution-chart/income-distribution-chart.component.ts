@@ -13,13 +13,14 @@ import { MatSlideToggleModule } from '@angular/material/slide-toggle';
 import { CurrencyService } from '../../../services/currency.service';
 import { PieData, SavingsMetrics, TreeNode } from '../../models';
 import { BaseChartComponent } from '../../../base-components/base-chart/base-chart.component';
+import { ScrollableChartLegendComponent, type ChartLegendItem } from '../../../base-components/base-chart/scrollable-chart-legend.component';
 import { TreemapChartComponent } from '../treemap-chart/treemap-chart.component';
 
 type DistributionView = 'pie' | 'totals' | 'stacked' | 'treemap' | 'sunburst';
 
 @Component({
     selector: 'app-income-distribution-chart',
-    imports: [NgxEchartsDirective, CommonModule, MatButtonModule, MatButtonToggleModule, GlassSwitchBarDirective, MatIconModule, MatMenuModule, MatSlideToggleModule, TreemapChartComponent],
+    imports: [NgxEchartsDirective, CommonModule, MatButtonModule, MatButtonToggleModule, GlassSwitchBarDirective, MatIconModule, MatMenuModule, MatSlideToggleModule, TreemapChartComponent, ScrollableChartLegendComponent],
     providers: [
         provideAppEcharts(),
         CurrencyPipe
@@ -57,6 +58,7 @@ export class IncomeDistributionChartComponent extends BaseChartComponent impleme
   @Input() totalIncome: number = -1
 
   @Input() chartHeight: string = '70dvh'
+  protected readonly compactPlotHeight = 'max(16rem, 55dvh)';
 
   @ViewChild('chartContent') private chartContent?: ElementRef<HTMLElement>;
   private chartFade?: Animation;
@@ -65,6 +67,15 @@ export class IncomeDistributionChartComponent extends BaseChartComponent impleme
   dataService = inject(DataService)
   currencyPipe = inject(CurrencyPipe)
   currencyService = inject(CurrencyService)
+
+  protected readonly compactChartViews: readonly DistributionView[] = ['pie', 'totals', 'stacked', 'treemap', 'sunburst'];
+  protected readonly chartViewLabels: Record<DistributionView, string> = {
+    pie: 'Pie',
+    totals: 'Total bars',
+    stacked: 'Stacked bars',
+    treemap: 'Treemap',
+    sunburst: 'Sunburst'
+  };
 
   readonly barViews = [
     { id: 'totals', label: 'Total bars' },
@@ -79,6 +90,9 @@ export class IncomeDistributionChartComponent extends BaseChartComponent impleme
   private lastBreakdownView: 'treemap' | 'sunburst' = 'treemap';
   readonly hiddenBars = new Set<string>()
   barLegend: (PieData & { itemStyle: { color: string } })[] = []
+  protected pieLegendItems: ChartLegendItem[] = [];
+  protected barLegendItems: ChartLegendItem[] = [];
+  protected barLegendSelection: Record<string, boolean> = {};
   visibleBarCount = 0
   barOption: EChartsOption = {}
   pieOption: EChartsOption = this.getBaseChartOptions()
@@ -97,6 +111,7 @@ export class IncomeDistributionChartComponent extends BaseChartComponent impleme
       tooltip: {
         ...this.getTooltipStyle(),
         trigger: 'item',
+        confine: this.compact(),
         formatter: (params: any) => {
           const value = this.currencyPipe.transform(params.value, this.currencyService.getSelectedCurrency());
           const name = params.data.name ?? params.name;
@@ -112,6 +127,7 @@ export class IncomeDistributionChartComponent extends BaseChartComponent impleme
         }
       },
       legend: {
+        show: !this.compact(),
         orient: 'vertical',
         left: 'left',
         textStyle: {
@@ -122,6 +138,7 @@ export class IncomeDistributionChartComponent extends BaseChartComponent impleme
         }
       },
       toolbox: {
+        show: !this.compact(),
         right: 20,
         feature: {
           saveAsImage: {
@@ -136,7 +153,7 @@ export class IncomeDistributionChartComponent extends BaseChartComponent impleme
 
 
   ngOnChanges(changes: SimpleChanges): void {
-    if (changes['pieChartData'] || changes['treeMapData'] || changes['regularExpenseTree'] || changes['chartTitle']) {
+    if (changes['pieChartData'] || changes['treeMapData'] || changes['regularExpenseTree'] || changes['chartTitle'] || changes['compact']) {
       this.updateChart()
     }
   }
@@ -207,6 +224,13 @@ export class IncomeDistributionChartComponent extends BaseChartComponent impleme
     });
     
     this.barLegend = [...colorAssignedData].sort((a, b) => b.value - a.value);
+    const toLegendItem = ({ name, itemStyle }: typeof this.barLegend[number]): ChartLegendItem => ({
+      name,
+      label: this.categoryService.label(name),
+      color: itemStyle.color,
+    });
+    this.pieLegendItems = colorAssignedData.map(toLegendItem);
+    this.barLegendItems = this.barLegend.map(toLegendItem);
     this.updateBarChart();
 
     this.pieMergeOption = {
@@ -214,10 +238,11 @@ export class IncomeDistributionChartComponent extends BaseChartComponent impleme
       series: [
         {
           type: 'pie',
-          radius: '50%',
+          radius: this.compact() ? '88%' : '50%',
           data: colorAssignedData,
           emphasis: { itemStyle: { shadowBlur: 10, shadowOffsetX: 0, shadowColor: 'rgba(0, 0, 0, 0.5)' } },
           label: {
+            show: !this.compact(),
             formatter: (params: any) =>  {
               return `${this.categoryService.label(params.name)}: ${params.value.toLocaleString('en-US')} (${params.percent.toLocaleString('en-US')}%)`;
             },
@@ -239,18 +264,21 @@ export class IncomeDistributionChartComponent extends BaseChartComponent impleme
 
   private updateBarChart(): void {
     const visibleBars = this.barLegend.filter(item => !this.hiddenBars.has(item.name));
+    this.barLegendSelection = Object.fromEntries([...this.hiddenBars].map(name => [name, false]));
     this.visibleBarCount = visibleBars.length;
     const total = this.barLegend.reduce((sum, item) => sum + item.value, 0);
     const textColor = this.colorService.isDarkMode() ? this.colorService.darkTextPrimary : this.colorService.lightTextPrimary;
     this.barOption = {
       ...this.getBaseChartOptions(total),
       legend: { show: false },
-      grid: { top: 40, right: 35, bottom: 55, left: 16, containLabel: true },
+      grid: this.compact()
+        ? { top: 12, right: 8, bottom: 45, left: 8, containLabel: true }
+        : { top: 40, right: 35, bottom: 55, left: 16, containLabel: true },
       xAxis: {
         type: 'value',
         name: `Amount (${this.currencyService.getSelectedCurrency()})`,
         nameLocation: 'middle',
-        nameGap: 45,
+        nameGap: this.compact() ? 32 : 45,
         nameTextStyle: { color: textColor },
         axisLabel: { color: textColor }
       },
@@ -260,7 +288,7 @@ export class IncomeDistributionChartComponent extends BaseChartComponent impleme
         data: visibleBars.map(item => item.name),
         axisLabel: {
           color: textColor,
-          width: 160,
+          width: this.compact() ? 88 : 160,
           overflow: 'truncate',
           formatter: name => this.categoryService.label(name)
         }

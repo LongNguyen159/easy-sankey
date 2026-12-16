@@ -107,64 +107,73 @@
       <app-month-picker #mobilePicker class="mobile-month-picker app-glass" (monthSelected)="onMonthChanges($event)" [highlightedMonths]="highlightMonths()" />
     </div>
   }
-  <div class="p-4 pt-0 app-compact-page-padding">
-    <div [ngClass]="isVerticalLayout ? 'flex flex-col p-4' : 'grid grid-cols-2 gap-8 p-4'">
+  <div class="p-4 app-compact-page-padding">
+    <div [ngClass]="mobile() ? 'flex flex-col' : isVerticalLayout ? 'flex flex-col p-4' : 'grid grid-cols-2 gap-8 p-4'">
       <!-- CHART SECTION -->
       <div class="flex flex-col gap-8">
-        <!-- SANKEY CHART -->
-        <section #sankeySection class="scroll-mt-24">
-          <div class="flex flex-row w-full items-center justify-end gap-2">
-            <div class="flex flex-row items-center gap-1">
-              <!-- <div class="text-sm">Vertical View</div>
-              <div>
-                <mat-slide-toggle disableRipple hideIcon [(ngModel)]="isSankeyVertical" color="primary" labelPosition="before"></mat-slide-toggle>
-              </div> -->
-              <button mat-button (click)="isSankeyVertical = !isSankeyVertical">
-                <mat-icon fontSet="material-symbols-outlined">{{ isSankeyVertical ? 'swap_horiz' : 'swap_vert' }}</mat-icon>
-                {{ isSankeyVertical ? 'Horizontal View' : 'Vertical View' }}
+        @if (mobile() && !fullSankey() && !revealedEntryName()) {
+          <section aria-label="Sankey overview">
+            <app-mobile-sankey-overview [month]="entriesOfOneMonth" (entryClicked)="openChartEntry($event)"
+                (createEntry)="mobileEntries.add()" (fullChartRequested)="fullSankey.set(true)" />
+          </section>
+          <mat-divider class="my-4!" [ngClass]="colorService.isDarkMode() ? 'border-gray-700!' : 'border-gray-300!'"></mat-divider>
+        } @else {
+          <section #sankeySection class="scroll-mt-24">
+            <div class="flex w-full items-center justify-end gap-2 whitespace-nowrap">
+              @let orientationLabel = isSankeyVertical ? 'Horizontal View' : 'Vertical View';
+              @let orientationIcon = isSankeyVertical ? 'swap_horiz' : 'swap_vert';
+              @if (mobile()) {
+                <button mat-icon-button type="button" class="sm:hidden!" [attr.aria-label]="orientationLabel"
+                        (click)="isSankeyVertical = !isSankeyVertical">
+                  <mat-icon fontSet="material-symbols-outlined">{{ orientationIcon }}</mat-icon>
+                </button>
+              }
+              <button mat-button [class.max-sm:hidden!]="mobile()" (click)="isSankeyVertical = !isSankeyVertical">
+                <mat-icon fontSet="material-symbols-outlined">{{ orientationIcon }}</mat-icon>
+                {{ orientationLabel }}
               </button>
-            </div>
-
-            <div class="flex flex-row items-center gap-1">
-              <!-- <div class="text-sm">Show Trends</div>
-              <div>
-                <mat-slide-toggle disableRipple hideIcon matTooltip="Show trends compared to last month" [matTooltipShowDelay]="800" [(ngModel)]="isShowInsights" color="primary" labelPosition="before"></mat-slide-toggle>
-              </div> -->
-
               <button mat-button (click)="isShowInsights = !isShowInsights">
                 <mat-icon fontSet="material-symbols-outlined">{{ isShowInsights ? 'hide_source' : 'show_chart' }}</mat-icon>
                 {{ isShowInsights ? 'Hide Trends' : 'Show Trends' }}
               </button>
+              @if (mobile()) {
+                <button mat-button disableRipple type="button" class="shrink-0" (click)="showSankeyOverview()">Overview</button>
+              }
             </div>
-          </div>
-          <app-sankey-chart
-            [sankeyData]="entriesOfOneMonth.sankeyData"
-            [entries]="entriesOfOneMonth.rawInput"
-            (entryClicked)="openChartEntry($event)"
-            [remainingBalance]="entriesOfOneMonth.remainingBalance"
-            [savings]="entriesOfOneMonth.savings"
-            [surplusAfterBudgets]="entriesOfOneMonth.surplusAfterBudgets"
-            [surplusAtBudgetLimits]="entriesOfOneMonth.surplusAtBudgetLimits"
-            [totalBudgetOverspending]="entriesOfOneMonth.totalBudgetOverspending"
-            [orientation]="isSankeyVertical ? 'vertical' : 'horizontal'"
-            [showInsights]="isShowInsights"
-            [monthInsights]="monthInsights"
-            [highlightedEntryName]="revealedEntryName()"
-            (highlightDismissed)="dataService.chartEntryReveal.set(null)"
-          ></app-sankey-chart>
-        </section>
+            <app-sankey-chart
+              [compact]="mobile()"
+              [sankeyData]="entriesOfOneMonth.sankeyData"
+              [entries]="entriesOfOneMonth.rawInput"
+              (entryClicked)="openChartEntry($event)"
+              [remainingBalance]="entriesOfOneMonth.remainingBalance"
+              [savings]="entriesOfOneMonth.savings"
+              [surplusAfterBudgets]="entriesOfOneMonth.surplusAfterBudgets"
+              [surplusAtBudgetLimits]="entriesOfOneMonth.surplusAtBudgetLimits"
+              [totalBudgetOverspending]="entriesOfOneMonth.totalBudgetOverspending"
+              [showResizeHandle]="!mobile()"
+              [orientation]="isSankeyVertical ? 'vertical' : 'horizontal'"
+              [showInsights]="isShowInsights"
+              [monthInsights]="monthInsights"
+              [highlightedEntryName]="revealedEntryName()"
+              (highlightDismissed)="dataService.chartEntryReveal.set(null)"
+            ></app-sankey-chart>
+          </section>
+        }
 
         <ng-container [ngTemplateOutlet]="monthlyBudgets" />
 
-        <mat-divider [ngClass]="colorService.isDarkMode() ? 'border-gray-700!' : 'border-gray-300!'"></mat-divider>
-
+        <mat-divider [class.mt-4!]="mobile()" [ngClass]="colorService.isDarkMode() ? 'border-gray-700!' : 'border-gray-300!'"></mat-divider>
 
         <!-- NETTO CHART -->
         <section>
-          <app-income-distribution-chart [treeMapData]="treeMapData" [showBreakdown]="true" [regularExpenseTree]="entriesOfOneMonth.regularExpenseTree" [pieChartData]="pieChartDataNetto" [chartTitle]="'Net Income Distribution'"
+          <app-income-distribution-chart [compact]="mobile()" [treeMapData]="treeMapData" [showBreakdown]="true" [regularExpenseTree]="entriesOfOneMonth.regularExpenseTree" [pieChartData]="pieChartDataNetto" [chartTitle]="'Net Income Distribution'"
             [totalIncome]="totalNetIncome" [totalExpenses]="totalExpenses" [savings]="entriesOfOneMonth.savings"
           >
-            <button distribution-action mat-button (click)="dialogService.openDidYouKnowDialog()" class="flex items-center">
+            <button distribution-action mat-icon-button type="button" class="sm:hidden!"
+              aria-label="Did You Know?" (click)="dialogService.openDidYouKnowDialog()">
+              <mat-icon fontSet="material-symbols-outlined">lightbulb_2</mat-icon>
+            </button>
+            <button distribution-action mat-button type="button" (click)="dialogService.openDidYouKnowDialog()" class="max-sm:hidden!">
               <mat-icon class="mr-1" fontSet="material-symbols-outlined">lightbulb_2</mat-icon>
               <span>Did You Know?</span>
             </button>
@@ -172,14 +181,11 @@
           </app-income-distribution-chart>
         </section>
 
-
-
-        <mat-divider [ngClass]="colorService.isDarkMode() ? 'border-gray-700!' : 'border-gray-300!'"></mat-divider>
-
         @if (showGrossIncomePieChart) {
+          <mat-divider [class.my-4!]="mobile()" [ngClass]="colorService.isDarkMode() ? 'border-gray-700!' : 'border-gray-300!'"></mat-divider>
           <section>
             <!-- BRUTTO CHART -->
-            <app-income-distribution-chart [treeMapData]="treeMapData" [pieChartData]="pieChartDataBrutto" [chartTitle]="'Total Gross Income Distribution'"
+            <app-income-distribution-chart [compact]="mobile()" [treeMapData]="treeMapData" [pieChartData]="pieChartDataBrutto" [chartTitle]="'Total Gross Income Distribution'"
               [totalIncome]="totalGrossIncome"
             ></app-income-distribution-chart>
           </section>
