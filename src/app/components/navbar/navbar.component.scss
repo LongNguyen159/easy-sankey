@@ -440,8 +440,9 @@ html:has(.app-mobile-tab-bar) {
     @media (display-mode: standalone) {
         --mobile-page-height: 100lvh;
         --mobile-page-top-inset: env(safe-area-inset-top, 0px);
-        // Use only the system safe area in standalone mode.
-        --mobile-tab-bar-bottom: env(safe-area-inset-bottom, 0px);
+        
+        // Standalone mode bottom always 1.25rem (safe for iPhone bottom bar, not tested on Android)
+        --mobile-tab-bar-bottom: 1.25rem;
     }
 }
 
