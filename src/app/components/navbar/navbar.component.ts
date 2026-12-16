@@ -8,7 +8,7 @@ import { MobileEntryService } from '../../services/mobile-entry.service';
 import { MobileViewportService } from '../../services/mobile-viewport.service';
 import { EntrySearchResult } from '../../data/database';
 import { formatDateToYYYYMM } from '../../utils/utils';
-import { MatMenuModule } from '@angular/material/menu';
+import { MatMenuModule, type MatMenu } from '@angular/material/menu';
 import { MatAutocompleteOrigin } from '@angular/material/autocomplete';
 import { Router, RouterModule } from '@angular/router';
 import { DataService } from '../../services/data.service';
@@ -53,19 +53,25 @@ export class NavbarComponent implements OnDestroy {
   private stopWatchingSearchViewport?: () => void;
   private closingMobileSearch = false;
   private restoreMobileSearchTrigger = false;
-  protected mobileTabPointerInteraction = false;
+  protected navbarPointerInteraction = false;
   protected readonly mobileEntries = inject(MobileEntryService);
   protected readonly currentMonth = signal(formatDateToYYYYMM(new Date()));
 
-  protected focusMobileMenuPanel(panelId: string): void {
-    // Keep focus on the menu container so Material does not move it to the first item.
-    this.document.getElementById(panelId)?.focus({ preventScroll: true });
+  protected get isWeb(): boolean {
+    return !this.document.defaultView?.electronAPI;
   }
 
-  protected preventMobileTabPointerFocus(event: MouseEvent): void {
+  protected focusMenuPanel(menu: MatMenu, focusPanel: boolean): void {
+    if (!focusPanel) return;
+    // Keep Escape and arrow keys available without highlighting a menu item on a pointer open.
+    menu.resetActiveItem();
+    this.document.getElementById(menu.panelId)?.focus({ preventScroll: true });
+  }
+
+  protected preventNavbarPointerFocus(event: MouseEvent): void {
     if (event.button !== 0 || !(event.target as Element).closest('button, a')) return;
 
-    this.mobileTabPointerInteraction = true;
+    this.navbarPointerInteraction = true;
     event.preventDefault();
     const focused = this.document.activeElement;
     if (focused instanceof HTMLElement && (event.currentTarget as HTMLElement).contains(focused)) {

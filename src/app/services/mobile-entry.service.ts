@@ -5,6 +5,7 @@ import { Router } from '@angular/router';
 import { RoutePath, type UserDefinedLink } from '../components/models';
 import { formatDateToYYYYMM } from '../utils/utils';
 import { DataService } from './data.service';
+import { MobileSheetService } from './mobile-sheet.service';
 import { UiService } from './ui.service';
 
 const entryPanelClass = 'app-mobile-entry-panel';
@@ -14,6 +15,7 @@ export class MobileEntryService {
   private readonly destroyRef = inject(DestroyRef);
   private readonly data = inject(DataService);
   private readonly dialog = inject(MatDialog);
+  private readonly sheets = inject(MobileSheetService);
   private readonly ui = inject(UiService);
   private readonly router = inject(Router);
   readonly listReveal = signal<{ month: string; id: string } | null>(null);
@@ -59,30 +61,24 @@ export class MobileEntryService {
 
   private open(data: MobileEntrySheetData): void {
     if (this.dialog.getDialogById(this.dialogId)) return;
-    const ref = this.dialog.open<MobileEntrySheetComponent, MobileEntrySheetData, string>(MobileEntrySheetComponent, {
+    const ref = this.sheets.open<MobileEntrySheetComponent, MobileEntrySheetData, string>(MobileEntrySheetComponent, {
       id: this.dialogId,
       data,
-      width: '32rem',
-      maxWidth: '100dvw',
-      maxHeight: 'none',
-      position: { bottom: '0px' },
-      panelClass: [entryPanelClass, 'app-touch-sheet', ...(data.entry ? ['app-sheet-slide-in'] : [])],
-      autoFocus: data.entry ? 'dialog' : '[data-mobile-amount]',
+      panelClass: entryPanelClass,
+      keyboardFocusOnOpen: data.entry ? undefined : '[data-mobile-amount]',
       ariaLabel: (data.entry ? 'Edit' : 'New') + (data.recurring ? ' recurring entry' : ' entry'),
       disableClose: true,
       closeOnNavigation: false,
-      exitAnimationDuration: 250,
+      swipeDismiss: {
+        canDismiss: sheet => sheet.canDismiss(),
+        dismiss: sheet => void sheet.dismiss(),
+      },
     });
     if (data.entry && !data.recurring) {
       const { month, entry } = data;
       ref.afterClosed().subscribe(result => {
         if (result === 'reveal-in-list') void this.revealInList(month, entry.id);
       });
-    }
-    if (!data.entry) {
-      // Render and focus during the original tap so mobile Safari can open the keypad.
-      ref.componentRef?.changeDetectorRef.detectChanges();
-      ref.componentInstance.focusAmount();
     }
   }
 }

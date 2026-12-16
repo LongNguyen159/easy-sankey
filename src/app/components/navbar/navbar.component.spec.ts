@@ -41,6 +41,31 @@ describe('NavbarComponent', () => {
     expect(component).toBeTruthy();
   });
 
+  it('keeps focus off menu items when opening the web navbar menu with a pointer', async () => {
+    const trigger: HTMLButtonElement = fixture.nativeElement.querySelector('[aria-label="More options"]');
+    const press = new MouseEvent('mousedown', {button: 0, bubbles: true, cancelable: true});
+    expect(trigger.dispatchEvent(press)).toBeFalse();
+    trigger.click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    const menu = document.getElementById(trigger.getAttribute('aria-controls')!);
+    expect(menu).not.toBeNull();
+    expect(document.activeElement).toBe(menu);
+
+    trigger.click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(document.activeElement).not.toBe(trigger);
+
+    trigger.focus();
+    trigger.dispatchEvent(new KeyboardEvent('keydown', {key: 'Enter', bubbles: true}));
+    trigger.click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(document.activeElement?.matches('[role="menuitem"]')).toBeTrue();
+  });
+
   it('groups the viewing month and opens the exact month and entry selected from search', async () => {
     const search = spyOn(database.api.entries, 'search').and.resolveTo([
       { month: '2026-12', id: 'coffee', name: 'Morning Coffee', amount: 5, categoryId: 'Housing@__system/category__' },

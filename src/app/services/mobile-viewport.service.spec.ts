@@ -92,6 +92,30 @@ describe('Mobile sheet keyboard scrolling', () => {
     expect(swipe(panel, 80)).toBeTrue();
   });
 
+  it('tracks keyboard geometry when the sheet focuses a field before the watcher starts', () => {
+    const mobileViewport = TestBed.inject(MobileViewportService);
+    const viewport = window.visualViewport!;
+    const height = spyOnProperty(viewport, 'height').and.returnValue(window.innerHeight);
+    spyOnProperty(viewport, 'offsetTop').and.returnValue(0);
+    spyOnProperty(viewport, 'scale').and.returnValue(1);
+    const panel = document.body.appendChild(document.createElement('div'));
+    const input = panel.appendChild(document.createElement('input'));
+    input.focus({preventScroll: true});
+    const frames = spyOn(window, 'requestAnimationFrame').and.returnValue(1);
+    const update = jasmine.createSpy('update');
+    const stop = mobileViewport.watch(panel, update);
+
+    try {
+      expect(frames).toHaveBeenCalledTimes(1);
+      height.and.returnValue(window.innerHeight - 200);
+      frames.calls.mostRecent().args[0](0);
+      expect(update).toHaveBeenCalledWith(`${window.innerHeight - 200}px`, 200);
+    } finally {
+      stop();
+      panel.remove();
+    }
+  });
+
   it('keeps the sheet anchored and scrolls an overlapping field into view', () => {
     const viewport = window.visualViewport!;
     const height = spyOnProperty(viewport, 'height').and.returnValue(window.innerHeight);
@@ -124,6 +148,30 @@ describe('Mobile sheet keyboard scrolling', () => {
       viewport.dispatchEvent(new Event('resize'));
       expect(content.classList.contains('app-sheet-keyboard-open')).toBeFalse();
       expect(panel.getBoundingClientRect().top).toBe(initialBounds.top);
+    } finally {
+      stop();
+      panel.remove();
+    }
+  });
+
+  it('ignores the opening slide when measuring how much the keyboard covers', () => {
+    const viewport = window.visualViewport!;
+    const height = spyOnProperty(viewport, 'height').and.returnValue(window.innerHeight);
+    spyOnProperty(viewport, 'offsetTop').and.returnValue(0);
+    const panel = document.body.appendChild(document.createElement('div'));
+    panel.style.cssText = 'position:fixed; bottom:0; inset-inline:0';
+    const surface = panel.appendChild(document.createElement('div'));
+    surface.className = 'mat-mdc-dialog-surface';
+    surface.style.transform = 'translateY(120px)';
+    const content = surface.appendChild(document.createElement('mat-dialog-content'));
+    content.style.display = 'block';
+    const input = content.appendChild(document.createElement('input'));
+    const stop = TestBed.inject(MobileViewportService).keepSheetFieldVisible(panel, content);
+    try {
+      input.focus({preventScroll: true});
+      height.and.returnValue(window.innerHeight - 200);
+      viewport.dispatchEvent(new Event('resize'));
+      expect(content.style.getPropertyValue('--app-sheet-keyboard-space')).toBe('212px');
     } finally {
       stop();
       panel.remove();

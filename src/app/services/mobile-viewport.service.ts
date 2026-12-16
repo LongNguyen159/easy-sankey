@@ -18,6 +18,11 @@ export class MobileViewportService {
     const gap = 12;
     let keyboardTop: number | undefined;
     let restingHeight = 0;
+    const surface = panel.querySelector<HTMLElement>('.mat-mdc-dialog-surface');
+    // Both bottom edges coincide at rest. Ignore the visual slide when measuring keyboard overlap.
+    const sheetOffset = () => surface
+      ? surface.getBoundingClientRect().bottom - panel.getBoundingClientRect().bottom
+      : 0;
 
     const revealField = () => {
       const field = this.document.activeElement;
@@ -33,24 +38,26 @@ export class MobileViewportService {
       const fieldControl = field.closest('mat-form-field') ?? field;
       const fieldBox = fieldControl.getBoundingClientRect();
       const contentBox = content.getBoundingClientRect();
+      const offset = sheetOffset();
       const inContent = content.contains(field);
       // A very short sheet may need more height before any part of its form
       // reaches above the keyboard. Its bottom edge stays anchored.
-      const extraHeight = inContent
+      const extraHeight = (inContent
         ? contentBox.top + fieldBox.height + 2 * gap - keyboardTop
-        : fieldBox.bottom + gap - keyboardTop;
+        : fieldBox.bottom + gap - keyboardTop) - offset;
       const currentHeight = content.clientHeight;
       const height = Math.max(restingHeight, currentHeight + extraHeight);
       content.classList.add('app-sheet-keyboard-open');
       content.style.setProperty('--app-sheet-scroll-height', `${height}px`);
       const scrollBounds = content.getBoundingClientRect();
-      content.style.setProperty('--app-sheet-keyboard-space', `${Math.max(0, scrollBounds.bottom - keyboardTop + gap)}px`);
+      const adjustedOffset = sheetOffset();
+      content.style.setProperty('--app-sheet-keyboard-space', `${Math.max(0, scrollBounds.bottom - adjustedOffset - keyboardTop + gap)}px`);
 
       if (inContent) {
         const bounds = fieldControl.getBoundingClientRect();
-        const top = Math.max(scrollBounds.top, window.visualViewport?.offsetTop ?? 0);
-        const overlap = bounds.bottom + gap - keyboardTop;
-        content.scrollTop += overlap > 0 ? overlap : Math.min(0, bounds.top - top);
+        const top = Math.max(scrollBounds.top - adjustedOffset, window.visualViewport?.offsetTop ?? 0);
+        const overlap = bounds.bottom - adjustedOffset + gap - keyboardTop;
+        content.scrollTop += overlap > 0 ? overlap : Math.min(0, bounds.top - adjustedOffset - top);
       }
     };
 
@@ -176,6 +183,7 @@ export class MobileViewportService {
     let sampleUntil = 0;
     let editingEnded = false;
     let focusFrame: number | undefined;
+    const keyboardSampleDuration = 500;
 
     const sample = () => {
       const zoomed = Math.abs(viewport.scale - 1) > 0.01;
@@ -199,7 +207,7 @@ export class MobileViewportService {
     const onFocusIn = (event: FocusEvent) => {
       if (!this.isKeyboardField(surface, event.target)) return;
       editingEnded = false;
-      sampleUntil = window.performance.now() + 500;
+      sampleUntil = window.performance.now() + keyboardSampleDuration;
       sample();
     };
     const onFocusOut = (event: FocusEvent) => {
@@ -214,6 +222,10 @@ export class MobileViewportService {
       });
     };
 
+    // Add Entry can focus the amount field before the sheet registers this watcher.
+    if (this.isKeyboardField(surface, this.document.activeElement)) {
+      sampleUntil = window.performance.now() + keyboardSampleDuration;
+    }
     sample();
     viewport.addEventListener('resize', sample);
     viewport.addEventListener('scroll', sample);

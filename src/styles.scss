@@ -532,22 +532,3 @@ html:has(.app-mobile-layout) .cdk-global-overlay-wrapper:has(> .cdk-overlay-pane
 .app-mobile-entry-panel .entry-types > mat-button-toggle > .mat-button-toggle-button {
   inline-size: 100%;
 }
-
-.app-mobile-entry-panel .mat-mdc-dialog-surface,
-.app-sheet-slide-in .mat-mdc-dialog-surface {
-  animation: mobile-entry-in 280ms cubic-bezier(0.2, 0.75, 0.2, 1) backwards;
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  .app-sheet-slide-in .mat-mdc-dialog-surface {
-    animation: mobile-sheet-slide-in 320ms var(--mobile-motion-ease) backwards;
-  }
-}
-
-@keyframes mobile-entry-in {
-  from { opacity: 0; }
-}
-
-@keyframes mobile-sheet-slide-in {
-  from { transform: translateY(100%); }
-}

@@ -29,7 +29,8 @@ import { CurrencyService } from "../../services/currency.service";
 import { MatSlideToggleModule } from '@angular/material/slide-toggle';
 import { FormsModule } from '@angular/forms';
 import { MatDialog } from '@angular/material/dialog';
-import { EnvelopeDialogComponent, mobileBudgetDialogOptions } from '../../components/dialogs/envelope-dialog/envelope-dialog.component';
+import { EnvelopeDialogComponent } from '../../components/dialogs/envelope-dialog/envelope-dialog.component';
+import { MobileSheetService } from '../../services/mobile-sheet.service';
 import { calculateDifferences, getLastMonth } from '../../utils/utils';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { EntryDeletionService } from '../../services/entry-deletion.service';
@@ -67,6 +68,7 @@ export class MainPageComponent extends BasePageComponent implements OnInit, OnCh
   dialogService = inject(DialogsService)
 
   private readonly dialog = inject(MatDialog);
+  private readonly sheets = inject(MobileSheetService);
 
   protected readonly mobile = inject(MobileLayoutService).active;
   protected readonly mobileMonthPicker = viewChild<MonthPickerComponent>('mobilePicker');
@@ -295,11 +297,9 @@ export class MainPageComponent extends BasePageComponent implements OnInit, OnCh
     const month = this.monthData();
     if (!month?.month) return;
     const compact = this.mobile();
-    const options = compact ? mobileBudgetDialogOptions : {width: '44rem', maxWidth: '95dvw'};
-    this.dialog.open(EnvelopeDialogComponent, {
-      ...options,
-      data: {month: month.month, envelopes: month.envelopes, compact, createEnvelope},
-    });
+    const data = {month: month.month, envelopes: month.envelopes, compact, createEnvelope};
+    if (compact) this.sheets.open(EnvelopeDialogComponent, {data});
+    else this.dialog.open(EnvelopeDialogComponent, {data, width: '44rem', maxWidth: '95dvw'});
   }
 
 

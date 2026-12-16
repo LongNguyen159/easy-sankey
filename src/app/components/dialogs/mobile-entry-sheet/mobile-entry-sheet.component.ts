@@ -13,7 +13,7 @@ import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
 import { GlassSwitchBarDirective } from '../../../base-components/glass-switch-bar.directive';
 import { provideNativeDateAdapter } from '@angular/material/core';
-import { MAT_DIALOG_DATA, MatDialog, MatDialogModule, MatDialogRef, MatDialogState } from '@angular/material/dialog';
+import { MAT_DIALOG_DATA, MatDialog, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
 import { catchError, filter, firstValueFrom, merge, of, startWith, Subject, switchMap, timer } from 'rxjs';
 import { v4 as uuid } from 'uuid';
@@ -25,7 +25,6 @@ import { ColorService } from '../../../services/color.service';
 import { CurrencyService } from '../../../services/currency.service';
 import { DataService, DuplicateEntryError } from '../../../services/data.service';
 import { LogsService } from '../../../services/logs.service';
-import { MobileViewportService } from '../../../services/mobile-viewport.service';
 import { UiService } from '../../../services/ui.service';
 import { monthlyLimit } from '../../../utils/budget-limits';
 import { formatYearMonthToLongDate, processStringAmountToNumber } from '../../../utils/utils';
@@ -76,7 +75,6 @@ export class MobileEntrySheetComponent {
   protected readonly web = webRuntime;
   private readonly ui = inject(UiService);
   private readonly destroy = inject(DestroyRef);
-  private readonly viewport = inject(MobileViewportService);
   private readonly amountInput = viewChild<ElementRef<HTMLInputElement>>('amountInput');
   private readonly editNameButton = viewChild('editNameButton', { read: ElementRef<HTMLButtonElement> });
   protected readonly categories = inject(CategoryService);
@@ -182,22 +180,7 @@ export class MobileEntrySheetComponent {
     this.destroy.onDestroy(this.service.allowDriveRefreshInDialog(this.ref.id));
   }
 
-  ngAfterViewInit(): void {
-    const host = this.host.nativeElement;
-    const panel = host.closest<HTMLElement>('.app-mobile-entry-panel');
-    const content = host.querySelector<HTMLElement>('mat-dialog-content');
-    if (panel && content) {
-      this.destroy.onDestroy(this.viewport.keepSheetFieldVisible(panel, content, {
-        enabled: () => !this.saving() && !this.confirming && this.ref.getState() === MatDialogState.OPEN,
-        dismiss: () => {
-          void this.dismiss();
-          return this.ref.getState() === MatDialogState.CLOSING;
-        },
-      }));
-    }
-  }
-
-  focusAmount(): void {
+  private focusAmount(): void {
     this.amountInput()?.nativeElement.focus({ preventScroll: true });
   }
 
@@ -258,8 +241,12 @@ export class MobileEntrySheetComponent {
     this.type.set(type);
   }
 
-  protected async dismiss(result?: 'reveal-in-list'): Promise<void> {
-    if (this.saving() || this.confirming) return;
+  canDismiss(): boolean {
+    return !this.saving() && !this.confirming;
+  }
+
+  async dismiss(result?: 'reveal-in-list'): Promise<void> {
+    if (!this.canDismiss()) return;
     if (this.dirty()) {
       this.confirming = true;
       try {

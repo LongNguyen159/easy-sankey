@@ -1,8 +1,8 @@
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { AfterViewInit, ChangeDetectorRef, Component, DestroyRef, ElementRef, inject } from '@angular/core';
+import { ChangeDetectorRef, Component, DestroyRef, inject } from '@angular/core';
 import { formatDate, NgTemplateOutlet } from '@angular/common';
 import { FormArray, FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { MAT_DIALOG_DATA, MatDialog, MatDialogConfig, MatDialogModule, MatDialogRef, MatDialogState } from '@angular/material/dialog';
+import { MAT_DIALOG_DATA, MatDialog, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatFormFieldModule } from '@angular/material/form-field';
@@ -11,7 +11,7 @@ import { MatInputModule } from '@angular/material/input';
 import { v4 as uuid } from 'uuid';
 import { BudgetEnvelope, SingleMonthData } from '../../models';
 import { DataService } from '../../../services/data.service';
-import { MobileViewportService } from '../../../services/mobile-viewport.service';
+import { MobileSheetService } from '../../../services/mobile-sheet.service';
 import { UiService } from '../../../services/ui.service';
 import { MatDividerModule } from '@angular/material/divider';
 import { changeRecurringLimit } from '../../../utils/budget-limits';
@@ -26,16 +26,6 @@ export type EnvelopeDialogData = Pick<SingleMonthData, 'month' | 'envelopes'> & 
   createEnvelope?: true | 'draft';
   compact?: boolean;
 };
-
-export const mobileBudgetDialogOptions = {
-  width: '32rem',
-  maxWidth: '100dvw',
-  maxHeight: 'calc(100dvh - 0.75rem)',
-  position: {bottom: '0px'},
-  panelClass: ['app-mobile-budget-panel', 'app-touch-sheet', 'app-sheet-slide-in'],
-  autoFocus: 'dialog',
-  exitAnimationDuration: 250,
-} satisfies MatDialogConfig<EnvelopeDialogData>;
 
 @Component({
   selector: 'app-envelope-dialog',
@@ -189,7 +179,7 @@ export const mobileBudgetDialogOptions = {
     }
   `,
 })
-export class EnvelopeDialogComponent implements AfterViewInit {
+export class EnvelopeDialogComponent {
   readonly data = inject<EnvelopeDialogData>(MAT_DIALOG_DATA);
   protected readonly isDraft = this.data.createEnvelope === 'draft';
   readonly monthLabel = 'month' in this.data ? formatDate(`${this.data.month}-01T12:00:00`, 'MMMM yyyy', 'en-US') : '';
@@ -202,23 +192,7 @@ export class EnvelopeDialogComponent implements AfterViewInit {
   private readonly changeDetector = inject(ChangeDetectorRef);
   private readonly dialog = inject(MatDialog);
   private readonly ref = inject(MatDialogRef<EnvelopeDialogComponent>);
-  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
-  private readonly viewport = inject(MobileViewportService);
-
-  ngAfterViewInit(): void {
-    if (!this.data.compact) return;
-    const panel = this.host.nativeElement.closest<HTMLElement>('.app-mobile-budget-panel');
-    const content = this.host.nativeElement.querySelector<HTMLElement>('mat-dialog-content');
-    if (panel && content) {
-      this.destroyRef.onDestroy(this.viewport.keepSheetFieldVisible(panel, content, {
-        enabled: () => !this.saving && !this.ref.disableClose && this.ref.getState() === MatDialogState.OPEN,
-        dismiss: () => {
-          this.ref.close();
-          return true;
-        },
-      }));
-    }
-  }
+  private readonly sheets = inject(MobileSheetService);
   private group(envelope: BudgetEnvelope) {
     return this.fb.group({id: envelope.id, isGlobal: envelope.isGlobal ?? false, name: [envelope.name, [Validators.required, Validators.pattern(/\S/)]],
       budget: [envelope.budget, [Validators.required, Validators.min(0.01)]], scope: LimitScope.Month});
@@ -253,10 +227,13 @@ export class EnvelopeDialogComponent implements AfterViewInit {
   error = '';
   add(): void {
     if (this.data.createEnvelope) return;
-    this.dialog.open<EnvelopeDialogComponent, typeof this.data, BudgetEnvelope>(EnvelopeDialogComponent, {
-      data: {...this.data, envelopes: this.rows.getRawValue(), createEnvelope: 'draft'},
-      ...(this.data.compact ? mobileBudgetDialogOptions : {width: '32rem', maxWidth: '95dvw'}),
-    }).afterClosed().pipe(takeUntilDestroyed(this.destroyRef)).subscribe(budget => {
+    const data = {...this.data, envelopes: this.rows.getRawValue(), createEnvelope: 'draft'} satisfies EnvelopeDialogData;
+    const ref = this.data.compact
+      ? this.sheets.open<EnvelopeDialogComponent, EnvelopeDialogData, BudgetEnvelope>(EnvelopeDialogComponent, {data})
+      : this.dialog.open<EnvelopeDialogComponent, EnvelopeDialogData, BudgetEnvelope>(EnvelopeDialogComponent, {
+        data, width: '32rem', maxWidth: '95dvw',
+      });
+    ref.afterClosed().pipe(takeUntilDestroyed(this.destroyRef)).subscribe(budget => {
       if (!budget) return;
       this.rows.push(this.group(budget));
       this.error = '';
