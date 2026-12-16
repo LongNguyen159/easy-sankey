@@ -2,7 +2,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { AfterViewInit, ChangeDetectorRef, Component, DestroyRef, ElementRef, inject } from '@angular/core';
 import { formatDate, NgTemplateOutlet } from '@angular/common';
 import { FormArray, FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { MAT_DIALOG_DATA, MatDialog, MatDialogConfig, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
+import { MAT_DIALOG_DATA, MatDialog, MatDialogConfig, MatDialogModule, MatDialogRef, MatDialogState } from '@angular/material/dialog';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatFormFieldModule } from '@angular/material/form-field';
@@ -34,7 +34,7 @@ export const mobileBudgetDialogOptions = {
   position: {bottom: '0px'},
   panelClass: ['app-mobile-budget-panel', 'app-touch-sheet', 'app-sheet-slide-in'],
   autoFocus: 'dialog',
-  exitAnimationDuration: 100,
+  exitAnimationDuration: 250,
 } satisfies MatDialogConfig<EnvelopeDialogData>;
 
 @Component({
@@ -210,7 +210,13 @@ export class EnvelopeDialogComponent implements AfterViewInit {
     const panel = this.host.nativeElement.closest<HTMLElement>('.app-mobile-budget-panel');
     const content = this.host.nativeElement.querySelector<HTMLElement>('mat-dialog-content');
     if (panel && content) {
-      this.destroyRef.onDestroy(this.viewport.keepSheetFieldVisible(panel, content));
+      this.destroyRef.onDestroy(this.viewport.keepSheetFieldVisible(panel, content, {
+        enabled: () => !this.saving && !this.ref.disableClose && this.ref.getState() === MatDialogState.OPEN,
+        dismiss: () => {
+          this.ref.close();
+          return true;
+        },
+      }));
     }
   }
   private group(envelope: BudgetEnvelope) {

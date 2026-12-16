@@ -13,7 +13,7 @@ import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
 import { GlassSwitchBarDirective } from '../../../base-components/glass-switch-bar.directive';
 import { provideNativeDateAdapter } from '@angular/material/core';
-import { MAT_DIALOG_DATA, MatDialog, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
+import { MAT_DIALOG_DATA, MatDialog, MatDialogModule, MatDialogRef, MatDialogState } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
 import { catchError, filter, firstValueFrom, merge, of, startWith, Subject, switchMap, timer } from 'rxjs';
 import { v4 as uuid } from 'uuid';
@@ -187,7 +187,13 @@ export class MobileEntrySheetComponent {
     const panel = host.closest<HTMLElement>('.app-mobile-entry-panel');
     const content = host.querySelector<HTMLElement>('mat-dialog-content');
     if (panel && content) {
-      this.destroy.onDestroy(this.viewport.keepSheetFieldVisible(panel, content));
+      this.destroy.onDestroy(this.viewport.keepSheetFieldVisible(panel, content, {
+        enabled: () => !this.saving() && !this.confirming && this.ref.getState() === MatDialogState.OPEN,
+        dismiss: () => {
+          void this.dismiss();
+          return this.ref.getState() === MatDialogState.CLOSING;
+        },
+      }));
     }
   }
 

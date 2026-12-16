@@ -1,11 +1,17 @@
 import { DOCUMENT } from '@angular/common';
 import { inject, Injectable } from '@angular/core';
 
+interface SheetDismissGesture {
+  // Return true when closing starts immediately so the sheet exits from the release point.
+  dismiss: () => boolean;
+  enabled: () => boolean;
+}
+
 @Injectable({ providedIn: 'root' })
 export class MobileViewportService {
   private readonly document = inject(DOCUMENT);
 
-  keepSheetFieldVisible(panel: HTMLElement, content: HTMLElement): () => void {
+  keepSheetFieldVisible(panel: HTMLElement, content: HTMLElement, gesture?: SheetDismissGesture): () => void {
     const window = this.document.defaultView;
     if (!window) return () => {};
 
@@ -52,28 +58,80 @@ export class MobileViewportService {
       keyboardTop = bottom > 0 ? window.innerHeight - bottom : undefined;
       revealField();
     });
-    const stopBlockingScroll = window.matchMedia('(display-mode: standalone)').matches
-      ? this.blockSheetScrollThrough(panel, content)
-      : undefined;
+    const blockScrollThrough = window.matchMedia('(display-mode: standalone)').matches;
+    const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const stopTouchHandling = this.handleSheetTouches(panel, content, blockScrollThrough, reduceMotion, gesture);
     panel.addEventListener('focusin', revealField);
     return () => {
-      stopBlockingScroll?.();
+      stopTouchHandling();
       stopWatching();
       panel.removeEventListener('focusin', revealField);
     };
   }
 
-  private blockSheetScrollThrough(panel: HTMLElement, content: HTMLElement): () => void {
+  private handleSheetTouches(
+    panel: HTMLElement, content: HTMLElement, blockScrollThrough: boolean, reduceMotion: MediaQueryList,
+    gesture?: SheetDismissGesture,
+  ): () => void {
+    const surface = panel.querySelector<HTMLElement>('.mat-mdc-dialog-surface');
+    if (!blockScrollThrough && (!surface || !gesture)) return () => {};
+
+    const dismissDistance = 88;
     let previousTouch: Touch | undefined;
+    let pullStart: Touch | undefined;
+    let pulling = false;
+    let distance = 0;
+    let snapBack: Animation | undefined;
+
+    const finishPull = (released: boolean) => {
+      const offset = surface?.style.translate;
+      const shouldDismiss = pulling && released && distance >= dismissDistance && gesture?.enabled();
+      pullStart = undefined;
+      pulling = false;
+      distance = 0;
+      if (shouldDismiss && gesture?.dismiss()) return;
+      if (surface && offset) {
+        surface.style.removeProperty('translate');
+        if (!reduceMotion.matches) {
+          snapBack = surface.animate([{translate: offset}, {translate: '0 0'}], {
+            duration: 180, easing: 'ease-out',
+          });
+        }
+      }
+    };
 
     const onTouchStart = (event: TouchEvent) => {
+      finishPull(false);
       previousTouch = event.touches[0];
+      if (!surface || !gesture?.enabled() || event.touches.length !== 1 || !(event.target instanceof Element)) return;
+      if (!event.target.closest('input, textarea, [contenteditable]') &&
+        (!content.contains(event.target) || content.scrollTop <= 0)) {
+        pullStart = previousTouch;
+      }
     };
     const onTouchMove = (event: TouchEvent) => {
       const start = previousTouch;
       previousTouch = event.touches[0];
       if (!start || event.touches.length !== 1) return;
 
+      if (pullStart && surface) {
+        const x = Math.abs(previousTouch.clientX - pullStart.clientX);
+        const y = previousTouch.clientY - pullStart.clientY;
+        if (pulling || (y > x && event.cancelable)) {
+          if (event.cancelable) event.preventDefault();
+          pulling = true;
+          distance = Math.max(0, y);
+          if (!reduceMotion.matches) {
+            snapBack?.cancel();
+            surface.style.translate = `0 ${distance * 0.8}px`;
+          }
+          return;
+        }
+        // Once native scrolling takes over, let it finish before accepting a new pull.
+        if (!event.cancelable || Math.max(x, Math.abs(y)) >= 4) pullStart = undefined;
+      }
+
+      if (!blockScrollThrough) return;
       const deltaY = previousTouch.clientY - start.clientY;
       if (Math.abs(deltaY) <= Math.abs(previousTouch.clientX - start.clientX)) return;
 
@@ -81,13 +139,21 @@ export class MobileViewportService {
         (deltaY > 0 ? content.scrollTop > 0 : content.scrollTop + content.clientHeight < content.scrollHeight - 1);
       if (!canScroll && event.cancelable) event.preventDefault();
     };
+    const onTouchEnd = () => finishPull(true);
+    const onTouchCancel = () => finishPull(false);
 
     // Keep Safari from handing the gesture to the page without repositioning the document.
     panel.addEventListener('touchstart', onTouchStart, {passive: true});
     panel.addEventListener('touchmove', onTouchMove, {passive: false});
+    panel.addEventListener('touchend', onTouchEnd);
+    panel.addEventListener('touchcancel', onTouchCancel);
     return () => {
       panel.removeEventListener('touchstart', onTouchStart);
       panel.removeEventListener('touchmove', onTouchMove);
+      panel.removeEventListener('touchend', onTouchEnd);
+      panel.removeEventListener('touchcancel', onTouchCancel);
+      snapBack?.cancel();
+      surface?.style.removeProperty('translate');
     };
   }
 

@@ -2,6 +2,62 @@ import { TestBed } from '@angular/core/testing';
 import { MobileViewportService } from './mobile-viewport.service';
 
 describe('Mobile sheet keyboard scrolling', () => {
+  it('only dismisses on release after a deliberate downward pull from the top', () => {
+    const panel = document.createElement('div');
+    panel.innerHTML = '<div class="mat-mdc-dialog-surface"><mat-dialog-content><input></mat-dialog-content></div>';
+    const surface = panel.firstElementChild as HTMLElement;
+    const content = panel.querySelector<HTMLElement>('mat-dialog-content')!;
+    const field = content.querySelector('input')!;
+    const top = spyOnProperty(content, 'scrollTop').and.returnValue(0);
+    const dismiss = jasmine.createSpy('dismiss').and.returnValue(true);
+    const stop = TestBed.inject(MobileViewportService).keepSheetFieldVisible(panel, content, {
+      dismiss, enabled: () => true,
+    });
+    const touch = (type: string, y: number, x = 0, target: HTMLElement = content) => target.dispatchEvent(new TouchEvent(type, {
+      bubbles: true,
+      cancelable: true,
+      touches: type === 'touchstart' || type === 'touchmove'
+        ? [new Touch({identifier: 0, target, clientX: x, clientY: y})]
+        : [],
+    }));
+
+    try {
+      top.and.returnValue(50);
+      touch('touchstart', 100);
+      touch('touchmove', 150);
+      top.and.returnValue(0);
+      touch('touchmove', 220);
+      touch('touchend', 220);
+
+      touch('touchstart', 100, 0, field);
+      touch('touchmove', 220, 0, field);
+      touch('touchend', 220, 0, field);
+
+      touch('touchstart', 100);
+      touch('touchmove', 115, 60);
+      touch('touchmove', 220, 60);
+      touch('touchend', 220, 60);
+
+      touch('touchstart', 100);
+      expect(touch('touchmove', 150)).toBeFalse();
+      touch('touchend', 150);
+      expect(surface.style.translate).toBe('');
+
+      touch('touchstart', 100);
+      touch('touchmove', 220);
+      touch('touchcancel', 220);
+      expect(dismiss).not.toHaveBeenCalled();
+
+      touch('touchstart', 100);
+      expect(touch('touchmove', 220)).toBeFalse();
+      expect(dismiss).not.toHaveBeenCalled();
+      touch('touchend', 220);
+      expect(dismiss).toHaveBeenCalledOnceWith();
+    } finally {
+      stop();
+    }
+  });
+
   it('lets the standalone sheet scroll while blocking swipes that would reach the page', () => {
     spyOn(window, 'matchMedia').and.callThrough()
       .withArgs('(display-mode: standalone)').and.returnValue({matches: true} as MediaQueryList);

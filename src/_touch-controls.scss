@@ -61,12 +61,6 @@
   }
 }
 
-// Keep the sheet backdrop in place during the exit animation. CDK removes it with the overlay.
-.cdk-global-overlay-wrapper:has(> .app-touch-sheet > .mdc-dialog--closing) > .cdk-overlay-backdrop,
-.cdk-overlay-backdrop:has(+ .cdk-global-overlay-wrapper > .app-touch-sheet > .mdc-dialog--closing) {
-  opacity: 1;
-}
-
 .app-touch-sheet {
   --app-sheet-bottom-padding: max(1rem, env(safe-area-inset-bottom));
 
@@ -81,14 +75,15 @@
     state-layer-size: var(--app-touch-target),
   ));
 
-  .mat-mdc-dialog-inner-container {
-    transform-origin: bottom center;
-  }
-
   // Material removes the open class before adding the closing class on the next frame.
   .mat-mdc-dialog-container:not(.mdc-dialog--open, ._mat-animation-noopable) .mat-mdc-dialog-inner-container {
-    scale: 0.96;
-    transition: opacity 70ms ease-in, scale 70ms ease-in;
+    transition: opacity var(--mat-dialog-transition-duration, 240ms) ease-out;
+
+    @media (prefers-reduced-motion: no-preference) {
+      opacity: 1;
+      transform: translateY(100%);
+      transition: transform var(--mat-dialog-transition-duration, 240ms) ease-out;
+    }
   }
 
   .mat-mdc-dialog-surface {

@@ -71,8 +71,7 @@ export class MobileEntryService {
       ariaLabel: (data.entry ? 'Edit' : 'New') + (data.recurring ? ' recurring entry' : ' entry'),
       disableClose: true,
       closeOnNavigation: false,
-      enterAnimationDuration: 0,
-      exitAnimationDuration: 140,
+      exitAnimationDuration: 250,
     });
     if (data.entry && !data.recurring) {
       const { month, entry } = data;
