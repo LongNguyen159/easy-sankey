@@ -8,6 +8,7 @@ import { MobileLayoutService } from '../../services/mobile-layout.service';
 import { EntryType } from '../../components/models';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { DatePipe } from '@angular/common';
+import { By } from '@angular/platform-browser';
 import { provideRouter, Router } from '@angular/router';
 import { MAT_DIALOG_DATA, MatDialog, MatDialogRef } from '@angular/material/dialog';
 import { provideTestDatabase } from '../../testing/database';
@@ -181,6 +182,21 @@ describe('MainPageComponent', () => {
 
     expect(host.querySelector('app-mobile-sankey-overview')).not.toBeNull();
     expect(host.querySelector('app-sankey-chart')).toBeNull();
+    const distribution = host.querySelector('app-income-distribution-chart')!;
+    const overview = host.querySelector('app-mobile-sankey-overview')!;
+    expect(overview.compareDocumentPosition(distribution) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(distribution.querySelector('[aria-label="Chart type: Total bars"]')).not.toBeNull();
+
+    const barChart = fixture.debugElement.query(By.css('app-income-distribution-chart [echarts]'));
+    barChart.triggerEventHandler('chartClick', { seriesType: 'bar', data: { name: 'Groceries', value: 50 } });
+    fixture.detectChanges();
+    const barSheet = document.querySelector<HTMLElement>('app-sankey-breakdown-sheet')!;
+    expect(barSheet.querySelector('h2')?.textContent).toContain('Groceries');
+    const barSheetRef = TestBed.inject(MatDialog).openDialogs.at(-1)!;
+    const barSheetClosed = firstValueFrom(barSheetRef.afterClosed());
+    barSheetRef.close();
+    await barSheetClosed;
+
     const browse = () => {
       findButton('Browse groups').click();
       fixture.detectChanges();
@@ -327,7 +343,7 @@ describe('MainPageComponent', () => {
     await fixture.whenStable();
   });
 
-  it('shows bars for spending budgets and adds the radar chart at three', async () => {
+  it('shows spending budgets on desktop and compact Sankey, with a radar chart at three', async () => {
     await component.dataService.ready;
     const envelopes = [
       {id: 'revolut', name: 'Revolut spending', budget: 500, isGlobal: true},
@@ -359,5 +375,13 @@ describe('MainPageComponent', () => {
         expect(bars[2].value).toBe(1);
       }
     }
+
+    mobile.set(true);
+    await TestBed.inject(Router).navigateByUrl('/?view=sankey');
+    fixture.detectChanges();
+
+    const section: HTMLElement = fixture.nativeElement.querySelector('[aria-label="Budgets"]');
+    expect(section.querySelectorAll('progress').length).toBe(3);
+    expect(section.textContent).not.toContain('Unused budget');
   });
 });

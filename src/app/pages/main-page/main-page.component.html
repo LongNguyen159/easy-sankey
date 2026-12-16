@@ -116,7 +116,6 @@
             <app-mobile-sankey-overview [month]="entriesOfOneMonth" (entryClicked)="openChartEntry($event)"
                 (createEntry)="mobileEntries.add()" (fullChartRequested)="fullSankey.set(true)" />
           </section>
-          <mat-divider class="my-4!" [ngClass]="colorService.isDarkMode() ? 'border-gray-700!' : 'border-gray-300!'"></mat-divider>
         } @else {
           <section #sankeySection class="scroll-mt-24">
             <div class="flex w-full items-center justify-end gap-2 whitespace-nowrap">
@@ -160,32 +159,24 @@
           </section>
         }
 
+        @if (mobile()) {
+          <mat-divider class="my-4!" [ngClass]="colorService.isDarkMode() ? 'border-gray-700!' : 'border-gray-300!'"></mat-divider>
+          <ng-container [ngTemplateOutlet]="netIncomeDistribution" />
+          <mat-divider [ngClass]="colorService.isDarkMode() ? 'border-gray-700!' : 'border-gray-300!'"></mat-divider>
+        }
+
         <ng-container [ngTemplateOutlet]="monthlyBudgets" />
 
-        <mat-divider [class.mt-4!]="mobile()" [ngClass]="colorService.isDarkMode() ? 'border-gray-700!' : 'border-gray-300!'"></mat-divider>
-
-        <!-- NETTO CHART -->
-        <section>
-          <app-income-distribution-chart [compact]="mobile()" [treeMapData]="treeMapData" [showBreakdown]="true" [regularExpenseTree]="entriesOfOneMonth.regularExpenseTree" [pieChartData]="pieChartDataNetto" [chartTitle]="'Net Income Distribution'"
-            [totalIncome]="totalNetIncome" [totalExpenses]="totalExpenses" [savings]="entriesOfOneMonth.savings"
-          >
-            <button distribution-action mat-icon-button type="button" class="sm:hidden!"
-              aria-label="Did You Know?" (click)="dialogService.openDidYouKnowDialog()">
-              <mat-icon fontSet="material-symbols-outlined">lightbulb_2</mat-icon>
-            </button>
-            <button distribution-action mat-button type="button" (click)="dialogService.openDidYouKnowDialog()" class="max-sm:hidden!">
-              <mat-icon class="mr-1" fontSet="material-symbols-outlined">lightbulb_2</mat-icon>
-              <span>Did You Know?</span>
-            </button>
-
-          </app-income-distribution-chart>
-        </section>
+        @if (!mobile()) {
+          <mat-divider [ngClass]="colorService.isDarkMode() ? 'border-gray-700!' : 'border-gray-300!'"></mat-divider>
+          <ng-container [ngTemplateOutlet]="netIncomeDistribution" />
+        }
 
         @if (showGrossIncomePieChart) {
           <mat-divider [class.my-4!]="mobile()" [ngClass]="colorService.isDarkMode() ? 'border-gray-700!' : 'border-gray-300!'"></mat-divider>
           <section>
             <!-- BRUTTO CHART -->
-            <app-income-distribution-chart [compact]="mobile()" [treeMapData]="treeMapData" [pieChartData]="pieChartDataBrutto" [chartTitle]="'Total Gross Income Distribution'"
+            <app-income-distribution-chart [compact]="mobile()" [treeMapData]="treeMapData" [pieChartData]="pieChartDataBrutto" [month]="entriesOfOneMonth" (entryClicked)="openChartEntry($event)" [chartTitle]="'Total Gross Income Distribution'"
               [totalIncome]="totalGrossIncome"
             ></app-income-distribution-chart>
           </section>
@@ -196,6 +187,24 @@
   </div>
   }
 </div>
+
+<ng-template #netIncomeDistribution>
+  <section>
+    <app-income-distribution-chart [compact]="mobile()" [month]="entriesOfOneMonth" (entryClicked)="openChartEntry($event)" [treeMapData]="treeMapData" [showBreakdown]="true" [regularExpenseTree]="entriesOfOneMonth.regularExpenseTree" [pieChartData]="pieChartDataNetto" [chartTitle]="'Net Income Distribution'"
+      [totalIncome]="totalNetIncome" [totalExpenses]="totalExpenses" [savings]="entriesOfOneMonth.savings"
+    >
+      <button distribution-action mat-icon-button type="button" class="sm:hidden!"
+        aria-label="Did You Know?" (click)="dialogService.openDidYouKnowDialog()">
+        <mat-icon fontSet="material-symbols-outlined">lightbulb_2</mat-icon>
+      </button>
+      <button distribution-action mat-button type="button" (click)="dialogService.openDidYouKnowDialog()" class="max-sm:hidden!">
+        <mat-icon class="mr-1" fontSet="material-symbols-outlined">lightbulb_2</mat-icon>
+        <span>Did You Know?</span>
+      </button>
+
+    </app-income-distribution-chart>
+  </section>
+</ng-template>
 
 <ng-template #monthlyBudgets>
   @let mobileBudgetView = mobile() && showBudgets();

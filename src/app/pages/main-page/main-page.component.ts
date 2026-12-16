@@ -289,7 +289,7 @@ export class MainPageComponent extends BasePageComponent implements OnInit, OnCh
     const budgets = (month?.envelopes ?? []).map(envelope => ({...envelope,
       spent: month.sankeyData.nodes.find(node => node.envelopeId === envelope.id)?.spent ?? 0,
     }));
-    return this.mobile()
+    return this.mobile() && !this.showSankey()
       ? budgets.sort((a, b) => Number(b.spent > 0) - Number(a.spent > 0))
       : budgets.filter(envelope => envelope.spent > 0);
   });

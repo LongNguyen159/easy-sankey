@@ -1,6 +1,6 @@
 import { GlassSwitchBarDirective } from '../../../base-components/glass-switch-bar.directive';
-import { Component, effect, ElementRef, inject, Input, OnChanges, SimpleChanges, ViewChild, ChangeDetectionStrategy } from '@angular/core';
-import { BarSeriesOption, EChartsOption, color, format } from 'echarts';
+import { Component, computed, DestroyRef, effect, ElementRef, inject, input, Input, output, OnChanges, SimpleChanges, ViewChild, ChangeDetectionStrategy } from '@angular/core';
+import { BarSeriesOption, ECElementEvent, EChartsOption, color, format } from 'echarts';
 import { NgxEchartsDirective } from 'ngx-echarts';
 import { provideAppEcharts } from '../../../base-components/base-chart/echarts.provider';
 import { CommonModule, CurrencyPipe } from '@angular/common';
@@ -11,7 +11,14 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatMenuModule } from '@angular/material/menu';
 import { MatSlideToggleModule } from '@angular/material/slide-toggle';
 import { CurrencyService } from '../../../services/currency.service';
-import { PieData, SavingsMetrics, TreeNode } from '../../models';
+import { isCashOutflow, PieData, SavingsMetrics, SingleMonthData, TreeNode } from '../../models';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
+import { BreakpointObserver } from '@angular/cdk/layout';
+import { map } from 'rxjs';
+import type { MatDialogRef } from '@angular/material/dialog';
+import { MobileSheetService } from '../../../services/mobile-sheet.service';
+import { SankeyBreakdownSheetComponent, type SankeyBreakdownData } from '../mobile-sankey-overview/sankey-breakdown-sheet.component';
+import type { OverviewEntry } from '../mobile-sankey-overview/mobile-sankey-data';
 import { BaseChartComponent } from '../../../base-components/base-chart/base-chart.component';
 import { ScrollableChartLegendComponent, type ChartLegendItem } from '../../../base-components/base-chart/scrollable-chart-legend.component';
 import { TreemapChartComponent } from '../treemap-chart/treemap-chart.component';
@@ -34,7 +41,14 @@ export class IncomeDistributionChartComponent extends BaseChartComponent impleme
   @Input() treeMapData: TreeNode[] = []
   @Input() regularExpenseTree?: TreeNode[];
   @Input() savings?: SavingsMetrics;
+  readonly month = input<SingleMonthData>();
+  readonly entryClicked = output<string>();
   expenseDistribution = false;
+
+  private readonly sheets = inject(MobileSheetService);
+  private readonly sheetDestroyRef = inject(DestroyRef);
+  private breakdown?: MatDialogRef<SankeyBreakdownSheetComponent>;
+  private breakdownMonth?: string;
 
   get regularExpenses(): number {
     return this.regularExpenseTree?.reduce((total, node) => total + node.value, 0) ?? 0;
@@ -58,6 +72,9 @@ export class IncomeDistributionChartComponent extends BaseChartComponent impleme
   @Input() totalIncome: number = -1
 
   @Input() chartHeight: string = '70dvh'
+  private readonly phoneWidth = toSignal(inject(BreakpointObserver).observe('(width < 600px)')
+    .pipe(map(state => state.matches)), { requireSync: true });
+  protected readonly usePhoneBarLabels = computed(() => this.compact() && this.phoneWidth());
   protected readonly compactPlotHeight = 'max(16rem, 55dvh)';
 
   @ViewChild('chartContent') private chartContent?: ElementRef<HTMLElement>;
@@ -85,7 +102,7 @@ export class IncomeDistributionChartComponent extends BaseChartComponent impleme
     { id: 'treemap', label: 'Tree Map' },
     { id: 'sunburst', label: 'Sunburst' }
   ] as const;
-  chartView: DistributionView = 'pie';
+  chartView: DistributionView = 'totals';
   private lastBarView: 'totals' | 'stacked' = 'totals';
   private lastBreakdownView: 'treemap' | 'sunburst' = 'treemap';
   readonly hiddenBars = new Set<string>()
@@ -102,6 +119,65 @@ export class IncomeDistributionChartComponent extends BaseChartComponent impleme
     super()
     effect(() => {
       this.updateChart();
+    });
+    effect(() => {
+      if (!this.compact() || this.month()?.month !== this.breakdownMonth) this.breakdown?.close();
+    });
+    this.sheetDestroyRef.onDestroy(() => this.breakdown?.close());
+  }
+
+  protected openBarBreakdown(event: ECElementEvent): void {
+    if (!this.compact() || !this.month() || this.breakdown || event.seriesType !== 'bar') return;
+
+    const data = event.data as PieData & { categoryName?: string };
+    const nativeEvent = event.event?.event;
+    // Keep the tap-generated click from reaching the new sheet backdrop.
+    if (nativeEvent?.type === 'touchend') nativeEvent.preventDefault();
+
+    this.openBarCategory(data.categoryName ?? data.name);
+  }
+
+  private openBarCategory(name: string): void {
+    const month = this.month();
+    if (!this.compact() || !month || this.breakdown) return;
+
+    const bar = this.barLegend.find(item => item.name === name);
+    if (!bar) return;
+
+    const expensesOnly = this.expenseDistribution;
+    const group = computed(() => {
+      const current = this.month();
+      if (!current || current.month !== month.month) return undefined;
+
+      const tree = expensesOnly ? current.regularExpenseTree : current.treeMapData;
+      const node = tree?.find(item => item.name === name);
+      const entriesByName = new Map(current.rawInput.filter(entry => isCashOutflow(entry.type))
+        .map(entry => [entry.target, entry]));
+      const entries: OverviewEntry[] = [];
+
+      function collectEntries(item: TreeNode): void {
+        const entry = entriesByName.get(item.name);
+        const amount = item.value - item.children.reduce((sum, child) => sum + child.value, 0);
+        if (entry && amount !== 0) entries.push({ id: entry.id, label: entry.target, amount });
+        item.children.forEach(collectEntries);
+      }
+
+      if (node) collectEntries(node);
+      return {
+        id: name,
+        label: this.categoryService.label(name),
+        amount: node?.value ?? bar.value,
+        entries,
+      };
+    });
+
+    this.breakdownMonth = month.month;
+    this.breakdown = this.sheets.open<SankeyBreakdownSheetComponent, SankeyBreakdownData>(
+      SankeyBreakdownSheetComponent,
+      { data: { group, editEntry: id => this.entryClicked.emit(id), selectGroup: () => {} } },
+    );
+    this.breakdown.afterClosed().pipe(takeUntilDestroyed(this.sheetDestroyRef)).subscribe(() => {
+      this.breakdown = undefined;
     });
   }
 
@@ -268,11 +344,14 @@ export class IncomeDistributionChartComponent extends BaseChartComponent impleme
     this.visibleBarCount = visibleBars.length;
     const total = this.barLegend.reduce((sum, item) => sum + item.value, 0);
     const textColor = this.colorService.isDarkMode() ? this.colorService.darkTextPrimary : this.colorService.lightTextPrimary;
+    const labelsAboveBars = this.usePhoneBarLabels();
+    const barMaxWidth = labelsAboveBars ? 16 : 32;
     this.barOption = {
       ...this.getBaseChartOptions(total),
+      ...(this.compact() && this.month() ? { tooltip: { show: false } } : {}),
       legend: { show: false },
       grid: this.compact()
-        ? { top: 12, right: 8, bottom: 45, left: 8, containLabel: true }
+        ? { top: 12, right: 8, bottom: 45, left: 8, containLabel: !labelsAboveBars }
         : { top: 40, right: 35, bottom: 55, left: 16, containLabel: true },
       xAxis: {
         type: 'value',
@@ -285,24 +364,37 @@ export class IncomeDistributionChartComponent extends BaseChartComponent impleme
       yAxis: {
         type: 'category',
         inverse: true,
+        ...(labelsAboveBars ? {
+          axisLine: { show: false, onZero: false },
+          axisTick: { show: false },
+        } : {}),
         data: visibleBars.map(item => item.name),
         axisLabel: {
           color: textColor,
-          width: this.compact() ? 88 : 160,
-          overflow: 'truncate',
+          ...(labelsAboveBars ? {
+            inside: true,
+            hideOverlap: true,
+            align: 'left',
+            verticalAlign: 'bottom',
+            margin: 0,
+            padding: [0, 0, 12, 0],
+          } : {
+            width: this.compact() ? 88 : 160,
+            overflow: 'truncate',
+          }),
           formatter: name => this.categoryService.label(name)
         }
       },
-      series: this.chartView === 'stacked' ? this.getStackedSeries(visibleBars) : [{
+      series: this.chartView === 'stacked' ? this.getStackedSeries(visibleBars, barMaxWidth) : [{
         type: 'bar',
         data: visibleBars,
-        barMaxWidth: 32,
+        barMaxWidth,
         itemStyle: { borderRadius: 6 }
       }]
     };
   }
 
-  private getStackedSeries(bars: typeof this.barLegend): BarSeriesOption[] {
+  private getStackedSeries(bars: typeof this.barLegend, barMaxWidth: number): BarSeriesOption[] {
     const isDarkMode = this.colorService.isDarkMode();
     const separatorColor = isDarkMode
       ? this.colorService.darkBackgroundPrimary
@@ -333,7 +425,7 @@ export class IncomeDistributionChartComponent extends BaseChartComponent impleme
       type: 'bar',
       stack: 'entries',
       stackStrategy: 'all',
-      barMaxWidth: 32,
+      barMaxWidth,
       data: rows.map(row => row[index] ?? '-')
     }));
   }

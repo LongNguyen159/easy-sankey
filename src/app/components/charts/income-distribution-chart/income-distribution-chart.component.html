@@ -35,34 +35,33 @@
         </p>
     }
 </header>
-@if (savings; as summary) {
+@if (!compact() && savings; as summary) {
     @let currency = currencyService.getSelectedCurrency();
-    <dl class="gap-3 text-start tabular-nums"
-        [class]="compact()
-            ? 'mb-4 grid grid-cols-3 gap-y-3 px-2 wrap-anywhere [&_dd]:mt-1 [&_dt]:text-xs [&_dt]:opacity-70'
-            : 'my-4 flex flex-wrap justify-center [&>div]:max-w-full [&>div]:rounded-2xl [&>div]:bg-(--app-summary-card-background) [&>div]:p-4 [&_dt]:text-sm [&_dt]:font-medium'">
-        <div [class]="compact() ? 'col-span-full' : 'w-56'">
-            <dt [class]="compact() ? 'text-sm!' : ''">Total savings</dt>
-            <dd class="font-bold" [class]="compact() ? 'text-2xl leading-tight' : 'text-2xl'">
+    <dl class="my-4 flex flex-wrap justify-center gap-3 text-start tabular-nums
+        [&>div]:max-w-full [&>div]:rounded-2xl [&>div]:bg-(--app-summary-card-background)
+        [&>div]:p-4 [&_dt]:text-sm [&_dt]:font-medium">
+        <div class="w-56">
+            <dt>Total savings</dt>
+            <dd class="text-2xl font-bold">
                 <span data-sensitive-data>{{ summary.totalSavings | currency: currency }}</span>
             </dd>
         </div>
-        <div [class.w-40]="!compact()">
+        <div class="w-40">
             <dt>Savings rate</dt>
-            <dd class="font-medium" [class]="compact() ? 'text-sm' : 'text-base'">
+            <dd class="text-base font-medium">
                 <span data-sensitive-data>{{ summary.savingsRate === null ? '—' : (summary.savingsRate / 100 | percent: '1.0-1') }}</span>
             </dd>
-            @if (!compact() && summary.savingsRate !== null) {
+            @if (summary.savingsRate !== null) {
                 <dd class="text-xs opacity-75">Of net income</dd>
             }
         </div>
-        <div [class.w-40]="!compact()">
+        <div class="w-40">
             <dt>Invested</dt>
-            <dd class="font-medium" [class]="compact() ? 'text-sm' : 'text-base'"><span data-sensitive-data>{{ summary.investments | currency: currency }}</span></dd>
+            <dd class="text-base font-medium"><span data-sensitive-data>{{ summary.investments | currency: currency }}</span></dd>
         </div>
-        <div [class.w-40]="!compact()">
+        <div class="w-40">
             <dt>Cash surplus</dt>
-            <dd class="font-medium" [class]="compact() ? 'text-sm' : 'text-base'"><span data-sensitive-data>{{ (totalIncome - totalExpenses) | currency: currency }}</span></dd>
+            <dd class="text-base font-medium"><span data-sensitive-data>{{ (totalIncome - totalExpenses) | currency: currency }}</span></dd>
         </div>
     </dl>
 }
@@ -123,15 +122,14 @@
                 }
             </div>
         }
-        <div [class.overflow-y-auto]="compact()" [style.height]="compact() ? compactPlotHeight : null">
-            <div
-                echarts [initOpts]="chartInitOptions"
-                [options]="barOption"
-                [class.app-chart-touch-preview]="compactTouch"
-                [style.height]="compact() ? compactPlotHeight : chartHeight"
-                [style.min-height.px]="visibleBarCount * (compact() ? 24 : 28) + 80"
-            ></div>
-        </div>
+        <div
+            echarts [initOpts]="chartInitOptions"
+            [options]="barOption"
+            (chartClick)="openBarBreakdown($event)"
+            [class.app-chart-touch-preview]="compactTouch"
+            [style.height]="compact() ? compactPlotHeight : chartHeight"
+            [style.min-height.px]="compact() ? null : visibleBarCount * 28 + 80"
+        ></div>
         @if (compact()) {
             <app-scrollable-chart-legend class="h-[44px]" label="Bar chart categories" [sensitiveLabels]="true"
                 [legendItems]="barLegendItems" [selection]="barLegendSelection" (itemToggled)="toggleBar($event)" />

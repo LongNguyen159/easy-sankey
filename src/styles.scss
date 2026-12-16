@@ -389,6 +389,17 @@ app-navbar :is(button, a) {
   touch-action: pan-y;
 }
 
+// ECharts renders these axis and grid colors as SVG stroke attributes.
+html.dark-theme [echarts] svg {
+  :is([stroke='#dbdee4' i], [stroke='#e0e6f1' i]) {
+    stroke: #42434a;
+  }
+
+  [stroke='#b0b0b0' i] {
+    stroke: #686970;
+  }
+}
+
 .app-chart-tooltip-action {
   display: block;
   width: 100%;

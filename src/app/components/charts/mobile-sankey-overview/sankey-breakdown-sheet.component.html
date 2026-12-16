@@ -24,13 +24,13 @@
       <ng-container *ngTemplateOutlet="entries; context: { $implicit: rows }" />
     }
     @for (child of group.groups; track child.id) {
-      <details>
-        <summary class="flow-row">
+      <mat-expansion-panel class="flow-section" hideToggle>
+        <mat-expansion-panel-header class="flow-row" collapsedHeight="auto" expandedHeight="auto">
           <span class="row-label" data-sensitive-data>{{ child.label }}</span>
           <strong data-sensitive-data>{{ child.amount | currency: unit }}</strong>
-        </summary>
+        </mat-expansion-panel-header>
         <ng-container *ngTemplateOutlet="entries; context: { $implicit: child.entries, nested: true }" />
-      </details>
+      </mat-expansion-panel>
     }
   } @else if (groups) {
     <ul class="flow-entries">

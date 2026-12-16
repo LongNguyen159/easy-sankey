@@ -3,6 +3,7 @@ import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/c
 import type { Signal } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MAT_DIALOG_DATA, MatDialogModule } from '@angular/material/dialog';
+import { MatExpansionModule } from '@angular/material/expansion';
 import { MatIconModule } from '@angular/material/icon';
 import { CurrencyService } from '../../../services/currency.service';
 import type { OverviewGroup } from './mobile-sankey-data';
@@ -18,7 +19,7 @@ const byAmount = (a: { amount: number }, b: { amount: number }) => b.amount - a.
 
 @Component({
   selector: 'app-sankey-breakdown-sheet',
-  imports: [CurrencyPipe, NgTemplateOutlet, MatButtonModule, MatDialogModule, MatIconModule],
+  imports: [CurrencyPipe, NgTemplateOutlet, MatButtonModule, MatDialogModule, MatExpansionModule, MatIconModule],
   templateUrl: './sankey-breakdown-sheet.component.html',
   styleUrl: './sankey-breakdown-sheet.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
