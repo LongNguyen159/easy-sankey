@@ -46,6 +46,11 @@ $light-theme: mat.define-theme((
 ));
 
 /* Global Styles */
+// Apply to nested scroll containers as well as the page viewport.
+:where(*) {
+  touch-action: pan-x pan-y;
+}
+
 html, body {
   height: 100%;
   margin: 0;
@@ -362,7 +367,7 @@ app-navbar :is(button, a) {
 }
 
 .app-chart-touch-preview {
-  touch-action: pan-y pinch-zoom;
+  touch-action: pan-y;
 }
 
 .app-chart-tooltip-action {
