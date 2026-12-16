@@ -46,6 +46,16 @@ $light-theme: mat.define-theme((
 ));
 
 /* Global Styles */
+.app-mobile-layout .app-compact-page-padding {
+  --compact-page-gutter: clamp(
+    var(--compact-page-min-gutter, 1rem),
+    calc(var(--compact-page-min-gutter, 1rem) + (100% - 40rem) / 8),
+    4rem
+  );
+  padding-left: max(var(--compact-page-gutter), env(safe-area-inset-left));
+  padding-right: max(var(--compact-page-gutter), env(safe-area-inset-right));
+}
+
 // Apply to nested scroll containers as well as the page viewport.
 :where(*) {
   touch-action: pan-x pan-y;

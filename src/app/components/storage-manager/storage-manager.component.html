@@ -65,7 +65,7 @@
   <ng-container [ngTemplateOutlet]="navbar" [ngTemplateOutletContext]="{ $implicit: periodSummary, periodDates, timeframeSelector, hasPeriod: !!(startMonth && endMonth) }"></ng-container>
 }
 
-<div [class.finance-compact]="compact()"
+<div class="app-compact-page-padding" [class.finance-compact]="compact()"
   [class]="compact() ? '' : navbarTemplate() ? 'p-8' : 'p-4'">
   @if (!navbarTemplate()) {
     <div class="flex flex-wrap items-baseline gap-x-4">

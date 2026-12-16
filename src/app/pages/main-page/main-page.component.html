@@ -9,14 +9,14 @@
     }
   </app-navbar>
   @if (mobile() && showBudgets()) {
-    <main class="mobile-home mobile-budget-view" animate.enter="mobile-home-enter" (animate.leave)="hideLeavingMobileView($event)">
+    <main class="mobile-home mobile-budget-view app-compact-page-padding" animate.enter="mobile-home-enter" (animate.leave)="hideLeavingMobileView($event)">
       <app-month-picker #mobilePicker class="mobile-month-picker" (monthSelected)="onMonthChanges($event)" [highlightedMonths]="highlightMonths()" />
       @if (entriesOfOneMonth?.month) {
         <ng-container [ngTemplateOutlet]="monthlyBudgets" />
       }
     </main>
   } @else if (mobile() && !showSankey()) {
-    <main class="mobile-home mobile-overview" animate.enter="mobile-home-enter" (animate.leave)="hideLeavingMobileView($event)">
+    <main class="mobile-home mobile-overview app-compact-page-padding" animate.enter="mobile-home-enter" (animate.leave)="hideLeavingMobileView($event)">
       <app-month-picker #mobilePicker class="mobile-month-picker" (monthSelected)="onMonthChanges($event)" [highlightedMonths]="highlightMonths()" />
       @if (entriesOfOneMonth?.month ? entriesOfOneMonth : undefined; as month) {
         @let currency = currencyService.getSelectedCurrency();
@@ -107,7 +107,7 @@
       <app-month-picker #mobilePicker class="mobile-month-picker app-glass" (monthSelected)="onMonthChanges($event)" [highlightedMonths]="highlightMonths()" />
     </div>
   }
-  <div class="p-4 pt-0">
+  <div class="p-4 pt-0 app-compact-page-padding">
     <div [ngClass]="isVerticalLayout ? 'flex flex-col p-4' : 'grid grid-cols-2 gap-8 p-4'">
       <!-- CHART SECTION -->
       <div class="flex flex-col gap-8">

@@ -45,10 +45,8 @@
     display: flex !important;
 }
 app-storage-manager .finance-compact {
-    --finance-compact-gutter: clamp(0.625rem, calc(0.625rem + (100% - 40rem) / 8), 4rem);
+    --compact-page-min-gutter: 0.625rem;
     padding-block: 1rem;
-    padding-left: max(var(--finance-compact-gutter), env(safe-area-inset-left));
-    padding-right: max(var(--finance-compact-gutter), env(safe-area-inset-right));
 
     .finance-trend-mode mat-button-toggle-group {
         max-width: 100%;
