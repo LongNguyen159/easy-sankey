@@ -179,6 +179,10 @@ app-input-list .entry-sticky-header {
   background-color: var(--mat-menu-container-color, var(--mat-sys-surface-container, Canvas));
   color: var(--mat-menu-item-label-text-color, var(--mat-sys-on-surface, CanvasText));
   box-shadow: var(--mat-menu-container-elevation-shadow, var(--mat-sys-level2));
+
+  mat-divider {
+    margin-block: 4px;
+  }
 }
 
 app-input-list .entry-sections-scroll { overscroll-behavior-x: contain; }
