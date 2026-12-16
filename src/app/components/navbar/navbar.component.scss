@@ -322,7 +322,7 @@
         grid-template-areas: "start month end" "center center center";
         grid-template-rows: minmax(var(--navbar-row-height), auto) auto;
         row-gap: 0;
-        padding-block: var(--app-navbar-compact-padding, 0);
+        padding-block: 0.375rem;
         padding-inline: max(0.75rem, env(safe-area-inset-left), env(safe-area-inset-right));
     }
 

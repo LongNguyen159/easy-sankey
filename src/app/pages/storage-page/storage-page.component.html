@@ -1,5 +1,5 @@
 <ng-template #navbar let-summary let-periodDates="periodDates" let-hasPeriod="hasPeriod" let-timeframeSelector="timeframeSelector">
-  <app-navbar class="app-navbar-inline-center [--app-navbar-compact-padding:0.375rem]"
+  <app-navbar class="app-navbar-inline-center"
     [backLink]="RoutePath.MainPage" backLabel="Main" [showLogo]="false">
     <div class="app-navbar-center-switch">
       <div class="app-navbar-center-expanded">
@@ -21,7 +21,7 @@
 </ng-template>
 
 @if (data.historyLoading() || data.historyLoadFailed()) {
-  <app-navbar class="[--app-navbar-compact-padding:0.375rem]" [backLink]="RoutePath.MainPage" backLabel="Main" [showLogo]="false" [showMobileCenter]="false"></app-navbar>
+  <app-navbar [backLink]="RoutePath.MainPage" backLabel="Main" [showLogo]="false" [showMobileCenter]="false"></app-navbar>
   <div class="p-4" role="status">
     @if (data.historyLoadFailed()) {
       <p>Could not load month history.</p>
