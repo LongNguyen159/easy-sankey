@@ -173,7 +173,7 @@
       }
       @for (group of entryGroups; track group.id) {
         <section class="entry-category-section">
-          <div class="entry-sticky-header material-background-dialog-custom">
+          <div class="entry-sticky-header">
             <h3 class="category-section-title">
               <button matRipple type="button" class="category-section-heading" (click)="toggleGroup(group.id)"
                 [attr.aria-expanded]="!collapsedGroups.has(group.id)">
@@ -216,7 +216,7 @@
 
       <mat-divider class="my-6!"></mat-divider>
       <section>
-        <div class="entry-sticky-header material-background-dialog-custom">
+        <div class="entry-sticky-header">
           <div class="flex min-w-0 items-center">
             <button mat-icon-button type="button" class="mr-2" aria-label="Variable Costs"
               [attr.aria-expanded]="isVariableCostsExpanded || isSearching" (click)="isVariableCostsExpanded = !isVariableCostsExpanded">
@@ -549,7 +549,7 @@
       <table class="w-full border-collapse
                     [&_:is(th,td)]:[border-block-end-width:1px] [&_:is(th,td)]:border-(--app-list-divider)
                     [&_:is(th,td)]:p-2.5 [&_:is(th,td)]:text-start
-                    [&_thead_th]:bg-(--mat-sys-surface-container)
+                    [&_thead_th]:bg-(--app-surface-container)
                     [&_.entry-duplicate-difference]:bg-[light-dark(#155aac1f,#a5cbff24)]"
              aria-label="Duplicate entries">
         <thead>

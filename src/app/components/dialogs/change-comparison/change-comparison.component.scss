@@ -23,7 +23,7 @@
     }
 
     &:hover {
-      background: var(--mat-sys-surface-container);
+      background: var(--app-surface-container);
     }
 
     &:focus-visible {
@@ -75,7 +75,7 @@
 
   thead th {
     color: var(--mat-sys-on-surface-variant);
-    background: var(--mat-sys-surface-container);
+    background: var(--app-surface-container);
     font-weight: 600;
   }
 }

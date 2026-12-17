@@ -781,8 +781,8 @@ html:has(.app-mobile-tab-bar) {
         z-index: -1;
         border-radius: inherit;
         clip-path: inset(0 round 9999px);
-        -webkit-backdrop-filter: blur(var(--app-glass-pill-blur)) saturate(165%);
-        backdrop-filter: blur(var(--app-glass-pill-blur)) saturate(165%);
+        -webkit-backdrop-filter: blur(var(--app-glass-pill-blur)) saturate(var(--app-glass-pill-saturation));
+        backdrop-filter: blur(var(--app-glass-pill-blur)) saturate(var(--app-glass-pill-saturation));
         pointer-events: none;
     }
 }

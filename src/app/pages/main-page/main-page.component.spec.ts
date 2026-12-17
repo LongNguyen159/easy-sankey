@@ -15,6 +15,7 @@ import { provideTestDatabase } from '../../testing/database';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { MainPageComponent } from './main-page.component';
+import { MainPageDialogComponent } from '../../components/dialogs/main-page-dialog/main-page-dialog.component';
 
 describe('MainPageComponent', () => {
   let component: MainPageComponent;
@@ -123,7 +124,7 @@ describe('MainPageComponent', () => {
     expect(component.entriesOfOneMonth.rawInput).toEqual([jasmine.objectContaining(groceries)]);
   });
 
-  it('scrolls to an entry revealed from its sheet while the mobile list is collapsed', async () => {
+  it('closes stacked dialogs and sheets before revealing an entry in the collapsed mobile list', async () => {
     mobile.set(true);
     const data = component.dataService;
     const month = '2000-01';
@@ -140,14 +141,23 @@ describe('MainPageComponent', () => {
     const target = '[data-entry-id="expense-29"]';
     expect(host.querySelector(target)).toBeNull();
 
-    await TestBed.inject(MobileEntryService).edit(month, 'expense-29');
+    const dialog = TestBed.inject(MatDialog);
+    const details = dialog.open(MainPageDialogComponent, { data: { monthData: component.entriesOfOneMonth } });
+    details.componentRef!.changeDetectorRef.detectChanges();
+    const editEntries = Array.from(document.querySelectorAll<HTMLButtonElement>('app-main-page-dialog button'))
+      .find(button => button.textContent?.trim() === 'Edit entries')!;
+    editEntries.click();
+    await fixture.whenStable();
+    const edit = spyOn(TestBed.inject(MobileEntryService), 'edit').and.callThrough();
+    document.querySelector<HTMLButtonElement>(`app-mobile-entry-list-sheet ${target} .entry-edit`)!.click();
+    await edit.calls.mostRecent().returnValue;
     fixture.detectChanges();
     await fixture.whenStable();
     const sheet = document.querySelector<HTMLElement>('app-mobile-entry-sheet')!;
     const reveal = Array.from(sheet.querySelectorAll('button'))
       .find(button => button.textContent?.includes('Reveal in list'))!;
     window.scrollTo({ top: 0, behavior: 'instant' });
-    const closed = firstValueFrom(TestBed.inject(MatDialog).getDialogById('mobile-entry')!.afterClosed());
+    const closed = firstValueFrom(dialog.getDialogById('mobile-entry')!.afterClosed());
     reveal.click();
     await closed;
     await fixture.whenStable();
@@ -157,6 +167,7 @@ describe('MainPageComponent', () => {
     });
     fixture.detectChanges();
 
+    expect(dialog.openDialogs).toEqual([]);
     expect(window.scrollY).toBeGreaterThan(0);
     expect(host.querySelector('button[aria-expanded="true"]')?.textContent).toContain('Show less');
     const row = host.querySelector<HTMLElement>(target)!;

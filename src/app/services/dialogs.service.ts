@@ -95,7 +95,7 @@ export class DialogsService {
       return this.dialog.open<InputListDialogComponent, InputListDialogData, InputListDialogResult>(InputListDialogComponent, {
           data: { ...data, initialEntryId: entryId },
           autoFocus: entryId ? false : 'first-tabbable',
-          panelClass: 'app-entry-editor-panel',
+          panelClass: ['app-entry-editor-panel', 'app-opaque-dialog'],
           // exitAnimationDuration: 0,
           width: '75rem',
           height: '83dvh',

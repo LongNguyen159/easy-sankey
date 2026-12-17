@@ -24,11 +24,14 @@ defineItemSliding();
     }
 
     :host-context(.mat-mdc-dialog-surface) {
-      --app-swipe-row-surface: var(--app-swipe-list-surface, var(--mat-dialog-container-color, var(--mat-sys-surface-container-high, Canvas)));
+      --app-swipe-row-surface: var(--app-swipe-list-surface, transparent);
+    }
+
+    :host-context(.mat-mdc-dialog-surface) .item-sliding-active-slide ion-item {
+      --app-swipe-row-surface: Canvas;
     }
 
     ion-item {
-      /* Keep the item opaque before it slides so Delete is only visible in the exposed area. */
       --background: color-mix(
         in srgb,
         var(--app-swipe-row-tint-color, var(--mat-sys-primary, CanvasText)) var(--app-swipe-row-tint, 0%),

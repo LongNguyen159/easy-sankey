@@ -2,6 +2,7 @@ import { DestroyRef, inject, Injectable, signal } from '@angular/core';
 import { MatDialog } from '@angular/material/dialog';
 import { MobileEntrySheetComponent, type MobileEntrySheetData, type RecurringEntrySheetOptions } from '../components/dialogs/mobile-entry-sheet/mobile-entry-sheet.component';
 import { Router } from '@angular/router';
+import { firstValueFrom } from 'rxjs';
 import { RoutePath, type UserDefinedLink } from '../components/models';
 import { formatDateToYYYYMM } from '../utils/utils';
 import { DataService } from './data.service';
@@ -51,6 +52,8 @@ export class MobileEntryService {
 
   private async revealInList(month: string, id: string): Promise<void> {
     try {
+      this.dialog.closeAll();
+      await firstValueFrom(this.dialog.afterAllClosed);
       if (month !== formatDateToYYYYMM(this.data.selectedActiveDate)) await this.data.selectMonth(month);
       if (this.router.url !== RoutePath.MainPage && !await this.router.navigateByUrl(RoutePath.MainPage)) return;
       if (!this.destroyRef.destroyed) this.listReveal.set({ month, id });

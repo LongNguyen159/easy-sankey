@@ -44,8 +44,9 @@ mat-form-field {
 
 
 .material-background-dialog-custom {
-  background-color: var(--mat-dialog-container-color, var(--mat-app-surface, white)) !important;
+  background-color: transparent !important;
 }
+
 mat-card {
   box-shadow: none !important;
 }
@@ -127,6 +128,7 @@ app-input-list .entry-sticky-header {
   grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
   align-items: center;
   padding-block-end: 8px;
+  background-color: var(--app-opaque-dialog-background, transparent);
 
   .category-section-title,
   .category-section-heading {
@@ -168,6 +170,22 @@ app-input-list .entry-sticky-header {
   }
 
   @container scroll-state(stuck: top) {
+    &::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      z-index: -1;
+      pointer-events: none;
+      -webkit-backdrop-filter: var(--app-sticky-backdrop-filter, blur(var(--app-overlay-blur)));
+      backdrop-filter: var(--app-sticky-backdrop-filter, blur(var(--app-overlay-blur)));
+
+      @media (prefers-reduced-transparency: reduce) {
+        background-color: Canvas;
+        -webkit-backdrop-filter: none;
+        backdrop-filter: none;
+      }
+    }
+
     &::after { opacity: 1; }
   }
 }

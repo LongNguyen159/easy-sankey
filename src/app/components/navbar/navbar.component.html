@@ -186,24 +186,24 @@
     <div class="app-mobile-tab-bar-anchor">
         <nav class="app-mobile-tab-bar app-glass" aria-label="Mobile navigation"
              (mousedown)="preventNavbarPointerFocus($event)" (keydown)="navbarPointerInteraction = false">
-            <a mat-icon-button [routerLink]="RoutePath.MainPage" aria-label="Home"
+            <a mat-icon-button [disableRipple]="true" [routerLink]="RoutePath.MainPage" aria-label="Home"
                routerLinkActive="mobile-tab-active" ariaCurrentWhenActive="page" [routerLinkActiveOptions]="{exact: true}">
                 <mat-icon fontSet="material-symbols-outlined">home</mat-icon>
             </a>
-            <button #mobileSearchButton mat-icon-button type="button" aria-label="Search all entries"
+            <button #mobileSearchButton mat-icon-button [disableRipple]="true" type="button" aria-label="Search all entries"
                     aria-haspopup="dialog" (click)="openMobileSearch($event.detail === 0)">
                 <mat-icon fontSet="material-symbols-outlined">search</mat-icon>
             </button>
-            <button mat-icon-button type="button" class="mobile-add-entry"
+            <button mat-icon-button [disableRipple]="true" type="button" class="mobile-add-entry"
                     aria-label="Add entry" aria-haspopup="dialog" (click)="mobileEntries.add()">
                 <mat-icon fontSet="material-symbols-outlined">add</mat-icon>
             </button>
-            <a mat-icon-button class="mobile-tab-budgets" [routerLink]="RoutePath.MainPage" [queryParams]="{ view: 'budgets' }"
+            <a mat-icon-button [disableRipple]="true" class="mobile-tab-budgets" [routerLink]="RoutePath.MainPage" [queryParams]="{ view: 'budgets' }"
                aria-label="Budgets" routerLinkActive="mobile-tab-active" ariaCurrentWhenActive="page"
                [routerLinkActiveOptions]="{exact: true}">
                 <mat-icon fontSet="material-symbols-outlined">savings</mat-icon>
             </a>
-            <button mat-icon-button type="button" class="mobile-menu-toggle"
+            <button mat-icon-button [disableRipple]="true" type="button" class="mobile-menu-toggle"
                     #mobileMenuTrigger="matMenuTrigger" [matMenuTriggerFor]="mobileNavigation"
                     [matMenuTriggerRestoreFocus]="!navbarPointerInteraction"
                     (pointerdown)="navbarPointerInteraction = true"

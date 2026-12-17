@@ -88,20 +88,7 @@
 
   .mat-mdc-dialog-surface {
     border-radius: var(--app-radius-large) var(--app-radius-large) 0 0;
-    background-color: Canvas;
     transform: none;
-
-    @supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-      background-color: color-mix(in srgb, Canvas 88%, transparent);
-      -webkit-backdrop-filter: blur(24px) saturate(150%);
-      backdrop-filter: blur(24px) saturate(150%);
-    }
-
-    @media (prefers-reduced-transparency: reduce) {
-      background-color: Canvas;
-      -webkit-backdrop-filter: none;
-      backdrop-filter: none;
-    }
   }
 
   // Keep the focus target at its resting position until Material starts the entrance.
@@ -223,15 +210,16 @@
 }
 
 .cdk-overlay-pane:has(> mat-dialog-container > .app-floating-dialog-close) {
-  --app-floating-dialog-close-size: 4rem;
+  --app-dialog-height-limit: 90dvh;
+  --app-floating-dialog-close-size: 3.8rem;
   --app-floating-dialog-close-gap: 0.625rem;
   --app-floating-dialog-close-space: calc(var(--app-floating-dialog-close-size) + var(--app-floating-dialog-close-gap));
   --app-floating-dialog-top-inset: max(var(--app-dialog-vertical-inset, 0px), calc(env(safe-area-inset-top, 0px) + 0.75rem));
   --app-floating-dialog-bottom-inset: max(var(--app-dialog-vertical-inset, 0px), calc(env(safe-area-inset-bottom, 0px) + 0.75rem));
   --app-floating-dialog-max-height: calc(
-    100dvh - var(--app-floating-dialog-top-inset) - var(--app-floating-dialog-bottom-inset) - var(--app-floating-dialog-close-space)
+    100dvh - var(--app-floating-dialog-top-inset) - var(--app-floating-dialog-bottom-inset)
   );
-  margin-block: var(--app-floating-dialog-top-inset) calc(var(--app-floating-dialog-bottom-inset) + var(--app-floating-dialog-close-space));
+  margin-block: var(--app-floating-dialog-top-inset) var(--app-floating-dialog-bottom-inset);
   max-height: var(--app-floating-dialog-max-height);
   pointer-events: none;
 
@@ -245,34 +233,44 @@
     display: none;
   }
 
+  // Give the last item enough room to scroll clear of the floating button.
+  :is(.mat-mdc-dialog-content:not(:has(.entry-sections-scroll)), .entry-sections-scroll) {
+    padding-block-end: calc(var(--app-floating-dialog-close-space) + var(--app-floating-dialog-close-gap));
+    scroll-padding-block-end: calc(var(--app-floating-dialog-close-space) + var(--app-floating-dialog-close-gap));
+  }
+
   > mat-dialog-container > .app-floating-dialog-close {
     position: absolute;
-    top: calc(100% + var(--app-floating-dialog-close-gap));
+    inset-block-end: var(--app-floating-dialog-close-gap);
     left: 50%;
+    z-index: 1;
     transform: translateX(-50%);
 
     > button.app-glass {
-      --app-glass-pill-opacity: 80%;
+      --app-glass-pill-opacity: 60%;
       --app-glass-pill-blur: 10px;
 
       @include mat.icon-button-overrides((
         state-layer-size: var(--app-floating-dialog-close-size),
       ));
+
+      html:not(.dark-theme) & {
+        --app-glass-tint: rgb(255 255 255 / var(--app-glass-pill-opacity));
+        --app-glass-shadow: 0 0 0 1px rgb(0 0 0 / 8%), 0 2px 6px rgb(0 0 0 / 18%);
+      }
     }
   }
 
-  @media (prefers-reduced-motion: no-preference) {
-    > mat-dialog-container:not(._mat-animation-noopable) > .app-floating-dialog-close > button {
+  > mat-dialog-container:not(._mat-animation-noopable) > .app-floating-dialog-close > button {
+    opacity: 0;
+    transition: opacity var(--mat-dialog-transition-duration, 150ms) ease;
+  }
+
+  > mat-dialog-container.mdc-dialog--open:not(._mat-animation-noopable) > .app-floating-dialog-close > button {
+    opacity: 1;
+
+    @starting-style {
       opacity: 0;
-      transition: opacity var(--mat-dialog-transition-duration, 150ms) ease;
-    }
-
-    > mat-dialog-container.mdc-dialog--open:not(._mat-animation-noopable) > .app-floating-dialog-close > button {
-      opacity: 1;
-
-      @starting-style {
-        opacity: 0;
-      }
     }
   }
 }

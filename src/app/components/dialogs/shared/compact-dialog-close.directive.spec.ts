@@ -17,7 +17,7 @@ import { CompactDialogCloseDirective } from './compact-dialog-close.directive';
 class ExampleDialog {}
 
 describe('CompactDialogCloseDirective', () => {
-  it('adds a Material dismiss control outside the surface on compact and preserves its close result', async () => {
+  it('adds a floating Material dismiss control on compact and preserves its close result', async () => {
     const compact = signal(false);
     TestBed.configureTestingModule({
       providers: [{ provide: MobileLayoutService, useValue: { active: compact } }],

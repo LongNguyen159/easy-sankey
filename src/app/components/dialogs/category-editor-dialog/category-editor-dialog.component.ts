@@ -16,6 +16,7 @@ import { CATEGORY_ICON_GROUPS } from './category-icon-groups';
 // cspell:words fastfood horiz icecream
 
 export const CATEGORY_EDITOR_DIALOG_SIZE = {
+  panelClass: 'app-opaque-dialog',
   width: '850px',
   maxWidth: 'calc(100dvw - 24px)',
   maxHeight: '85dvh',

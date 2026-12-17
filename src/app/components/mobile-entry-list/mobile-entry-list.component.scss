@@ -2,6 +2,10 @@
     --app-swipe-list-surface: var(--app-page-background, Canvas);
 }
 
+:host-context(.mat-mdc-dialog-surface) {
+    --app-swipe-list-surface: transparent;
+}
+
 :host(:not(.mobile-entry-list-revealing)) .mobile-entry-enter {
     animation: mobile-entry-expand 240ms var(--mobile-motion-ease) both;
 }
