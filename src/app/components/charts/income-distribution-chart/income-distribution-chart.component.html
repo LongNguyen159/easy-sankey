@@ -30,7 +30,7 @@
     }
     
     @if (chartDescription || !compact()) {
-        <p class="text-sm italic" [ngClass]="colorService.isDarkMode() ? 'text-neutral-400' : 'text-neutral-500'">
+        <p class="text-sm italic text-muted">
             <span data-sensitive-data>{{ chartDescription }}</span>
         </p>
     }
@@ -38,7 +38,7 @@
 @if (!compact() && savings; as summary) {
     @let currency = currencyService.getSelectedCurrency();
     <dl class="my-4 flex flex-wrap justify-center gap-3 text-start tabular-nums
-        [&>div]:max-w-full [&>div]:rounded-2xl [&>div]:bg-(--app-summary-card-background)
+        [&>div]:max-w-full [&>div]:rounded-(--app-radius) [&>div]:bg-(--app-card-background)
         [&>div]:p-4 [&_dt]:text-sm [&_dt]:font-medium">
         <div class="w-56">
             <dt>Total savings</dt>

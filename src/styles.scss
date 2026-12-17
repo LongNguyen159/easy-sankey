@@ -15,8 +15,7 @@
   --app-snackbar-blur: 6px;
   --app-navbar-opacity: 70%;
   --app-navbar-blur: 0.2rem;
-  --app-glass-pill-opacity-light: 24%;
-  --app-glass-pill-opacity-dark: 24%;
+  --app-glass-pill-opacity: 24%;
   --app-glass-pill-blur: 6px;
 }
 
@@ -76,6 +75,24 @@ html, body {
 // Keep the entry editor opaque while Material animates its scale.
 .app-entry-editor-panel .mdc-dialog--opening .mat-mdc-dialog-inner-container {
   transition: none;
+}
+
+/* Shared content colors */
+:root {
+  --text-muted: light-dark(#686868, #aaa);
+  --app-list-divider: color-mix(in srgb, CanvasText 12%, transparent);
+  // Keep the compact budget palette across all layouts.
+  --app-budget-under: color-mix(in srgb, light-dark(#34c759, #30d158) 76%, color-mix(in srgb, CanvasText 5%, Canvas));
+  --app-budget-at-limit: color-mix(in srgb, light-dark(#ffcc00, #ffd600) 76%, color-mix(in srgb, CanvasText 5%, Canvas));
+  --app-budget-over: color-mix(in srgb, light-dark(#ff383c, #ff4245) 76%, color-mix(in srgb, CanvasText 5%, Canvas));
+  --app-budget-over-text: light-dark(#b8152b, #ff8191);
+  --app-budget-track: color-mix(in srgb, CanvasText 12%, Canvas);
+
+  @media (prefers-contrast: more) {
+    --app-budget-under: light-dark(#008932, #4ad968);
+    --app-budget-at-limit: light-dark(#a16a00, #fedf43);
+    --app-budget-over: light-dark(#e9152d, #ff6165);
+  }
 }
 
 /* Typography */
@@ -142,12 +159,9 @@ html, body, h1, h2, h3, h4, h5, h6, p, span, button, input, textarea, select, a,
   --app-surface-container: #{mat.get-theme-color($theme, surface-container)};
   $selection-tone: if(sass(mat.get-theme-type($theme) == dark): 40; else: 80);
   --app-menu-selection-background: #{mat.get-theme-color($theme, secondary, $selection-tone)};
+  --app-surface-container-highest: #{mat.get-theme-color($theme, surface-container-highest)};
 
-  --app-summary-card-background: #{if(sass(mat.get-theme-type($theme) == dark): #353535; else: mat.get-theme-color($theme, surface-container))};
-  --app-budget-progress-fill: #{if(sass(mat.get-theme-type($theme) == light): #749bc7; else: mat.get-theme-color($theme, primary))};
-  --app-budget-progress-under: #{if(sass(mat.get-theme-type($theme) == dark): #b0ebc5; else: #67ad5b)};
-  --app-budget-progress-green-pill-strength: #{if(sass(mat.get-theme-type($theme) == dark): 38%; else: 22%)};
-  --app-budget-progress-over-fill: #{if(sass(mat.get-theme-type($theme) == light): rgb(198, 115, 120); else: mat.get-theme-color($theme, error))};
+  --app-card-background: #{if(sass(mat.get-theme-type($theme) == dark): #353535; else: mat.get-theme-color($theme, surface-container))};
 
   @include mat.menu-overrides((
     container-color: var(--app-overlay-background),
@@ -174,7 +188,11 @@ html, body, h1, h2, h3, h4, h5, h6, p, span, button, input, textarea, select, a,
     calendar-container-touch-shape: var(--app-radius-large),
   ));
   @include mat.dialog-overrides((container-shape: var(--app-radius-large)));
+  @include mat.divider-overrides((color: var(--app-list-divider)));
   @include mat.card-overrides((
+    elevated-container-color: var(--app-card-background),
+    filled-container-color: var(--app-card-background),
+    outlined-container-color: var(--app-card-background),
     elevated-container-shape: var(--app-radius),
     filled-container-shape: var(--app-radius),
     outlined-container-shape: var(--app-radius),
@@ -561,4 +579,15 @@ html:has(.app-mobile-layout) .cdk-global-overlay-wrapper:has(> .cdk-overlay-pane
 
 .app-mobile-entry-panel .entry-types > mat-button-toggle > .mat-button-toggle-button {
   inline-size: 100%;
+}
+
+.app-card {
+  background: var(--app-card-background);
+  border-radius: var(--app-radius);
+}
+
+.app-list-group {
+  --app-mobile-entry-row-radius: 0px;
+  border-radius: var(--app-radius);
+  overflow: clip;
 }

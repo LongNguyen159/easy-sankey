@@ -1,14 +1,11 @@
 :host {
-  --diff-blue: light-dark(#155aac, #a5cbff);
-  --diff-green: light-dark(#17683b, #9be0b0);
-  --diff-red: light-dark(#a32a38, #ffafb7);
   display: block;
   container-type: inline-size;
 }
 
 .changes-group {
-  border-radius: 1.5rem;
-  background: var(--app-summary-card-background);
+  border-radius: var(--app-radius);
+  background: var(--app-card-background);
   overflow: clip;
 
   summary {
@@ -122,9 +119,9 @@
   font-weight: 600;
 }
 
-.changed { --diff-tone: var(--diff-blue); }
-.added { --diff-tone: var(--diff-green); }
-.removed { --diff-tone: var(--diff-red); }
+.changed { --diff-tone: light-dark(#155aac, #a5cbff); }
+.added { --diff-tone: light-dark(#17683b, #9be0b0); }
+.removed { --diff-tone: light-dark(#a32a38, #ffafb7); }
 
 .colour-swatch {
   width: 12px;

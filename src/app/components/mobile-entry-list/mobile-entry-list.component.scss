@@ -1,0 +1,27 @@
+:host {
+    --app-swipe-list-surface: var(--app-page-background, Canvas);
+}
+
+:host(:not(.mobile-entry-list-revealing)) .mobile-entry-enter {
+    animation: mobile-entry-expand 240ms var(--mobile-motion-ease) both;
+}
+
+.mobile-entry-leave {
+    animation: mobile-entry-expand 200ms ease-in reverse both;
+    pointer-events: none;
+}
+
+@keyframes mobile-entry-expand {
+    from { grid-template-rows: 0fr; opacity: 0; }
+}
+
+.entry-list-empty {
+    margin: 0;
+    padding: 0.5rem var(--app-mobile-list-inset, 0.875rem);
+    color: var(--text-muted);
+    font-size: 0.875rem;
+}
+
+:is(.mobile-entry-enter, .mobile-entry-leave) > app-mobile-entry-row {
+    overflow: clip;
+}

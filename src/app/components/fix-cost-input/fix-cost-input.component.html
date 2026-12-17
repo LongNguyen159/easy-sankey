@@ -176,7 +176,7 @@
 <ng-template #entryList let-rows>
   @let canReorder = sortOrder === 'manual' && rows.length > 1;
   @if (mobile()) {
-    <ul class="app-mobile-entry-list" cdkDropList [cdkDropListData]="rows"
+    <ul class="app-mobile-entry-list app-card app-list-group" cdkDropList [cdkDropListData]="rows"
         [cdkDropListDisabled]="!reordering() || !canReorder || saveStatus() === 'Saving…'" (cdkDropListDropped)="dropEntries($event)">
       @for (row of rows; track row.get('id')?.value; let index = $index) {
         @let name = row.get('target')?.value || 'New recurring entry';

@@ -94,7 +94,7 @@
     <dl class="grid gap-3 [&_dd]:mt-1 [&_dd]:tabular-nums"
       [class]="compact()
         ? 'grid-cols-3 gap-y-6 px-2 wrap-anywhere [&_dt]:text-xs [&_dt]:opacity-70'
-        : 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 [&_dt]:text-sm [&_dt]:font-medium [&>div]:rounded-2xl [&>div]:bg-(--app-summary-card-background) [&>div]:p-4'">
+        : 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 [&_dt]:text-sm [&_dt]:font-medium [&>div]:rounded-(--app-radius) [&>div]:bg-(--app-card-background) [&>div]:p-4'">
       <div [class]="compact() ? 'col-span-full' : 'sm:col-span-2'">
         <dt [class]="compact() ? 'text-sm!' : 'text-base!'">Total savings</dt>
         <dd class="font-bold" [class]="compact() ? 'text-[clamp(2rem,8vw,3rem)]! leading-tight' : 'text-3xl'"><span data-sensitive-data>{{ savings.totalSavings | currency: currency }}</span></dd>
@@ -130,7 +130,7 @@
   @if (!navbarTemplate() && !compact() && startMonth && endMonth) {
     <div class="finance-summary-position sticky top-0 z-[998] h-0">
       <div class="finance-summary-bar mx-auto flex w-fit max-w-full translate-y-3 flex-wrap items-center justify-center
-        gap-x-3 gap-y-1 rounded-full bg-(--app-summary-card-background)/80 px-5 py-2 shadow-md backdrop-blur-md">
+        gap-x-3 gap-y-1 rounded-full bg-(--app-card-background)/80 px-5 py-2 shadow-md backdrop-blur-md">
         <div class="flex items-center gap-3">
           <ng-container [ngTemplateOutlet]="periodDates"></ng-container>
           <span aria-hidden="true" class="h-4 w-px shrink-0 bg-current opacity-25"></span>

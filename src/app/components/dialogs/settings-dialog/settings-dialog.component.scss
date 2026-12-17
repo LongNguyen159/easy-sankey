@@ -52,8 +52,8 @@
     gap: 1rem;
     min-width: 0;
     padding: clamp(1rem, 3dvw, 1.5rem);
-    border-radius: 1.5rem;
-    background: var(--app-summary-card-background);
+    border-radius: var(--app-radius);
+    background: var(--app-card-background);
 
     &:focus-visible {
         outline: 2px solid var(--mat-sys-primary);
@@ -70,7 +70,7 @@
     font-weight: 600;
 
     mat-icon {
-        color: var(--app-on-surface-variant);
+        color: var(--mat-sys-on-surface-variant);
     }
 }
 
@@ -106,7 +106,7 @@
 }
 
 .settings-description {
-    color: var(--app-on-surface-variant);
+    color: var(--mat-sys-on-surface-variant);
     font-size: 0.875rem;
 }
 

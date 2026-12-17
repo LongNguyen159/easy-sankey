@@ -32,7 +32,7 @@
           </div>
           @let budgets = envelopeBudgets();
           @if (budgets.length) {
-            <ul class="mobile-budget-balances">
+            <ul class="mobile-budget-balances app-card app-list-group">
               @for (budget of budgets; track budget.id) {
                 @let remaining = budget.budget - budget.spent;
                 <li>
@@ -65,17 +65,8 @@
               {{ month.rawInput.some(isRecurringEntry) ? 'Update Monthly Recurring' : 'Apply Monthly Recurring' }}
             </button>
           }
-          <ul class="app-mobile-entry-list" [class.mobile-entry-list-revealing]="mobileListRevealIndex() !== null">
-            @for (entry of visibleMobileEntries(); track entry.id) {
-              <li #mobileEntryRow class="app-mobile-list-item" [attr.data-entry-id]="entry.id" animate.enter="mobile-entry-enter" animate.leave="mobile-entry-leave">
-                <app-mobile-entry-row [name]="entry.target" [highlighted]="mobileEntryHighlightId() === entry.id" [type]="entry.type" [amount]="entry.value" [currency]="currency"
-                    (editRequested)="mobileEntries.edit(month.month, entry.id)"
-                    (deleteRequested)="entryDeletion.delete(month.month, entry.id)" />
-              </li>
-            } @empty {
-              <li class="mobile-home-empty">No entries this month.</li>
-            }
-          </ul>
+          <ul appMobileEntryList [entries]="visibleMobileEntries()" [month]="month.month" [currency]="currency"
+            [highlightedId]="mobileEntryHighlightId()" [revealing]="mobileListRevealIndex() !== null"></ul>
         </section>
       }
     </main>

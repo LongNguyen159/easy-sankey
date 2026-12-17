@@ -12,22 +12,21 @@
   list-style: none;
 
   > li {
-    --budget-fill: var(--app-budget-progress-fill);
+    --budget-fill: var(--app-budget-at-limit);
     min-width: 0;
+    padding: 1rem;
   }
 
   > .budget-under-limit {
-    --budget-fill: var(--app-budget-progress-under);
-  }
-
-  > li:not(.budget-over-limit) {
-    .budget-progress-status {
-      background: color-mix(in srgb, var(--app-budget-progress-under) var(--app-budget-progress-green-pill-strength), transparent);
-    }
+    --budget-fill: var(--app-budget-under);
   }
 
   > .budget-over-limit {
-    --budget-fill: var(--app-budget-progress-over-fill);
+    --budget-fill: var(--app-budget-over);
+
+    .budget-progress-status {
+      color: var(--app-budget-over-text);
+    }
   }
 
   progress {
@@ -41,7 +40,7 @@
       overflow: hidden;
       border: 0;
       border-radius: 999px;
-      background: var(--app-surface-container-highest);
+      background: var(--app-budget-track);
 
       &::-webkit-progress-bar {
         background: transparent;
@@ -68,11 +67,6 @@
   gap: 0.125rem 1rem;
 }
 
-// .budget-progress-name,
-// .budget-progress-status {
-//   font-weight: 600;
-// }
-
 .budget-progress-name {
   overflow-wrap: anywhere;
 
@@ -90,7 +84,8 @@
 .budget-progress-status {
   padding: 0.125rem 0.625rem;
   border-radius: 999px;
-  background: color-mix(in srgb, var(--app-surface-container-highest) 45%, transparent);
+  color: var(--mat-sys-on-surface-variant);
+  background: color-mix(in srgb, var(--budget-fill) 20%, transparent);
 }
 
 .budget-progress-name small,
@@ -113,3 +108,82 @@
   }
 }
 
+
+:host(.monthly-budgets-dedicated) {
+  .budget-overspending,
+  .budget-empty {
+    margin: 0;
+    padding: 0 0.875rem 0.75rem;
+    color: var(--text-muted);
+    text-align: start;
+  }
+
+  .budget-overspending strong {
+    color: var(--app-budget-over-text);
+  }
+
+  .budget-progress-list {
+    gap: 0.75rem;
+    margin: 0;
+    max-inline-size: none;
+
+    > li {
+      display: grid;
+      grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+      align-items: start;
+      gap: 0.625rem 0.875rem;
+      padding: 1.125rem 1rem;
+    }
+
+    > li .budget-progress-status {
+      justify-self: end;
+      padding: 0;
+      background: transparent;
+      text-align: end;
+      font-size: 0.8125rem;
+      font-weight: 600;
+      overflow-wrap: anywhere;
+
+      > [data-sensitive-data] {
+        display: block;
+        font-size: 1.25rem;
+        font-weight: 700;
+        line-height: 1.15;
+        font-variant-numeric: tabular-nums;
+      }
+    }
+
+    .budget-progress-header,
+    .budget-progress-detail {
+      display: contents;
+    }
+
+    .budget-progress-name {
+      font-size: 1.0625rem;
+      font-weight: 600;
+      overflow-wrap: anywhere;
+
+      small {
+        display: block;
+        margin: 0.25rem 0 0;
+        color: var(--text-muted);
+        font-weight: 400;
+        white-space: normal;
+      }
+    }
+
+    progress {
+      grid-column: 1 / -1;
+      block-size: 0.5rem;
+      margin-block-start: 0.25rem;
+    }
+
+    .budget-progress-amount {
+      grid-column: 1 / -1;
+      color: var(--text-muted);
+      text-align: end;
+      font-size: 0.75rem;
+      font-variant-numeric: tabular-nums;
+    }
+  }
+}

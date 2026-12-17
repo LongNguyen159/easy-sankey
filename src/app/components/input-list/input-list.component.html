@@ -15,7 +15,7 @@
 
     <div class="flex items-center gap-2">
       @if (monthData?.lastUpdated && monthData.lastUpdated !== '-') {
-        <div class="text-sm flex flex-row items-center gap-1" [ngClass]="colorService.isDarkMode() ? 'text-neutral-400' : 'text-neutral-500'">
+        <div class="text-sm flex flex-row items-center gap-1 text-muted">
           <mat-icon fontSet="material-symbols-outlined">history</mat-icon>
           <span matTooltip="Last edited" [ngClass]="{'bg-neutral-700': colorService.isDarkMode(), 'bg-neutral-200': !colorService.isDarkMode()}" class="text-highlight">
             <span data-sensitive-data>{{ monthData.lastUpdated | date: 'dd. MMM yyyy' }}</span>
@@ -128,7 +128,7 @@
 
   <!-- LINKS CONTAINER -->
   <div cdkScrollable class="entry-sections-scroll" [@.disabled]="revealingInitialEntry()">
-    <mat-divider class="mb-4!" [ngClass]="colorService.isDarkMode() ? 'border-gray-700!' : 'border-gray-300!'"></mat-divider>
+    <mat-divider class="mb-4!"></mat-divider>
     <div class="mb-2 flex flex-wrap items-center" [class.entry-cost-header-compact]="groupedEntries">
       @if (!groupedEntries) {
         <button mat-icon-button type="button" class="mr-2" aria-label="Monthly Recurring"
@@ -214,7 +214,7 @@
         }
       </mat-card>
 
-      <mat-divider class="my-6!" [ngClass]="colorService.isDarkMode() ? 'border-gray-700!' : 'border-gray-300!'"></mat-divider>
+      <mat-divider class="my-6!"></mat-divider>
       <section>
         <div class="entry-sticky-header material-background-dialog-custom">
           <div class="flex min-w-0 items-center">
@@ -301,7 +301,7 @@
               (keydown.tab)="acceptFirstEntryNameSuggestion($event, entryName, linkGroup, nameTrigger)"
               (keydown.escape)="dismissEntryNameSuggestions($event, nameTrigger)" />
             @if (entryNameCompletion(entryName, linkGroup); as completion) {
-              <span aria-hidden="true" class="invisible pointer-events-none absolute inset-0 overflow-hidden whitespace-pre text-(--app-on-surface-variant) opacity-70 peer-focus:visible"><span class="invisible">{{ entryName.value }}</span>{{ completion }}</span>
+              <span aria-hidden="true" class="invisible pointer-events-none absolute inset-0 overflow-hidden whitespace-pre text-(--mat-sys-on-surface-variant) opacity-70 peer-focus:visible"><span class="invisible">{{ entryName.value }}</span>{{ completion }}</span>
             }
           </div>
           <mat-autocomplete #nameOptions="matAutocomplete" (optionSelected)="applyEntryNameSuggestion(linkGroup, $event.option.value)">
@@ -547,7 +547,7 @@
     <p>Keep one entry for <strong data-sensitive-data>{{ data.base.entry.target }}</strong>.</p>
     <div class="overflow-x-auto">
       <table class="w-full border-collapse
-                    [&_:is(th,td)]:[border-block-end-width:1px] [&_:is(th,td)]:border-(--mat-sys-outline-variant)
+                    [&_:is(th,td)]:[border-block-end-width:1px] [&_:is(th,td)]:border-(--app-list-divider)
                     [&_:is(th,td)]:p-2.5 [&_:is(th,td)]:text-start
                     [&_thead_th]:bg-(--mat-sys-surface-container)
                     [&_.entry-duplicate-difference]:bg-[light-dark(#155aac1f,#a5cbff24)]"

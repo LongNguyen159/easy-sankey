@@ -1,29 +1,15 @@
 .mobile-budget-view {
-    --budget-muted: color-mix(in srgb, CanvasText 65%, Canvas);
-    --budget-surface: color-mix(in srgb, CanvasText 5%, Canvas);
-    --budget-track: color-mix(in srgb, CanvasText 12%, Canvas);
-    --budget-green: color-mix(in srgb, light-dark(#34c759, #30d158) 76%, var(--budget-surface));
-    --budget-yellow: color-mix(in srgb, light-dark(#ffcc00, #ffd600) 76%, var(--budget-surface));
-    --budget-red: color-mix(in srgb, light-dark(#ff383c, #ff4245) 76%, var(--budget-surface));
-    --budget-over: light-dark(#b8152b, #ff8191);
-
-    @media (prefers-contrast: more) {
-        --budget-green: light-dark(#008932, #4ad968);
-        --budget-yellow: light-dark(#a16a00, #fedf43);
-        --budget-red: light-dark(#e9152d, #ff6165);
-    }
-
     inline-size: 100%;
     max-inline-size: 34rem;
     margin-inline: auto;
 
     .mat-mdc-button {
-        --mat-button-text-label-text-color: var(--budget-muted);
+        --mat-button-text-label-text-color: var(--text-muted);
         --mat-button-text-state-layer-color: CanvasText;
     }
 
     .mat-mdc-icon-button {
-        --mat-icon-button-icon-color: var(--budget-muted);
+        --mat-icon-button-icon-color: var(--text-muted);
         --mat-icon-button-state-layer-color: CanvasText;
     }
 
@@ -54,104 +40,6 @@
 
         .mat-mdc-icon-button {
             --mat-icon-button-icon-color: CanvasText;
-        }
-    }
-
-    .budget-overspending,
-    .budget-empty {
-        margin: 0;
-        padding: 0 0.875rem 0.75rem;
-        color: var(--budget-muted);
-        text-align: start;
-    }
-
-    .budget-overspending strong {
-        color: var(--budget-over);
-    }
-
-    .budget-progress-list {
-        gap: 0.75rem;
-        margin: 0;
-        max-inline-size: none;
-
-        > li {
-            --budget-fill: var(--budget-yellow);
-
-            display: grid;
-            grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
-            align-items: start;
-            gap: 0.625rem 0.875rem;
-            padding: 1.125rem 1rem;
-            border-radius: var(--app-radius-large);
-            background: var(--budget-surface);
-        }
-
-        > .budget-under-limit {
-            --budget-fill: var(--budget-green);
-        }
-
-        > .budget-over-limit {
-            --budget-fill: var(--budget-red);
-
-            .budget-progress-status {
-                color: var(--budget-over);
-            }
-        }
-
-        > li .budget-progress-status {
-            justify-self: end;
-            padding: 0;
-            background: transparent;
-            color: CanvasText;
-            text-align: end;
-            font-size: 0.8125rem;
-            font-weight: 600;
-            overflow-wrap: anywhere;
-
-            > [data-sensitive-data] {
-                display: block;
-                font-size: 1.25rem;
-                font-weight: 700;
-                line-height: 1.15;
-                font-variant-numeric: tabular-nums;
-            }
-        }
-
-        .budget-progress-header,
-        .budget-progress-detail {
-            display: contents;
-        }
-
-        .budget-progress-name {
-            font-size: 1.0625rem;
-            font-weight: 600;
-            overflow-wrap: anywhere;
-
-            small {
-                display: block;
-                margin: 0.25rem 0 0;
-                color: var(--budget-muted);
-                font-weight: 400;
-                white-space: normal;
-            }
-        }
-
-        progress {
-            grid-column: 1 / -1;
-            block-size: 0.5rem;
-            margin-block-start: 0.25rem;
-
-            @media (forced-colors: none) {
-                background: var(--budget-track);
-            }
-        }
-
-        .budget-progress-amount {
-            grid-column: 1 / -1;
-            color: var(--budget-muted);
-            text-align: start;
-            font-size: 0.75rem;
-            font-variant-numeric: tabular-nums;
         }
     }
 }

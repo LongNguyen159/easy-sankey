@@ -3,6 +3,10 @@
 @custom-variant dark (&:where(.dark-theme, .dark-theme *));
 @source "./**/*.{html,ts}";
 
+@theme inline {
+  --color-muted: var(--text-muted);
+}
+
 @layer base {
   *,
   ::before,

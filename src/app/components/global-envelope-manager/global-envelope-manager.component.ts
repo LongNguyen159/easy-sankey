@@ -30,7 +30,7 @@ import { UiService } from '../../services/ui.service';
         <ul class="budget-list">
           @for (budget of budgets(); track budget.id) {
             @let limit = displayLimit(budget);
-            <li class="budget-card rounded-2xl bg-(--app-summary-card-background)">
+            <li class="budget-card app-card">
               <div class="card-header">
                 <h2 data-sensitive-data>{{ budget.name }}</h2>
                 <button mat-icon-button type="button" class="app-button-warn" [disabled]="deleting()"

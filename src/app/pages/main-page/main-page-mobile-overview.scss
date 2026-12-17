@@ -1,7 +1,4 @@
 .mobile-overview {
-    --mobile-secondary-text: color-mix(in srgb, CanvasText 65%, Canvas);
-    --mobile-divider: color-mix(in srgb, CanvasText 12%, transparent);
-    --mobile-group-surface: color-mix(in srgb, CanvasText 5%, Canvas);
 
     max-inline-size: 34rem;
     inline-size: 100%;
@@ -12,12 +9,12 @@
     }
 
     .mat-mdc-button {
-        --mat-button-text-label-text-color: var(--mobile-secondary-text);
+        --mat-button-text-label-text-color: var(--text-muted);
         --mat-button-text-state-layer-color: CanvasText;
     }
 
     .mat-mdc-icon-button {
-        --mat-icon-button-icon-color: var(--mobile-secondary-text);
+        --mat-icon-button-icon-color: var(--text-muted);
         --mat-icon-button-state-layer-color: CanvasText;
     }
 }

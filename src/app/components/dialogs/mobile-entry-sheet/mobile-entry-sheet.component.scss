@@ -19,14 +19,23 @@ header {
 
 .entry-heading {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr);
   align-items: center;
 
-  .mat-mdc-dialog-title {
-    min-inline-size: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+  &:has(.entry-name-editor) {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  &.entry-heading-editable {
+    grid-template-columns: var(--app-touch-target, 2.75rem) minmax(0, 1fr) var(--app-touch-target, 2.75rem);
+
+    .mat-mdc-dialog-title {
+      grid-column: 2;
+      min-inline-size: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
   }
 
   mat-form-field {

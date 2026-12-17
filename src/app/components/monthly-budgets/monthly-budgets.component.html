@@ -19,7 +19,7 @@
         @let spent = envelope.spent | currency: currency;
         @let limit = envelope.budget | currency: currency;
         @let remaining = envelope.budget - envelope.spent;
-        <li [class.budget-under-limit]="remaining > 0" [class.budget-over-limit]="remaining < 0">
+        <li class="app-card" [class.budget-under-limit]="remaining > 0" [class.budget-over-limit]="remaining < 0">
           <div class="budget-progress-header">
             <span class="budget-progress-name">
               <span data-sensitive-data>{{ envelope.name }}</span>
@@ -43,7 +43,7 @@
             </span>
             <progress max="1" [value]="remaining <= 0 ? 1 : envelope.spent / envelope.budget"
               [attr.aria-label]="envelope.name" [attr.aria-valuetext]="spent + ' spent of ' + limit"></progress>
-            <span class="budget-progress-amount text-neutral-400" data-sensitive-data>{{ spent }} / {{ limit }}</span>
+            <span class="budget-progress-amount text-muted" data-sensitive-data>{{ spent }} / {{ limit }}</span>
           </div>
         </li>
       }

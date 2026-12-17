@@ -21,6 +21,7 @@ export function monthlyBudgetItems(month?: SingleMonthData, includeUnused = fals
   imports: [CurrencyPipe, BudgetRadarChartComponent],
   templateUrl: './monthly-budgets.component.html',
   styleUrl: './monthly-budgets.component.scss',
+  host: { '[class.monthly-budgets-dedicated]': 'dedicatedView()' },
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class MonthlyBudgetsComponent {

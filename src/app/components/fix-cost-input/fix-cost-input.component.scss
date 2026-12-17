@@ -23,7 +23,6 @@
 
 .recurring-mobile {
   --recurring-muted: color-mix(in srgb, CanvasText 65%, Canvas);
-  --recurring-surface: color-mix(in srgb, CanvasText 5%, var(--app-page-background, Canvas));
 
   display: grid;
   gap: 1rem;
@@ -73,11 +72,7 @@
   }
 
   .app-mobile-entry-list {
-    --app-mobile-entry-row-radius: 0px;
-    --app-swipe-list-surface: var(--recurring-surface);
-    border-radius: var(--app-radius-large);
-    background-color: var(--recurring-surface);
-    overflow: clip;
+    --app-swipe-list-surface: var(--app-card-background);
   }
 
   .entry-reorder-handle {
@@ -107,8 +102,8 @@
   .recurring-mobile-help {
     margin: 0;
     padding: 0.875rem;
-    border-radius: var(--app-radius-large);
-    background-color: var(--recurring-surface);
+    border-radius: var(--app-radius);
+    background-color: var(--app-card-background);
   }
 
   .recurring-mobile-total {

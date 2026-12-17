@@ -24,22 +24,17 @@ defineItemSliding();
     }
 
     :host-context(.mat-mdc-dialog-surface) {
-      --app-swipe-row-surface: var(--mat-dialog-container-color, var(--mat-sys-surface-container-high, Canvas));
+      --app-swipe-row-surface: var(--app-swipe-list-surface, var(--mat-dialog-container-color, var(--mat-sys-surface-container-high, Canvas)));
     }
 
     ion-item {
       /* Keep the item opaque before it slides so Delete is only visible in the exposed area. */
-      --app-swipe-row-background: color-mix(
+      --background: color-mix(
         in srgb,
         var(--app-swipe-row-tint-color, var(--mat-sys-primary, CanvasText)) var(--app-swipe-row-tint, 0%),
         var(--app-swipe-row-surface)
       );
-      --background: var(--app-swipe-row-background);
       --color: CanvasText;
-    }
-
-    ion-item-sliding:not(.item-sliding-active-slide, .item-sliding-closing) > ion-item {
-      --background: var(--app-swipe-row-resting-background, var(--app-swipe-row-background));
     }
 
     :host([data-presentation='editor']) ion-item::part(native) {
@@ -55,7 +50,7 @@ defineItemSliding();
       --padding-end: 0px;
       --inner-padding-start: 0px;
       --inner-padding-end: 0px;
-      border-radius: var(--app-mobile-entry-row-radius, 16px);
+      border-radius: var(--app-mobile-entry-row-radius, var(--app-radius));
       overflow: clip;
     }
 

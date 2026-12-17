@@ -11,7 +11,7 @@ import { EntrySwipeRowComponent } from '../entry-swipe-row/entry-swipe-row.compo
   styles: `
     .entry-edit {
       --app-touch-target: var(--app-mobile-list-row-height, 3.5rem);
-      --mat-button-text-container-shape: var(--app-mobile-entry-row-radius, 16px);
+      --mat-button-text-container-shape: var(--app-mobile-entry-row-radius, var(--app-radius));
       --mat-button-text-label-text-color: CanvasText;
       --mat-button-text-state-layer-color: CanvasText;
       inline-size: 100%;

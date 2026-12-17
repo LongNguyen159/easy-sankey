@@ -5,7 +5,7 @@
       <mat-icon fontSet="material-symbols-outlined">close</mat-icon>
     </button>
     <div class="entry-heading-size" appAnimateContentHeight>
-      <div class="entry-heading">
+      <div class="entry-heading" [class.entry-heading-editable]="original && !editingName()">
         @if (editingName()) {
           <div class="entry-name-editor" animate.enter="entry-feedback-enter">
             <ng-container [ngTemplateOutlet]="nameField" />

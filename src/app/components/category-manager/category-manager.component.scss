@@ -9,7 +9,10 @@
   align-items: center;
   gap: 0.5rem;
   padding: 0.25rem 0.5rem;
-  border-bottom: 1px solid var(--mat-sys-outline-variant);
+}
+
+.category-row + .category-row {
+  border-block-start: 1px solid var(--app-list-divider);
 }
 
 .category-row-mobile {
@@ -29,7 +32,7 @@
   --mat-button-text-label-text-color: var(--category-text-color);
   --mat-button-text-state-layer-color: var(--category-text-color);
   text-align: start;
-  border-radius: var(--app-radius-large);
+  border-radius: var(--app-radius);
 }
 
 .category-label {
@@ -131,12 +134,7 @@
   .category-row {
     gap: 0;
     padding: 0;
-    border-bottom: 0;
     --app-mobile-entry-row-radius: 0px;
-  }
-
-  .category-row + .category-row {
-    border-block-start: 1px solid color-mix(in srgb, CanvasText 12%, transparent);
   }
 
   .category-edit {

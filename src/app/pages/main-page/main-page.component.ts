@@ -1,5 +1,5 @@
 import { UiService } from '../../services/ui.service';
-import { afterRenderEffect, AnimationCallbackEvent, ChangeDetectionStrategy, Component, computed, ElementRef, inject, Input, OnChanges, OnInit, SimpleChanges, signal, viewChild, viewChildren, ViewEncapsulation } from '@angular/core';
+import { afterRenderEffect, AnimationCallbackEvent, ChangeDetectionStrategy, Component, computed, ElementRef, inject, Input, OnChanges, OnInit, SimpleChanges, signal, viewChild, ViewEncapsulation } from '@angular/core';
 import { parseLocaleStringToNumber } from '../../utils/utils';
 import { MatMenuModule } from '@angular/material/menu';
 import { MobileMonthSummaryComponent } from '../../components/mobile-month-summary/mobile-month-summary.component';
@@ -26,8 +26,7 @@ import { MatSlideToggleModule } from '@angular/material/slide-toggle';
 import { FormsModule } from '@angular/forms';
 import { MainPageSingleMonthComponent } from '../main-page-single-month/main-page-single-month.component';
 import { MatTooltipModule } from '@angular/material/tooltip';
-import { EntryDeletionService } from '../../services/entry-deletion.service';
-import { MobileEntryRowComponent } from '../../components/mobile-entry-row/mobile-entry-row.component';
+import { MobileEntryListComponent, mostRecentlyEditedEntries } from '../../components/mobile-entry-list/mobile-entry-list.component';
 
 const recentEntryLimit = 3;
 
@@ -38,7 +37,7 @@ const recentEntryLimit = 3;
         NavbarComponent, MonthPickerComponent, RouterLink,
         MatChipsModule, MonthlyBudgetsComponent,
         MatSlideToggleModule, FormsModule,
-        MatTooltipModule, MobileEntryRowComponent],
+        MatTooltipModule, MobileEntryListComponent],
     templateUrl: './main-page.component.html',
     styleUrls: [
       './main-page.component.scss',
@@ -63,7 +62,6 @@ export class MainPageComponent extends BasePageComponent implements OnInit, OnCh
   protected readonly mobile = inject(MobileLayoutService).active;
   protected readonly mobileMonthPicker = viewChild<MonthPickerComponent>('mobilePicker');
   protected readonly mobileMonthPickerElement = viewChild('mobilePicker', { read: ElementRef<HTMLElement> });
-  protected readonly entryDeletion = inject(EntryDeletionService);
   protected readonly mobileEntries = inject(MobileEntryService);
   protected readonly selectedView = toSignal(inject(ActivatedRoute).queryParamMap.pipe(
     map(params => params.get('view')),
@@ -72,7 +70,7 @@ export class MainPageComponent extends BasePageComponent implements OnInit, OnCh
   protected readonly showBudgets = computed(() => this.selectedView() === 'budgets');
   protected readonly recentEntries = computed(() => {
     const entries = this.monthData()?.rawInput ?? [];
-    return this.dataService.isDemo() ? [] : [...entries].sort((a, b) => (b.lastEditedAt ?? 0) - (a.lastEditedAt ?? 0));
+    return this.dataService.isDemo() ? [] : mostRecentlyEditedEntries(entries);
   });
 
   private readonly ui = inject(UiService);
@@ -92,7 +90,7 @@ export class MainPageComponent extends BasePageComponent implements OnInit, OnCh
   }
 
   private readonly mobileEntriesExpanded = signal(false);
-  private readonly mobileEntryRows = viewChildren<ElementRef<HTMLLIElement>>('mobileEntryRow');
+  private readonly mobileEntryList = viewChild(MobileEntryListComponent);
   protected readonly mobileListRevealIndex = computed(() => {
     const reveal = this.mobileEntries.listReveal();
     if (!reveal || !this.mobile() || this.showSankey() || this.showBudgets()
@@ -159,10 +157,9 @@ export class MainPageComponent extends BasePageComponent implements OnInit, OnCh
           return;
         }
 
-        const row = this.mobileEntryRows().find(({ nativeElement }) => nativeElement.dataset['entryId'] === reveal.id);
-        if (!row) return;
+        const element = this.mobileEntryList()?.findRow(reveal.id);
+        if (!element) return;
 
-        const element = row.nativeElement;
         // Wait for the browser to lay out the expanded list, including its Ionic rows.
         const observer = new ResizeObserver(([layout]) => {
           if (!layout.contentRect.height || !element.isConnected || this.mobileEntries.listReveal() !== reveal) return;

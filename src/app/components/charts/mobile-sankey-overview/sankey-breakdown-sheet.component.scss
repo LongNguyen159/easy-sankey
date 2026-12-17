@@ -1,7 +1,3 @@
-.app-sheet-toolbar {
-  grid-template-columns: var(--app-touch-target) minmax(0, 1fr) var(--app-touch-target);
-}
-
 h2, .flow-row {
   overflow-wrap: anywhere;
 }
@@ -97,7 +93,7 @@ h2, .flow-row {
 }
 
 .flow-entries li + li {
-  border-block-start: 1px solid color-mix(in srgb, CanvasText 12%, transparent);
+  border-block-start: 1px solid var(--app-list-divider);
 }
 
 .flow-entries .flow-row {
@@ -105,5 +101,5 @@ h2, .flow-row {
 }
 
 .entry-amount {
-  color: var(--app-on-surface-variant);
+  color: var(--mat-sys-on-surface-variant);
 }
