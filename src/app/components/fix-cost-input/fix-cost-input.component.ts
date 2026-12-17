@@ -1,3 +1,4 @@
+import { MatRipple } from '@angular/material/core';
 import { webRuntime } from '../../data/web-runtime';
 import {FixedCostService} from '../../services/fixed-cost.service';
 import { Component, ChangeDetectionStrategy, computed, inject, signal } from '@angular/core';
@@ -29,7 +30,7 @@ import { MobileLayoutService } from '../../services/mobile-layout.service';
 
 @Component({
     selector: 'app-fix-cost-input',
-    imports: [MatButtonModule,
+    imports: [MatRipple, MatButtonModule,
         MatButtonToggleModule,
         GlassSwitchBarDirective,
         ReactiveFormsModule,

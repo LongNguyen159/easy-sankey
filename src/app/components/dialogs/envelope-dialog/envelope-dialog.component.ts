@@ -34,7 +34,7 @@ export type EnvelopeDialogData = Pick<SingleMonthData, 'month' | 'envelopes'> & 
   template: `
     @if (data.compact) {
       <header class="app-sheet-toolbar">
-        <button mat-icon-button disableRipple class="app-sheet-dismiss" type="button" mat-dialog-close
+        <button mat-icon-button class="app-sheet-dismiss" type="button" mat-dialog-close
           aria-label="Cancel" [disabled]="saving">
           <mat-icon fontSet="material-symbols-outlined">close</mat-icon>
         </button>
@@ -79,7 +79,7 @@ export type EnvelopeDialogData = Pick<SingleMonthData, 'month' | 'envelopes'> & 
               <input matInput data-sensitive-data type="number" inputmode="decimal" formControlName="budget" min="0.01" step="0.01">
             </mat-form-field>
             @if (!data.createEnvelope) {
-              <button mat-icon-button [disableRipple]="data.compact ?? false" type="button" class="app-button-warn" [disabled]="saving" (click)="remove(row)"
+              <button mat-icon-button type="button" class="app-button-warn" [disabled]="saving" (click)="remove(row)"
                 [attr.aria-label]="'Delete ' + row.controls.name.value">
                 <mat-icon fontSet="material-symbols-outlined">delete_outline</mat-icon>
               </button>
@@ -126,7 +126,7 @@ export type EnvelopeDialogData = Pick<SingleMonthData, 'month' | 'envelopes'> & 
       </mat-dialog-actions>
     }
     <ng-template #saveAction>
-      <button mat-flat-button type="button" [disableRipple]="data.compact ?? false"
+      <button mat-flat-button type="button"
         [class.app-button-primary]="data.compact" [disabled]="saving || rows.invalid" (click)="save()">
         {{ saving ? 'Saving…' : data.compact ? 'Save' : isDraft ? 'Add budget' : data.createEnvelope ? 'Create budget' : 'Save' }}
       </button>

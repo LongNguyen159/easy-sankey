@@ -1,3 +1,4 @@
+import { CompactDialogCloseDirective } from '../shared/compact-dialog-close.directive';
 import { webRuntime } from '../../../data/web-runtime';
 import { GlassSwitchBarDirective } from '../../../base-components/glass-switch-bar.directive';
 import {DATABASE_CLIENT} from '../../../data/database';
@@ -27,7 +28,7 @@ import { readBackup } from '../../../utils/data-transfer';
 
 @Component({
     selector: 'app-settings-dialog',
-    imports: [MatButtonModule, MatDialogModule, MatButtonToggleModule, GlassSwitchBarDirective, MatSelectModule,
+    imports: [CompactDialogCloseDirective, MatButtonModule, MatDialogModule, MatButtonToggleModule, GlassSwitchBarDirective, MatSelectModule,
         CommonModule, MatIconModule, MatMenuModule,
         RouterModule
     ],

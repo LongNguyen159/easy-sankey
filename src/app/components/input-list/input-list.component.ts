@@ -1,3 +1,4 @@
+import { MatRipple } from '@angular/material/core';
 import { add, bignumber } from 'mathjs';
 import { EntrySwipeRowComponent } from '../entry-swipe-row/entry-swipe-row.component';
 import { EntryDeletionService } from '../../services/entry-deletion.service';
@@ -87,7 +88,7 @@ const expandEntryPanelTiming = '250ms ease-out';
 
 @Component({
     selector: 'app-input-list',
-    imports: [EntrySwipeRowComponent, MatCheckboxModule, MatButtonModule, CdkDrag, CdkDragHandle, CdkDropList, CdkScrollable,
+    imports: [MatRipple, EntrySwipeRowComponent, MatCheckboxModule, MatButtonModule, CdkDrag, CdkDragHandle, CdkDropList, CdkScrollable,
         ReactiveFormsModule,
         CommonModule,
         MatInputModule,

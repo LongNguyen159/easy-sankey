@@ -1,3 +1,4 @@
+import { MatRipple } from '@angular/material/core';
 import { webRuntime } from './data/web-runtime';
 import {SettingsService} from './services/settings.service';
 import { Component, DestroyRef, effect, inject, OnInit, Renderer2, ChangeDetectionStrategy } from '@angular/core';
@@ -24,7 +25,7 @@ declare const SHOW_WHATS_NEW: boolean;
         '[class.mac-title-bar]': 'usesMacTitleBar',
         '[class.app-mobile-layout]': 'mobile()',
     },
-    imports: [RouterOutlet, MatMenuModule, MatIconModule, MatButtonModule, RouterModule
+    imports: [MatRipple, RouterOutlet, MatMenuModule, MatIconModule, MatButtonModule, RouterModule
     ],
     templateUrl: './app.component.html',
     changeDetection: ChangeDetectionStrategy.Eager,

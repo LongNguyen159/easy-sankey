@@ -1,6 +1,6 @@
 <form class="entry-form" (ngSubmit)="save()" novalidate>
   <header class="app-sheet-toolbar">
-    <button mat-icon-button disableRipple class="app-sheet-dismiss" type="button" [attr.aria-label]="recurring ? 'Close recurring entry' : 'Close entry'"
+    <button mat-icon-button class="app-sheet-dismiss" type="button" [attr.aria-label]="recurring ? 'Close recurring entry' : 'Close entry'"
       (click)="dismiss()" [disabled]="saving()">
       <mat-icon fontSet="material-symbols-outlined">close</mat-icon>
     </button>
@@ -10,13 +10,13 @@
           <div class="entry-name-editor" animate.enter="entry-feedback-enter">
             <ng-container [ngTemplateOutlet]="nameField" />
           </div>
-          <button mat-icon-button disableRipple class="ml-1" type="button" aria-label="Cancel name edit"
+          <button mat-icon-button class="ml-1" type="button" aria-label="Cancel name edit"
             (click)="cancelNameEdit()" [disabled]="saving()">
             <mat-icon fontSet="material-symbols-outlined">undo</mat-icon>
           </button>
         } @else if (original) {
           <h2 mat-dialog-title data-sensitive-data animate.enter="entry-feedback-enter">{{ name() || 'Edit entry' }}</h2>
-          <button mat-icon-button disableRipple type="button" aria-label="Edit entry name" #editNameButton
+          <button mat-icon-button type="button" aria-label="Edit entry name" #editNameButton
             (click)="editName()" [disabled]="saving()">
             <mat-icon fontSet="material-symbols-outlined">edit</mat-icon>
           </button>
@@ -30,7 +30,7 @@
         }
       </div>
     </div>
-    <button mat-flat-button disableRipple class="app-button-primary" type="submit" [disabled]="saving()">
+    <button mat-flat-button class="app-button-primary" type="submit" [disabled]="saving()">
       {{ saving() ? 'Saving…' : 'Save' }}
     </button>
   </header>
@@ -45,7 +45,7 @@
           (keydown.enter)="advanceFromAmount($event)">
         <div matSuffix class="flex items-center" role="group" aria-label="Calculator operators">
           @for (operator of amountOperators; track operator.value) {
-            <button mat-icon-button disableRipple type="button"
+            <button mat-icon-button type="button"
               [attr.aria-label]="operator.label" [disabled]="saving()"
               (pointerdown)="$event.preventDefault()" (click)="insertAmountOperator(amountInput, operator.value)">
               <mat-icon fontSet="material-symbols-outlined">{{ operator.icon }}</mat-icon>
@@ -88,7 +88,7 @@
               }
               @case ('error') {
                 <p class="m-0" role="status">Could not load recent changes.</p>
-                <button mat-button disableRipple type="button" (click)="logs.retryLogs(month, original.id)">Retry</button>
+                <button mat-button type="button" (click)="logs.retryLogs(month, original.id)">Retry</button>
               }
               @case ('loaded') {
                 <ul class="entry-history">
@@ -110,7 +110,7 @@
     </fieldset>
     @if (original && !recurring) {
       <div class="flex flex-row w-full justify-center-safe">
-        <button mat-button disableRipple type="button" (click)="dismiss('reveal-in-list')" [disabled]="saving()">
+        <button mat-button type="button" (click)="dismiss('reveal-in-list')" [disabled]="saving()">
           <mat-icon fontSet="material-symbols-outlined">format_list_bulleted</mat-icon>
           Reveal in list
         </button>

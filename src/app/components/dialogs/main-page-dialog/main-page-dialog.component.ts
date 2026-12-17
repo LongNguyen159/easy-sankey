@@ -1,3 +1,4 @@
+import { CompactDialogCloseDirective } from '../shared/compact-dialog-close.directive';
 import { filter, firstValueFrom, map, merge, skip } from 'rxjs';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Component, ChangeDetectionStrategy, computed, DestroyRef, inject, signal } from '@angular/core';
@@ -26,7 +27,7 @@ export interface MainPageDialogData {
 
 @Component({
     selector: 'app-main-page-dialog',
-    imports: [MatDialogModule, MatButtonModule, MatIconModule, MainPageSingleMonthComponent, CurrencyPipe],
+    imports: [CompactDialogCloseDirective, MatDialogModule, MatButtonModule, MatIconModule, MainPageSingleMonthComponent, CurrencyPipe],
     templateUrl: './main-page-dialog.component.html',
     changeDetection: ChangeDetectionStrategy.Eager,
     styleUrl: './main-page-dialog.component.scss'

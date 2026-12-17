@@ -1,3 +1,4 @@
+import { CompactDialogCloseDirective } from '../shared/compact-dialog-close.directive';
 import {ChangeDetectionStrategy, Component, inject} from '@angular/core';
 import {MatButtonModule} from '@angular/material/button';
 import { MatDialogModule} from '@angular/material/dialog';
@@ -6,7 +7,7 @@ import { ColorService } from '../../../services/color.service';
 
 @Component({
     selector: 'app-input-dialog',
-    imports: [MatButtonModule, MatDialogModule,
+    imports: [CompactDialogCloseDirective, MatButtonModule, MatDialogModule,
         CommonModule
     ],
     changeDetection: ChangeDetectionStrategy.OnPush,

@@ -14,6 +14,7 @@ main {
 mat-card {
   width: min(100%, 28rem);
   text-align: center;
+  -webkit-backdrop-filter: blur(20px);
   backdrop-filter: blur(20px);
   box-shadow: 0 16px 48px light-dark(#28456a1f, #0005);
 

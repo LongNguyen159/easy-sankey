@@ -1,3 +1,4 @@
+import { MatRipple } from '@angular/material/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { fromEvent } from 'rxjs';
 import { MatSlideToggleModule } from '@angular/material/slide-toggle';
@@ -23,7 +24,7 @@ import { MatTooltipModule } from '@angular/material/tooltip';
 
 @Component({
     selector: 'app-sankey-chart',
-    imports: [MatSlideToggleModule, NgxEchartsDirective, CommonModule, MatChipsModule, MatButtonModule,
+    imports: [MatRipple, MatSlideToggleModule, NgxEchartsDirective, CommonModule, MatChipsModule, MatButtonModule,
         MatIconModule,
         MatTooltipModule, ScrollableRowComponent
     ],

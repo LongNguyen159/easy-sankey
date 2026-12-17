@@ -24,6 +24,7 @@
     border-radius: 9999px;
     background-color: $tint;
     background-image: linear-gradient(165deg, var(--app-glass-sheen), transparent 55%);
+    -webkit-backdrop-filter: blur(var(--app-glass-pill-blur)) saturate(165%);
     backdrop-filter: blur(var(--app-glass-pill-blur)) saturate(165%);
     box-shadow: var(--app-glass-shadow);
 }
@@ -34,6 +35,7 @@
 }
 
 .app-glass,
+.app-glass.mat-mdc-icon-button,
 .app-glass-switch-bar {
     @include light-palette;
 
@@ -90,6 +92,7 @@
     &[data-glass-highlight] > mat-button-toggle.mat-button-toggle-checked {
         background: transparent;
         box-shadow: none;
+        -webkit-backdrop-filter: none;
         backdrop-filter: none;
     }
 

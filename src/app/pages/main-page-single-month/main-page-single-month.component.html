@@ -24,7 +24,7 @@
           {{ showInsights() ? 'Hide Trends' : 'Show Trends' }}
         </button>
         @if (compact()) {
-          <button mat-button disableRipple type="button" class="shrink-0" (click)="showOverview()">Overview</button>
+          <button mat-button type="button" class="shrink-0" (click)="showOverview()">Overview</button>
         }
       </div>
       <app-sankey-chart

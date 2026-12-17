@@ -1,3 +1,4 @@
+import { MatRipple } from '@angular/material/core';
 import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
 import type { EChartsOption } from 'echarts';
@@ -11,14 +12,14 @@ export interface ChartLegendItem {
 
 @Component({
   selector: 'app-scrollable-chart-legend',
-  imports: [NgTemplateOutlet, ScrollableRowComponent],
+  imports: [MatRipple, NgTemplateOutlet, ScrollableRowComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (items().length) {
       <div appScrollableRow role="group" [attr.aria-label]="label()">
         @for (item of items(); track item.name) {
           @if (interactive()) {
-            <button type="button" class="item" [attr.aria-pressed]="isSelected(item.name)"
+            <button matRipple type="button" class="item" [attr.aria-pressed]="isSelected(item.name)"
               (click)="itemToggled.emit(item.name)">
               <ng-container [ngTemplateOutlet]="label" />
             </button>

@@ -3,7 +3,7 @@
     @if (mobile()) {
         @if (showBackButton) {
             <div class="app-navbar-mobile-start">
-                <button mat-icon-button disableRipple type="button" class="app-navbar-island app-navbar-mobile-back"
+                <button mat-icon-button type="button" class="app-navbar-island app-navbar-mobile-back"
                         [attr.aria-label]="backLabel" [title]="backLabel" (click)="navigateBack()">
                     <mat-icon fontSet="material-symbols-outlined">arrow_back_ios</mat-icon>
                 </button>
@@ -164,7 +164,7 @@
 <ng-template #navbarSyncStatus>
     @if (syncChip(); as chip) {
         @if (chip.opensSettings || (mobile() && web()?.notice())) {
-            <button type="button" class="app-navbar-status app-navbar-sync-warning"
+            <button matRipple type="button" class="app-navbar-status app-navbar-sync-warning"
                     [class.app-navbar-status-error]="chip.tone === 'error'"
                     [class.app-navbar-status-warning]="chip.tone === 'warning'"
                     [class.app-navbar-status-muted]="chip.label === syncLabels.syncing || chip.label === syncLabels.synced"
@@ -186,24 +186,24 @@
     <div class="app-mobile-tab-bar-anchor">
         <nav class="app-mobile-tab-bar app-glass" aria-label="Mobile navigation"
              (mousedown)="preventNavbarPointerFocus($event)" (keydown)="navbarPointerInteraction = false">
-            <a mat-icon-button disableRipple [routerLink]="RoutePath.MainPage" aria-label="Home"
+            <a mat-icon-button [routerLink]="RoutePath.MainPage" aria-label="Home"
                routerLinkActive="mobile-tab-active" ariaCurrentWhenActive="page" [routerLinkActiveOptions]="{exact: true}">
                 <mat-icon fontSet="material-symbols-outlined">home</mat-icon>
             </a>
-            <button #mobileSearchButton mat-icon-button disableRipple type="button" aria-label="Search all entries"
+            <button #mobileSearchButton mat-icon-button type="button" aria-label="Search all entries"
                     aria-haspopup="dialog" (click)="openMobileSearch($event.detail === 0)">
                 <mat-icon fontSet="material-symbols-outlined">search</mat-icon>
             </button>
-            <button mat-icon-button disableRipple type="button" class="mobile-add-entry"
+            <button mat-icon-button type="button" class="mobile-add-entry"
                     aria-label="Add entry" aria-haspopup="dialog" (click)="mobileEntries.add()">
                 <mat-icon fontSet="material-symbols-outlined">add</mat-icon>
             </button>
-            <a mat-icon-button disableRipple class="mobile-tab-budgets" [routerLink]="RoutePath.MainPage" [queryParams]="{ view: 'budgets' }"
+            <a mat-icon-button class="mobile-tab-budgets" [routerLink]="RoutePath.MainPage" [queryParams]="{ view: 'budgets' }"
                aria-label="Budgets" routerLinkActive="mobile-tab-active" ariaCurrentWhenActive="page"
                [routerLinkActiveOptions]="{exact: true}">
                 <mat-icon fontSet="material-symbols-outlined">savings</mat-icon>
             </a>
-            <button mat-icon-button disableRipple type="button" class="mobile-menu-toggle"
+            <button mat-icon-button type="button" class="mobile-menu-toggle"
                     #mobileMenuTrigger="matMenuTrigger" [matMenuTriggerFor]="mobileNavigation"
                     [matMenuTriggerRestoreFocus]="!navbarPointerInteraction"
                     (pointerdown)="navbarPointerInteraction = true"
@@ -227,7 +227,7 @@
         <app-navbar-search #mobileSearch [mobile]="true" [preferredMonth]="searchPreferredMonth ?? currentMonth()"
                 [collapseOtherMonths]="!!searchPreferredMonth"
                 (entrySelected)="selectMobileSearch($event)" (searchCancelled)="closeMobileSearch()">
-            <button mat-icon-button disableRipple type="button" class="app-mobile-search-cancel app-glass"
+            <button mat-icon-button type="button" class="app-mobile-search-cancel app-glass"
                     aria-label="Close search" autofocus
                     (mousedown)="$event.preventDefault()" (click)="closeMobileSearch($event.detail === 0)">
                 <mat-icon fontSet="material-symbols-outlined">close</mat-icon>

@@ -106,19 +106,30 @@ html, body, h1, h2, h3, h4, h5, h6, p, span, button, input, textarea, select, a,
 }
 
 
+// Keep the ripple neutral over both glass and filled controls.
+html :is(.mat-ripple, .mat-mdc-button-base) .mat-ripple-element {
+  background-color: rgb(128 128 128 / 22%);
+}
+
+.mat-mdc-button-base > :is(.mat-mdc-button-ripple, .mat-mdc-button-persistent-ripple) {
+  border-radius: inherit;
+  overflow: hidden;
+}
+
+html .mat-mdc-button-base:active > .mat-mdc-button-persistent-ripple::before {
+  background-color: gray;
+}
+
 // Apply the selected theme role to each Material button appearance.
 .app-button-primary,
 .app-button-accent,
 .app-button-warn {
   $ink: var(--app-button-color);
   $on-fill: var(--app-button-on-color);
-  $ink-ripple: color-mix(in srgb, #{$ink} 12%, transparent);
-  $fill-ripple: color-mix(in srgb, #{$on-fill} 12%, transparent);
 
   @each $appearance in text, outlined, protected {
     --mat-button-#{$appearance}-label-text-color: #{$ink};
     --mat-button-#{$appearance}-state-layer-color: #{$ink};
-    --mat-button-#{$appearance}-ripple-color: #{$ink-ripple};
   }
   --mat-button-outlined-outline-color: #{$ink};
 
@@ -126,18 +137,15 @@ html, body, h1, h2, h3, h4, h5, h6, p, span, button, input, textarea, select, a,
     --mat-button-#{$appearance}-container-color: #{$ink};
     --mat-button-#{$appearance}-label-text-color: #{$on-fill};
     --mat-button-#{$appearance}-state-layer-color: #{$on-fill};
-    --mat-button-#{$appearance}-ripple-color: #{$fill-ripple};
   }
 
   --mat-icon-button-icon-color: #{$ink};
   --mat-icon-button-state-layer-color: #{$ink};
-  --mat-icon-button-ripple-color: #{$ink-ripple};
 
   @each $appearance in fab, fab-small {
     --mat-#{$appearance}-container-color: #{$ink};
     --mat-#{$appearance}-foreground-color: #{$on-fill};
     --mat-#{$appearance}-state-layer-color: #{$on-fill};
-    --mat-#{$appearance}-ripple-color: #{$fill-ripple};
   }
 
 
@@ -393,6 +401,7 @@ html :is(.mat-mdc-select-panel, .mat-mdc-autocomplete-panel)
   .mat-bottom-sheet-container,
   .app-chart-tooltip
 ) {
+  -webkit-backdrop-filter: blur(var(--app-overlay-blur));
   backdrop-filter: blur(var(--app-overlay-blur));
 }
 
@@ -436,12 +445,14 @@ html.dark-theme [echarts] svg {
 // Material animates the tooltip wrapper, which bounds blur on its surface.
 .mat-mdc-tooltip {
   border-radius: var(--app-radius-compact);
+  -webkit-backdrop-filter: blur(var(--app-overlay-blur));
   backdrop-filter: blur(var(--app-overlay-blur));
 }
 
 // Material animates opacity on the container, which bounds blur on its children.
 .mat-mdc-snack-bar-container {
   border-radius: var(--app-radius);
+  -webkit-backdrop-filter: blur(var(--app-snackbar-blur));
   backdrop-filter: blur(var(--app-snackbar-blur));
 }
 

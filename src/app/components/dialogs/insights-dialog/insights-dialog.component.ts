@@ -1,3 +1,4 @@
+import { CompactDialogCloseDirective } from '../shared/compact-dialog-close.directive';
 import { CommonModule } from '@angular/common';
 import { Component, inject, ChangeDetectionStrategy } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
@@ -9,7 +10,7 @@ import { MatIconModule } from '@angular/material/icon';
 
 @Component({
     selector: 'app-insights-dialog',
-    imports: [MatDialogModule, MatButtonModule, CommonModule, MatDividerModule, MatIconModule],
+    imports: [CompactDialogCloseDirective, MatDialogModule, MatButtonModule, CommonModule, MatDividerModule, MatIconModule],
     templateUrl: './insights-dialog.component.html',
     changeDetection: ChangeDetectionStrategy.Eager,
     styleUrl: './insights-dialog.component.scss'

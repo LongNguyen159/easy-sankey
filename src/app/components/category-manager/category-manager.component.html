@@ -5,7 +5,7 @@
       <h1 id="categories-heading" class="m-0! text-2xl font-bold">Categories</h1>
     }
     @if (mobile() && showHeading()) {
-      <button mat-icon-button disableRipple type="button" aria-label="Add category" (click)="openEditor()">
+      <button mat-icon-button type="button" aria-label="Add category" (click)="openEditor()">
         <mat-icon fontSet="material-symbols-outlined">add</mat-icon>
       </button>
     } @else {
@@ -38,7 +38,7 @@
           </span>
         </ng-template>
         <ng-template #categoryEdit>
-          <button mat-button disableRipple type="button" class="category-edit" [attr.aria-label]="'Edit ' + category.label"
+          <button mat-button type="button" class="category-edit" [attr.aria-label]="'Edit ' + category.label"
               (click)="openEditor(category)" (keydown.delete)="remove(category)">
             <ng-container [ngTemplateOutlet]="categoryLabel" />
           </button>

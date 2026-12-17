@@ -26,7 +26,7 @@
         <section class="mobile-home-section" aria-labelledby="mobile-budget-title">
           <div class="mobile-section-heading">
             <h2 id="mobile-budget-title">Budgets</h2>
-            <a mat-icon-button disableRipple routerLink="/" [queryParams]="{ view: 'budgets' }" aria-label="View budgets">
+            <a mat-icon-button routerLink="/" [queryParams]="{ view: 'budgets' }" aria-label="View budgets">
               <mat-icon>chevron_right</mat-icon>
             </a>
           </div>
@@ -52,14 +52,14 @@
           <div class="mobile-section-heading">
             <h2 id="mobile-entries-title">Entries</h2>
             @if (canExpandMobileEntries()) {
-              <button mat-button disableRipple type="button" [attr.aria-expanded]="showAllMobileEntries()"
+              <button mat-button type="button" [attr.aria-expanded]="showAllMobileEntries()"
                       (click)="toggleMobileEntries()">
                 {{ showAllMobileEntries() ? 'Show less' : 'See all' }}
               </button>
             }
           </div>
           @if (dataService.retrieveFixCostsLinks(month.month).length || month.rawInput.some(isRecurringEntry)) {
-            <button mat-button disableRipple type="button" [disabled]="applyingRecurring()"
+            <button mat-button type="button" [disabled]="applyingRecurring()"
                     (click)="applyMonthlyRecurring(month.month)">
               <mat-icon fontSet="material-symbols-outlined">event_repeat</mat-icon>
               {{ month.rawInput.some(isRecurringEntry) ? 'Update Monthly Recurring' : 'Apply Monthly Recurring' }}
@@ -90,8 +90,8 @@
   <div class="mobile-budget-heading">
     <h1>Budgets</h1>
     <div class="mobile-budget-actions">
-      <button mat-button disableRipple type="button" aria-label="Manage budgets" (click)="manageBudgets()">Manage</button>
-      <button mat-icon-button disableRipple type="button" aria-label="Add budget" (click)="manageBudgets(true)">
+      <button mat-button type="button" aria-label="Manage budgets" (click)="manageBudgets()">Manage</button>
+      <button mat-icon-button type="button" aria-label="Add budget" (click)="manageBudgets(true)">
         <mat-icon fontSet="material-symbols-outlined">add</mat-icon>
       </button>
     </div>

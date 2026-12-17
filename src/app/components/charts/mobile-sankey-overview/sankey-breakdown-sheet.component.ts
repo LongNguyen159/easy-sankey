@@ -1,3 +1,4 @@
+import { MatRipple } from '@angular/material/core';
 import { CurrencyPipe, NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import type { Signal } from '@angular/core';
@@ -19,7 +20,7 @@ const byAmount = (a: { amount: number }, b: { amount: number }) => b.amount - a.
 
 @Component({
   selector: 'app-sankey-breakdown-sheet',
-  imports: [CurrencyPipe, NgTemplateOutlet, MatButtonModule, MatDialogModule, MatExpansionModule, MatIconModule],
+  imports: [MatRipple, CurrencyPipe, NgTemplateOutlet, MatButtonModule, MatDialogModule, MatExpansionModule, MatIconModule],
   templateUrl: './sankey-breakdown-sheet.component.html',
   styleUrl: './sankey-breakdown-sheet.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

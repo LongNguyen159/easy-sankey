@@ -10,7 +10,7 @@ import { InsightsDialogComponent } from '../components/dialogs/insights-dialog/i
 import { TrackerDialogComponent } from '../components/dialogs/tracker-dialog/tracker-dialog.component';
 import { TrackerSelectorDialogComponent } from '../components/dialogs/tracker-selector-dialog/tracker-selector-dialog.component';
 
-export const largeDialogMaxHeight = 'min(var(--app-dialog-height-limit, 90dvh), calc(100dvh - 2 * max(var(--app-dialog-vertical-inset, 0px), var(--app-compact-dialog-inset, 0px))))';
+export const largeDialogMaxHeight = 'min(var(--app-dialog-height-limit, 90dvh), var(--app-floating-dialog-max-height, calc(100dvh - 2 * max(var(--app-dialog-vertical-inset, 0px), var(--app-compact-dialog-inset, 0px)))))';
 
 @Injectable({
   providedIn: 'root'

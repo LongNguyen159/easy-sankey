@@ -1,3 +1,4 @@
+import { MatRipple } from '@angular/material/core';
 import { CurrencyPipe, NgTemplateOutlet } from '@angular/common';
 import { Component, computed, ElementRef, inject, input, linkedSignal, output, signal, viewChild } from '@angular/core';
 import { toObservable, toSignal } from '@angular/core/rxjs-interop';
@@ -17,7 +18,7 @@ import { RoutePath } from '../models';
 
 @Component({
   selector: 'app-navbar-search',
-  imports: [AnimateContentHeightDirective, CurrencyPipe, MatAutocompleteModule, MatIconModule, NgTemplateOutlet],
+  imports: [MatRipple, AnimateContentHeightDirective, CurrencyPipe, MatAutocompleteModule, MatIconModule, NgTemplateOutlet],
   template: `
     @if (mobile()) {
       <div class="app-mobile-search-row">
@@ -53,7 +54,7 @@ import { RoutePath } from '../models';
                     <div class="app-mobile-search-heading"
                       [class.app-search-section-break]="collapseOtherMonths() || localResults().length > 0">
                       @if (collapseOtherMonths()) {
-                        <button type="button" class="flex w-full cursor-pointer items-center justify-between gap-2 text-start"
+                        <button matRipple type="button" class="flex w-full cursor-pointer items-center justify-between gap-2 text-start"
                           [attr.aria-expanded]="otherMonthsExpanded()" aria-controls="mobile-search-other-months"
                           (mousedown)="$event.preventDefault()" (click)="otherMonthsExpanded.update(value => !value)">
                           Other months
@@ -140,7 +141,7 @@ import { RoutePath } from '../models';
       }
     </ng-template>
     <ng-template #mobileResult let-entry>
-      <button type="button" class="app-mobile-search-result"
+      <button matRipple type="button" class="app-mobile-search-result"
         [class.app-mobile-search-result-active]="entry === firstMobileResult()"
         [attr.aria-disabled]="!mobileResultsCurrent()"
         (mousedown)="$event.preventDefault()" (click)="openEntry(entry)">

@@ -12,6 +12,7 @@
   max-width: none;
   min-width: 0;
   border-radius: var(--app-radius);
+  -webkit-backdrop-filter: blur(var(--app-overlay-blur)) saturate(150%);
   backdrop-filter: blur(var(--app-overlay-blur)) saturate(150%);
 }
 

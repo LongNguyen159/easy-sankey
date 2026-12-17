@@ -1,3 +1,4 @@
+import { MatRipple } from '@angular/material/core';
 import { webRuntime } from '../../data/web-runtime';
 import { Component, computed, DestroyRef, effect, inject, Input, ChangeDetectionStrategy, OnDestroy, signal, ElementRef, viewChild, afterNextRender, afterRenderEffect, input, Renderer2 } from '@angular/core';
 import { Overlay } from '@angular/cdk/overlay';
@@ -34,7 +35,7 @@ const syncedChipDurationMs = 3000;
       '(window:scroll)': 'onScroll()',
       '(window:resize)': 'updateMobileMonthVisibility()',
     },
-    imports: [MatMenuModule, MatIconModule, MatButtonModule, RouterModule,
+    imports: [MatRipple, MatMenuModule, MatIconModule, MatButtonModule, RouterModule,
         CommonModule, MatAutocompleteOrigin, NavbarSearchComponent
     ],
     templateUrl: './navbar.component.html',

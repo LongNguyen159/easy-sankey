@@ -141,7 +141,7 @@
         ></div>
     </div>
     @if (showResizeHandle()) {
-        <button type="button" class="sankey-resize-handle"
+        <button matRipple type="button" class="sankey-resize-handle"
             aria-label="Resize chart height with the Up and Down arrow keys"
             (pointerdown)="startChartResize($event, chartContainer.offsetHeight)"
             (pointermove)="moveChartResize($event)"

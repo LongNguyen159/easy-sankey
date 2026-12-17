@@ -16,7 +16,7 @@
   @if (mobile()) {
     <header class="recurring-mobile-header">
       <h1>Monthly Recurring</h1>
-      <button mat-icon-button disableRipple type="button" class="app-glass recurring-mobile-icon"
+      <button mat-icon-button type="button" class="app-glass recurring-mobile-icon"
           aria-label="Monthly Recurring options" [matMenuTriggerFor]="menu">
         <mat-icon fontSet="material-symbols-outlined">more_horiz</mat-icon>
       </button>
@@ -30,12 +30,12 @@
       </mat-button-toggle-group>
 
       @if (reordering()) {
-        <button mat-icon-button disableRipple type="button" class="app-glass recurring-mobile-icon"
+        <button mat-icon-button type="button" class="app-glass recurring-mobile-icon"
             aria-label="Done reordering" (click)="reordering.set(false)">
           <mat-icon fontSet="material-symbols-outlined">done</mat-icon>
         </button>
       } @else {
-        <button mat-icon-button disableRipple type="button" class="app-glass recurring-mobile-icon recurring-mobile-add"
+        <button mat-icon-button type="button" class="app-glass recurring-mobile-icon recurring-mobile-add"
             [attr.aria-label]="section() === 'investments' ? 'Add investment' : 'Add income or cost'"
             aria-haspopup="dialog" [disabled]="saveStatus() === 'Saving…'" (click)="openMobileTemplate()">
           <mat-icon fontSet="material-symbols-outlined">add</mat-icon>
@@ -46,7 +46,7 @@
     @if (mobileHelpOpen()) {
       <div class="recurring-mobile-help">
         <p>Use Apply Monthly Recurring or Update Monthly Recurring under Entries on Home to apply these templates to the selected month.</p>
-        <button mat-icon-button disableRipple type="button" aria-label="Dismiss help" (click)="mobileHelpOpen.set(false)">
+        <button mat-icon-button type="button" aria-label="Dismiss help" (click)="mobileHelpOpen.set(false)">
           <mat-icon fontSet="material-symbols-outlined">close</mat-icon>
         </button>
       </div>
@@ -149,7 +149,7 @@
     @for (group of entryGroups; track group.id) {
       <section class="entry-category-section">
         <h3 class="category-section-title">
-          <button type="button" class="category-section-heading" (click)="toggleGroup(group.id)"
+          <button matRipple type="button" class="category-section-heading" (click)="toggleGroup(group.id)"
             [attr.aria-expanded]="!collapsedGroups.has(group.id)">
             @if (group.category; as category) {
               <mat-icon fontSet="material-symbols-outlined" [style.color]="colorService.isDarkMode() ? category.colorDark : category.colorLight">{{ category.icon }}</mat-icon>

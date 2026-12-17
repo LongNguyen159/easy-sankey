@@ -73,7 +73,7 @@ import { EntrySwipeRowComponent } from '../entry-swipe-row/entry-swipe-row.compo
   template: `
     <app-entry-swipe-row presentation="list" [enabled]="!disabled()" [deleteLabel]="'Delete ' + name()"
         (deleteRequested)="deleteRequested.emit()">
-      <button mat-button disableRipple type="button" class="entry-edit" [class.entry-highlighted]="highlighted()" [disabled]="disabled()"
+      <button mat-button type="button" class="entry-edit" [class.entry-highlighted]="highlighted()" [disabled]="disabled()"
           (click)="editRequested.emit()" (keydown.delete)="deleteRequested.emit()">
         <span class="entry-line">
           <span class="entry-name" data-sensitive-data>{{ name() }}</span>

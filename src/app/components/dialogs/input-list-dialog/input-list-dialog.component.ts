@@ -1,3 +1,4 @@
+import { CompactDialogCloseDirective } from '../shared/compact-dialog-close.directive';
 import { ChangeDetectionStrategy, Component, computed, DestroyRef, inject, OnInit, viewChild } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { CdkContextMenuTrigger } from '@angular/cdk/menu';
@@ -23,7 +24,7 @@ export type InputListDialogResult = true | { revealEntryId: string };
 
 @Component({
     selector: 'app-input-list-dialog',
-    imports: [CdkContextMenuTrigger, MatButtonModule, MatDialogModule, MatIconModule, InputListComponent],
+    imports: [CompactDialogCloseDirective, CdkContextMenuTrigger, MatButtonModule, MatDialogModule, MatIconModule, InputListComponent],
     templateUrl: './input-list-dialog.component.html',
     styleUrl: './input-list-dialog.component.scss',
     changeDetection: ChangeDetectionStrategy.OnPush

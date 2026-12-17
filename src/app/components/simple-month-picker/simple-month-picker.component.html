@@ -1,5 +1,5 @@
 <div class="flex flex-row justify-center items-center">
-    <button mat-button disableRipple type="button" class="month-picker-trigger" [matMenuTriggerFor]="calendarMenu"
+    <button mat-button type="button" class="month-picker-trigger" [matMenuTriggerFor]="calendarMenu"
       [attr.aria-label]="label + ', ' + (selectedDate() | date: 'MMM yyyy')">
       <span data-sensitive-data>{{ selectedDate() | date: 'MMM yyyy' }}</span>
     </button>

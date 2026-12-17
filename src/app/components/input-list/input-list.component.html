@@ -175,7 +175,7 @@
         <section class="entry-category-section">
           <div class="entry-sticky-header material-background-dialog-custom">
             <h3 class="category-section-title">
-              <button type="button" class="category-section-heading" (click)="toggleGroup(group.id)"
+              <button matRipple type="button" class="category-section-heading" (click)="toggleGroup(group.id)"
                 [attr.aria-expanded]="!collapsedGroups.has(group.id)">
                 <span class="entry-group-label">
                   @if (group.category; as category) {

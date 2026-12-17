@@ -3,12 +3,12 @@
 @let unit = currency.getSelectedCurrency();
 <header class="app-sheet-toolbar">
   @if (groups && group) {
-    <button mat-icon-button disableRipple class="app-sheet-dismiss" type="button" (click)="data.selectGroup(null)"
+    <button mat-icon-button class="app-sheet-dismiss" type="button" (click)="data.selectGroup(null)"
             aria-label="Back to groups">
       <mat-icon fontSet="material-symbols-outlined">arrow_back</mat-icon>
     </button>
   } @else {
-    <button mat-icon-button disableRipple class="app-sheet-dismiss" type="button" mat-dialog-close aria-label="Close breakdown">
+    <button mat-icon-button class="app-sheet-dismiss" type="button" mat-dialog-close aria-label="Close breakdown">
       <mat-icon fontSet="material-symbols-outlined">close</mat-icon>
     </button>
   }
@@ -36,7 +36,7 @@
     <ul class="flow-entries">
       @for (item of groups; track item.id) {
         <li>
-          <button type="button" class="flow-row" (click)="data.selectGroup(item.id)">
+          <button matRipple type="button" class="flow-row" (click)="data.selectGroup(item.id)">
             <span data-sensitive-data>{{ item.label }}</span>
             <strong data-sensitive-data>{{ item.amount | currency: unit }}</strong>
           </button>
@@ -50,7 +50,7 @@
   <ul class="flow-entries">
     @for (row of rows; track row.id) {
       <li>
-        <button type="button" class="flow-row" (click)="data.editEntry(row.id)">
+        <button matRipple type="button" class="flow-row" (click)="data.editEntry(row.id)">
           <span class="row-label" data-sensitive-data>{{ row.label }}</span>
           <span class="entry-amount text-sm" [class]="nested ? 'font-normal' : 'font-bold'"
                 data-sensitive-data>{{ row.amount | currency: unit }}</span>

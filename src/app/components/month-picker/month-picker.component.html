@@ -1,13 +1,13 @@
 <div class="flex flex-row justify-center items-center py-1">
-  <button mat-icon-button disableRipple class="flex!" aria-label="Previous month" (click)="previousMonth()">
+  <button mat-icon-button class="flex!" aria-label="Previous month" (click)="previousMonth()">
     <mat-icon>chevron_left</mat-icon>
   </button>
 
-  <button mat-button disableRipple class="month-picker-trigger" [matMenuTriggerFor]="calendarMenu">
+  <button mat-button class="month-picker-trigger" [matMenuTriggerFor]="calendarMenu">
     <span data-sensitive-data>{{ selectedDate() | date: 'MMM yyyy' }}</span>
   </button>
 
-  <button mat-icon-button disableRipple class="flex!" aria-label="Next month" (click)="nextMonth()">
+  <button mat-icon-button class="flex!" aria-label="Next month" (click)="nextMonth()">
     <mat-icon>chevron_right</mat-icon>
   </button>
 </div>
