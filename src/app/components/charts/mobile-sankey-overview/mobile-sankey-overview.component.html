@@ -1,7 +1,4 @@
 @let model = flow();
-@let unit = currency.getSelectedCurrency();
-@let savings = month().savings;
-@let rate = savings?.savingsRate;
 <div class="flex flex-wrap justify-end">
   @if (model.groups.length) {
     <button mat-button disableRipple type="button" aria-haspopup="dialog" (click)="openBreakdown()">Browse groups</button>
@@ -9,26 +6,7 @@
   <button mat-button disableRipple type="button" (click)="fullChartRequested.emit()">Full Sankey</button>
 </div>
 
-<mat-card appearance="filled" class="mobile-month-summary">
-  <dl aria-label="Month summary">
-    <div class="mobile-cash-surplus">
-      <dt>{{ model.balance < 0 ? 'Cash deficit' : 'Cash surplus' }}</dt>
-      <dd data-sensitive-data>{{ model.balance | currency: unit }}</dd>
-    </div>
-    @if (savings && savings.investments !== 0) {
-      <div class="mobile-summary-stat">
-        <dt>Total savings</dt>
-        <dd data-sensitive-data>{{ savings.totalSavings | currency: unit }}</dd>
-      </div>
-    }
-    @if (rate != null) {
-      <div class="mobile-summary-stat">
-        <dt>Savings rate</dt>
-        <dd data-sensitive-data>{{ rate / 100 | percent: '1.0-1' }}</dd>
-      </div>
-    }
-  </dl>
-</mat-card>
+<app-mobile-month-summary [balance]="model.balance" [savings]="month().savings" />
 
 @if (model.links.length) {
   <div echarts class="overview-flow app-chart-touch-preview" aria-hidden="true"

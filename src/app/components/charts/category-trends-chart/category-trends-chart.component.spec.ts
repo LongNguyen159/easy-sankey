@@ -1,5 +1,6 @@
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { DatePipe } from '@angular/common';
+import type { ECElementEvent, EChartsType } from 'echarts';
 import { provideRouter } from '@angular/router';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { provideTestDatabase } from '../../../testing/database';
@@ -25,6 +26,22 @@ describe('CategoryTrendsChartComponent', () => {
 
   it('should create', () => {
     expect(component).toBeTruthy();
+  });
+
+  it('cancels the browser tap click before opening category details from a bar', () => {
+    const on = jasmine.createSpy('on');
+    component.onChartInit({ on, isDisposed: () => true } as unknown as EChartsType);
+    const handleClick = on.calls.mostRecent().args[2] as (event: ECElementEvent) => void;
+    const touchEnd = new Event('touchend', { cancelable: true });
+    const selection = spyOn(component.categorySelected, 'emit').and.callFake(() => {
+      expect(touchEnd.defaultPrevented).toBeTrue();
+    });
+
+    handleClick({
+      seriesType: 'bar', seriesName: 'Food', dataIndex: 0, event: { event: touchEnd },
+    } as ECElementEvent);
+
+    expect(selection).toHaveBeenCalledOnceWith({ categoryId: 'Food', month: undefined });
   });
 
   it('stacks category areas and keeps forecast shading when switching views', () => {

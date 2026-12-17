@@ -11,6 +11,10 @@ interface SheetDismissGesture {
 export class MobileViewportService {
   private readonly document = inject(DOCUMENT);
 
+  guardDialogScroll(panel: HTMLElement): () => void {
+    return this.handleOverlayTouches(panel, undefined, true);
+  }
+
   keepSheetFieldVisible(panel: HTMLElement, content: HTMLElement, gesture?: SheetDismissGesture): () => void {
     const window = this.document.defaultView;
     if (!window) return () => {};
@@ -67,7 +71,7 @@ export class MobileViewportService {
     });
     const blockScrollThrough = window.matchMedia('(display-mode: standalone)').matches;
     const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
-    const stopTouchHandling = this.handleSheetTouches(panel, content, blockScrollThrough, reduceMotion, gesture);
+    const stopTouchHandling = this.handleOverlayTouches(panel, content, blockScrollThrough, reduceMotion, gesture);
     panel.addEventListener('focusin', revealField);
     return () => {
       stopTouchHandling();
@@ -76,11 +80,11 @@ export class MobileViewportService {
     };
   }
 
-  private handleSheetTouches(
-    panel: HTMLElement, content: HTMLElement, blockScrollThrough: boolean, reduceMotion: MediaQueryList,
+  private handleOverlayTouches(
+    panel: HTMLElement, content: HTMLElement | undefined, blockScrollThrough: boolean, reduceMotion?: MediaQueryList,
     gesture?: SheetDismissGesture,
   ): () => void {
-    const surface = panel.querySelector<HTMLElement>('.mat-mdc-dialog-surface');
+    const surface = gesture && panel.querySelector<HTMLElement>('.mat-mdc-dialog-surface');
     if (!blockScrollThrough && (!surface || !gesture)) return () => {};
 
     const dismissDistance = 88;
@@ -99,7 +103,7 @@ export class MobileViewportService {
       if (shouldDismiss && gesture?.dismiss()) return;
       if (surface && offset) {
         surface.style.removeProperty('translate');
-        if (!reduceMotion.matches) {
+        if (!reduceMotion?.matches) {
           snapBack = surface.animate([{translate: offset}, {translate: '0 0'}], {
             duration: 180, easing: 'ease-out',
           });
@@ -110,7 +114,7 @@ export class MobileViewportService {
     const onTouchStart = (event: TouchEvent) => {
       finishPull(false);
       previousTouch = event.touches[0];
-      if (!surface || !gesture?.enabled() || event.touches.length !== 1 || !(event.target instanceof Element)) return;
+      if (!surface || !content || !gesture?.enabled() || event.touches.length !== 1 || !(event.target instanceof Element)) return;
       if (!event.target.closest('input, textarea, [contenteditable]') &&
         (!content.contains(event.target) || content.scrollTop <= 0)) {
         pullStart = previousTouch;
@@ -128,7 +132,7 @@ export class MobileViewportService {
           if (event.cancelable) event.preventDefault();
           pulling = true;
           distance = Math.max(0, y);
-          if (!reduceMotion.matches) {
+          if (!reduceMotion?.matches) {
             snapBack?.cancel();
             surface.style.translate = `0 ${distance * 0.8}px`;
           }
@@ -142,9 +146,20 @@ export class MobileViewportService {
       const deltaY = previousTouch.clientY - start.clientY;
       if (Math.abs(deltaY) <= Math.abs(previousTouch.clientX - start.clientX)) return;
 
-      const canScroll = event.target instanceof Node && content.contains(event.target) &&
-        (deltaY > 0 ? content.scrollTop > 0 : content.scrollTop + content.clientHeight < content.scrollHeight - 1);
-      if (!canScroll && event.cancelable) event.preventDefault();
+      const canScroll = (element: Element) => deltaY > 0
+        ? element.scrollTop > 0
+        : element.scrollTop + element.clientHeight < element.scrollHeight - 1;
+      if (content) {
+        if (event.target instanceof Node && content.contains(event.target) && canScroll(content)) return;
+      } else {
+        // Dialogs can have nested scrolling regions, including the dialog surface itself.
+        for (let element = event.target instanceof Element ? event.target : null;
+          element && element !== panel; element = element.parentElement) {
+          const overflow = this.document.defaultView?.getComputedStyle(element).overflowY;
+          if ((overflow === 'auto' || overflow === 'scroll') && canScroll(element)) return;
+        }
+      }
+      if (event.cancelable) event.preventDefault();
     };
     const onTouchEnd = () => finishPull(true);
     const onTouchCancel = () => finishPull(false);

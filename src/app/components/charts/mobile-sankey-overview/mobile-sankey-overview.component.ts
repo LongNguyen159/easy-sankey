@@ -1,15 +1,13 @@
-import { CurrencyPipe, PercentPipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, DestroyRef, effect, inject, input, linkedSignal, output } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import type { MatDialogRef } from '@angular/material/dialog';
-import { MatCardModule } from '@angular/material/card';
 import type { ECElementEvent, EChartsOption } from 'echarts';
 import { NgxEchartsDirective } from 'ngx-echarts';
 import { appChartInitOptions, provideAppEcharts } from '../../../base-components/base-chart/echarts.provider';
 import { CategoryService } from '../../../services/category.service';
 import { ColorService } from '../../../services/color.service';
-import { CurrencyService } from '../../../services/currency.service';
+import { MobileMonthSummaryComponent } from '../../mobile-month-summary/mobile-month-summary.component';
 import { MobileSheetService } from '../../../services/mobile-sheet.service';
 import { SankeyBreakdownSheetComponent } from './sankey-breakdown-sheet.component';
 import type { SankeyBreakdownData } from './sankey-breakdown-sheet.component';
@@ -18,7 +16,7 @@ import { projectMobileSankey } from './mobile-sankey-data';
 
 @Component({
   selector: 'app-mobile-sankey-overview',
-  imports: [CurrencyPipe, PercentPipe, NgxEchartsDirective, MatButtonModule, MatCardModule],
+  imports: [NgxEchartsDirective, MatButtonModule, MobileMonthSummaryComponent],
   providers: [provideAppEcharts()],
   templateUrl: './mobile-sankey-overview.component.html',
   styleUrl: './mobile-sankey-overview.component.scss',
@@ -37,7 +35,6 @@ export class MobileSankeyOverviewComponent {
   private browsing = false;
   private readonly categories = inject(CategoryService);
   private readonly colorService = inject(ColorService);
-  protected readonly currency = inject(CurrencyService);
   protected readonly chartInitOptions = appChartInitOptions;
   protected readonly flow = computed(() => projectMobileSankey(this.month(), id => this.categories.get(id)?.label));
   protected readonly selection = linkedSignal({

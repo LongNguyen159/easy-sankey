@@ -22,8 +22,8 @@ export class MobileEntryService {
   private opening = false;
   private readonly dialogId = 'mobile-entry';
 
-  add(): void {
-    this.open({ month: formatDateToYYYYMM(this.data.selectedActiveDate) });
+  add(month = formatDateToYYYYMM(this.data.selectedActiveDate)): void {
+    this.open({ month });
   }
 
   async edit(month: string, id: string): Promise<void> {

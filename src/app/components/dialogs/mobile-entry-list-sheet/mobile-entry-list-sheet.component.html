@@ -1,0 +1,20 @@
+<header class="app-sheet-toolbar">
+  <button mat-icon-button disableRipple type="button" class="app-sheet-dismiss" mat-dialog-close aria-label="Close entries">
+    <mat-icon fontSet="material-symbols-outlined">close</mat-icon>
+  </button>
+  <h2 mat-dialog-title>Entries</h2>
+</header>
+<mat-dialog-content>
+  <ul class="app-mobile-entry-list">
+    @for (entry of entries(); track entry.id) {
+      <li class="app-mobile-list-item">
+        <app-mobile-entry-row [name]="entry.target" [type]="entry.type" [amount]="entry.value"
+          [currency]="currency.getSelectedCurrency()"
+          (editRequested)="entryEditor.edit(month().month, entry.id)"
+          (deleteRequested)="entryDeletion.delete(month().month, entry.id)" />
+      </li>
+    } @empty {
+      <li class="px-2 py-3">No entries this month.</li>
+    }
+  </ul>
+</mat-dialog-content>

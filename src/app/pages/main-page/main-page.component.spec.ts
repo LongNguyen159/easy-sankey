@@ -361,7 +361,6 @@ describe('MainPageComponent', () => {
     for (const spendingBudgetCount of [2, 3]) {
       const month = calculateMonth(entries.slice(0, spendingBudgetCount + 1), '2026-11', '-', () => false, envelopes);
       component.entriesOfOneMonth = month;
-      component.pieChartDataNetto = month.pieData;
       fixture.detectChanges();
 
       const section: HTMLElement = fixture.nativeElement.querySelector('[aria-label="Budgets"]');

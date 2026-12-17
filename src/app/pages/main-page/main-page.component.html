@@ -20,31 +20,9 @@
       <app-month-picker #mobilePicker class="mobile-month-picker" (monthSelected)="onMonthChanges($event)" [highlightedMonths]="highlightMonths()" />
       @if (entriesOfOneMonth?.month ? entriesOfOneMonth : undefined; as month) {
         @let currency = currencyService.getSelectedCurrency();
-        @let savings = dataService.isDemo() ? undefined : month.savings;
-        @let hasInvestments = savings && savings.investments !== 0;
-        <mat-card appearance="filled" class="mobile-month-summary">
-          <dl aria-label="Month summary">
-            <div class="mobile-cash-surplus">
-              <dt>Cash surplus</dt>
-              <dd data-sensitive-data>{{ (dataService.isDemo() ? 0 : (parseCashSurplus(month.remainingBalance) || 0)) | currency: currency }}</dd>
-            </div>
-            @if (savings) {
-              @let savingsRate = savings.savingsRate;
-              @if (hasInvestments) {
-                <div class="mobile-summary-stat">
-                  <dt>Total savings</dt>
-                  <dd data-sensitive-data>{{ savings.totalSavings | currency: currency }}</dd>
-                </div>
-              }
-              @if (savingsRate != null) {
-                <div class="mobile-summary-stat">
-                  <dt>Savings rate</dt>
-                  <dd data-sensitive-data>{{ savingsRate / 100 | percent: '1.0-1' }}</dd>
-                </div>
-              }
-            }
-          </dl>
-        </mat-card>
+        <app-mobile-month-summary
+          [balance]="dataService.isDemo() ? 0 : (parseCashSurplus(month.remainingBalance) || 0)"
+          [savings]="dataService.isDemo() ? undefined : month.savings" />
         <section class="mobile-home-section" aria-labelledby="mobile-budget-title">
           <div class="mobile-section-heading">
             <h2 id="mobile-budget-title">Budgets</h2>
@@ -109,169 +87,24 @@
   }
   <div class="p-4 app-compact-page-padding">
     <div [ngClass]="mobile() ? 'flex flex-col' : isVerticalLayout ? 'flex flex-col p-4' : 'grid grid-cols-2 gap-8 p-4'">
-      <!-- CHART SECTION -->
-      <div class="flex flex-col gap-8">
-        @if (mobile() && !fullSankey() && !revealedEntryName()) {
-          <section aria-label="Sankey overview">
-            <app-mobile-sankey-overview [month]="entriesOfOneMonth" (entryClicked)="openChartEntry($event)"
-                (createEntry)="mobileEntries.add()" (fullChartRequested)="fullSankey.set(true)" />
-          </section>
-        } @else {
-          <section #sankeySection class="scroll-mt-24">
-            <div class="flex w-full items-center justify-end gap-2 whitespace-nowrap">
-              @let orientationLabel = isSankeyVertical ? 'Horizontal View' : 'Vertical View';
-              @let orientationIcon = isSankeyVertical ? 'swap_horiz' : 'swap_vert';
-              @if (mobile()) {
-                <button mat-icon-button type="button" class="sm:hidden!" [attr.aria-label]="orientationLabel"
-                        (click)="isSankeyVertical = !isSankeyVertical">
-                  <mat-icon fontSet="material-symbols-outlined">{{ orientationIcon }}</mat-icon>
-                </button>
-              }
-              <button mat-button [class.max-sm:hidden!]="mobile()" (click)="isSankeyVertical = !isSankeyVertical">
-                <mat-icon fontSet="material-symbols-outlined">{{ orientationIcon }}</mat-icon>
-                {{ orientationLabel }}
-              </button>
-              <button mat-button (click)="isShowInsights = !isShowInsights">
-                <mat-icon fontSet="material-symbols-outlined">{{ isShowInsights ? 'hide_source' : 'show_chart' }}</mat-icon>
-                {{ isShowInsights ? 'Hide Trends' : 'Show Trends' }}
-              </button>
-              @if (mobile()) {
-                <button mat-button disableRipple type="button" class="shrink-0" (click)="showSankeyOverview()">Overview</button>
-              }
-            </div>
-            <app-sankey-chart
-              [compact]="mobile()"
-              [sankeyData]="entriesOfOneMonth.sankeyData"
-              [entries]="entriesOfOneMonth.rawInput"
-              (entryClicked)="openChartEntry($event)"
-              [remainingBalance]="entriesOfOneMonth.remainingBalance"
-              [savings]="entriesOfOneMonth.savings"
-              [surplusAfterBudgets]="entriesOfOneMonth.surplusAfterBudgets"
-              [surplusAtBudgetLimits]="entriesOfOneMonth.surplusAtBudgetLimits"
-              [totalBudgetOverspending]="entriesOfOneMonth.totalBudgetOverspending"
-              [showResizeHandle]="!mobile()"
-              [orientation]="isSankeyVertical ? 'vertical' : 'horizontal'"
-              [showInsights]="isShowInsights"
-              [monthInsights]="monthInsights"
-              [highlightedEntryName]="revealedEntryName()"
-              (highlightDismissed)="dataService.chartEntryReveal.set(null)"
-            ></app-sankey-chart>
-          </section>
-        }
-
-        @if (mobile()) {
-          <mat-divider class="my-4!" [ngClass]="colorService.isDarkMode() ? 'border-gray-700!' : 'border-gray-300!'"></mat-divider>
-          <ng-container [ngTemplateOutlet]="netIncomeDistribution" />
-          <mat-divider [ngClass]="colorService.isDarkMode() ? 'border-gray-700!' : 'border-gray-300!'"></mat-divider>
-        }
-
-        <ng-container [ngTemplateOutlet]="monthlyBudgets" />
-
-        @if (!mobile()) {
-          <mat-divider [ngClass]="colorService.isDarkMode() ? 'border-gray-700!' : 'border-gray-300!'"></mat-divider>
-          <ng-container [ngTemplateOutlet]="netIncomeDistribution" />
-        }
-
-        @if (showGrossIncomePieChart) {
-          <mat-divider [class.my-4!]="mobile()" [ngClass]="colorService.isDarkMode() ? 'border-gray-700!' : 'border-gray-300!'"></mat-divider>
-          <section>
-            <!-- BRUTTO CHART -->
-            <app-income-distribution-chart [compact]="mobile()" [treeMapData]="treeMapData" [pieChartData]="pieChartDataBrutto" [month]="entriesOfOneMonth" (entryClicked)="openChartEntry($event)" [chartTitle]="'Total Gross Income Distribution'"
-              [totalIncome]="totalGrossIncome"
-            ></app-income-distribution-chart>
-          </section>
-        }
-
-      </div>
+      <app-main-page-single-month [chartData]="entriesOfOneMonth" [highlightedEntryName]="revealedEntryName()"
+        (highlightDismissed)="dataService.chartEntryReveal.set(null)" (entryClicked)="openChartEntry($event)"
+        (createEntry)="mobileEntries.add()" />
     </div>
   </div>
   }
 </div>
 
-<ng-template #netIncomeDistribution>
-  <section>
-    <app-income-distribution-chart [compact]="mobile()" [month]="entriesOfOneMonth" (entryClicked)="openChartEntry($event)" [treeMapData]="treeMapData" [showBreakdown]="true" [regularExpenseTree]="entriesOfOneMonth.regularExpenseTree" [pieChartData]="pieChartDataNetto" [chartTitle]="'Net Income Distribution'"
-      [totalIncome]="totalNetIncome" [totalExpenses]="totalExpenses" [savings]="entriesOfOneMonth.savings"
-    >
-      <button distribution-action mat-icon-button type="button" class="sm:hidden!"
-        aria-label="Did You Know?" (click)="dialogService.openDidYouKnowDialog()">
-        <mat-icon fontSet="material-symbols-outlined">lightbulb_2</mat-icon>
-      </button>
-      <button distribution-action mat-button type="button" (click)="dialogService.openDidYouKnowDialog()" class="max-sm:hidden!">
-        <mat-icon class="mr-1" fontSet="material-symbols-outlined">lightbulb_2</mat-icon>
-        <span>Did You Know?</span>
-      </button>
-
-    </app-income-distribution-chart>
-  </section>
-</ng-template>
-
 <ng-template #monthlyBudgets>
-  @let mobileBudgetView = mobile() && showBudgets();
-  @if (mobileBudgetView) {
-    <div class="mobile-budget-heading">
-      <h1>Budgets</h1>
-      <div class="mobile-budget-actions">
-        <button mat-button disableRipple type="button" aria-label="Manage budgets" (click)="manageBudgets()">Manage</button>
-        <button mat-icon-button disableRipple type="button" aria-label="Add budget" (click)="manageBudgets(true)">
-          <mat-icon fontSet="material-symbols-outlined">add</mat-icon>
-        </button>
-      </div>
+  <div class="mobile-budget-heading">
+    <h1>Budgets</h1>
+    <div class="mobile-budget-actions">
+      <button mat-button disableRipple type="button" aria-label="Manage budgets" (click)="manageBudgets()">Manage</button>
+      <button mat-icon-button disableRipple type="button" aria-label="Add budget" (click)="manageBudgets(true)">
+        <mat-icon fontSet="material-symbols-outlined">add</mat-icon>
+      </button>
     </div>
-  } @else {
-    <h2 class="text-2xl font-bold text-center mt-4">Budgets</h2>
-    <button mat-button class="self-center" (click)="manageBudgets()">Manage budgets</button>
-  }
-  @let budgets = envelopeBudgets();
-  @if (budgets.length) {
-    @let currency = currencyService.getSelectedCurrency();
-    <section aria-label="Budgets" class="monthly-budgets">
-      @if (entriesOfOneMonth.totalBudgetOverspending !== undefined &&
-           (!mobileBudgetView || entriesOfOneMonth.totalBudgetOverspending > 0)) {
-        <p class="budget-overspending text-center text-sm">
-          <span class="opacity-70">Total overspent</span>
-          <strong class="ml-2" data-sensitive-data>{{ entriesOfOneMonth.totalBudgetOverspending | currency: currency }}</strong>
-        </p>
-      }
-      @if (budgets.length >= 3 && !mobileBudgetView) {
-        <app-budget-radar-chart [budgets]="budgets"></app-budget-radar-chart>
-      }
-      <ul class="budget-progress-list">
-        @for (envelope of budgets; track envelope.id) {
-          @let spent = envelope.spent | currency: currency;
-          @let limit = envelope.budget | currency: currency;
-          @let remaining = envelope.budget - envelope.spent;
-          <li [class.budget-under-limit]="remaining > 0" [class.budget-over-limit]="remaining < 0">
-            <div class="budget-progress-header">
-              <span class="budget-progress-name">
-                <span data-sensitive-data>{{ envelope.name }}</span>
-                @if (!envelope.isGlobal) {
-                  <small>
-                    @if (!mobileBudgetView) { • }
-                    This month
-                  </small>
-                }
-              </span>
-            </div>
-            <div class="budget-progress-detail">
-              <span class="budget-progress-status">
-                @if (remaining < 0) {
-                  <span data-sensitive-data>{{ -remaining | currency: currency }}</span> over
-                } @else if (remaining > 0) {
-                  <span data-sensitive-data>{{ remaining | currency: currency }}</span> left
-                } @else {
-                  On budget
-                }
-              </span>
-              <progress max="1" [value]="remaining <= 0 ? 1 : envelope.spent / envelope.budget"
-                [attr.aria-label]="envelope.name" [attr.aria-valuetext]="spent + ' spent of ' + limit"></progress>
-              <span class="budget-progress-amount text-neutral-400" data-sensitive-data>{{ spent }} / {{ limit }}</span>
-            </div>
-          </li>
-        }
-      </ul>
-    </section>
-  } @else {
-    <p class="budget-empty text-center">{{ mobile() || entriesOfOneMonth.envelopes?.length ? 'No budget spending this month.' : 'No budgets set for this month.' }}</p>
-  }
+  </div>
+  <app-monthly-budgets [month]="entriesOfOneMonth" [items]="envelopeBudgets()"
+    [compact]="mobile()" [dedicatedView]="true" />
 </ng-template>

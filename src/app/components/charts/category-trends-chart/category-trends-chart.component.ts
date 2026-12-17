@@ -57,6 +57,9 @@ export class CategoryTrendsChartComponent extends BaseChartComponent implements 
       // Area clicks identify the series but have no data index.
       const monthIndex = dataIndex ?? (event && chart.convertFromPixel({ xAxisIndex: 0 }, event.offsetX));
       const month = typeof monthIndex === 'number' ? this.chartData[monthIndex]?.month : undefined;
+      // ZRender can emit a click during touchend, before the browser dispatches its tap click.
+      // Cancel that later click before it can land on the newly opened dialog backdrop.
+      if (event?.event.type === 'touchend') event.event.preventDefault();
       this.categorySelected.emit({ categoryId: seriesName, month });
     });
   }

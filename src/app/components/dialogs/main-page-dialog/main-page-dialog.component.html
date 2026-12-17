@@ -26,5 +26,5 @@
     <app-main-page-single-month [chartData]="monthData()" [highlightedCategoryId]="highlightActive() && !highlightedEntryName() ? dialogData.categoryId : undefined"
         [highlightedExpenseNames]="highlightActive() && !highlightedEntryName() ? highlightedExpenseNames() : []"
         [highlightedEntryName]="highlightActive() ? highlightedEntryName() : undefined"
-        [allowInteractiveEdit]="true" (highlightDismissed)="highlightActive.set(false)" (entryClicked)="editEntries($event)"></app-main-page-single-month>
+        (highlightDismissed)="highlightActive.set(false)" (entryClicked)="editEntries($event)" (createEntry)="mobileEntries.add(monthData().month)"></app-main-page-single-month>
 </mat-dialog-content>

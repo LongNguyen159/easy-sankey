@@ -1,0 +1,21 @@
+@let unit = currency.getSelectedCurrency();
+@let metrics = savings();
+@let rate = metrics?.savingsRate;
+<dl aria-label="Month summary">
+  <div class="mobile-cash-surplus">
+    <dt>{{ balance() < 0 ? 'Cash deficit' : 'Cash surplus' }}</dt>
+    <dd data-sensitive-data>{{ balance() | currency: unit }}</dd>
+  </div>
+  @if (metrics && metrics.investments !== 0) {
+    <div class="mobile-summary-stat">
+      <dt>Total savings</dt>
+      <dd data-sensitive-data>{{ metrics.totalSavings | currency: unit }}</dd>
+    </div>
+  }
+  @if (rate != null) {
+    <div class="mobile-summary-stat">
+      <dt>Savings rate</dt>
+      <dd data-sensitive-data>{{ rate / 100 | percent: '1.0-1' }}</dd>
+    </div>
+  }
+</dl>

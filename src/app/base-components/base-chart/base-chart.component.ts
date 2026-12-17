@@ -192,10 +192,11 @@ export class BaseChartComponent implements OnDestroy {
         renderer.setCursorStyle('pointer');
       }
     });
-    renderer.on('click', ({offsetX, offsetY}) => {
+    renderer.on('click', ({offsetX, offsetY, event}) => {
       if (this.compactTouch) return;
       const month = monthAtPoint(offsetX, offsetY);
       if (month) {
+        if (event?.type === 'touchend') event.preventDefault();
         selectMonth(month);
       }
     });

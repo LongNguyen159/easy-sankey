@@ -1,15 +1,14 @@
 import { UiService } from '../../services/ui.service';
-import { afterRenderEffect, AnimationCallbackEvent, ChangeDetectionStrategy, Component, computed, effect, ElementRef, inject, Input, linkedSignal, OnChanges, OnInit, SimpleChanges, signal, viewChild, viewChildren, ViewEncapsulation } from '@angular/core';
+import { afterRenderEffect, AnimationCallbackEvent, ChangeDetectionStrategy, Component, computed, ElementRef, inject, Input, OnChanges, OnInit, SimpleChanges, signal, viewChild, viewChildren, ViewEncapsulation } from '@angular/core';
 import { parseLocaleStringToNumber } from '../../utils/utils';
 import { MatMenuModule } from '@angular/material/menu';
-import { MatCardModule } from '@angular/material/card';
+import { MobileMonthSummaryComponent } from '../../components/mobile-month-summary/mobile-month-summary.component';
 import { MatButtonModule } from '@angular/material/button';
 import { CommonModule } from '@angular/common';
 import { MatIconModule } from '@angular/material/icon';
 import {MatChipsModule} from '@angular/material/chips';
-import { MatDividerModule } from '@angular/material/divider';
 import { DataService } from '../../services/data.service';
-import { DifferenceItem, EntryType, MonthlyData, SingleMonthData, TreeNode, UserDefinedLink } from '../../components/models';
+import { EntryType, MonthlyData, SingleMonthData, UserDefinedLink } from '../../components/models';
 import { map, takeUntil } from 'rxjs';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink } from '@angular/router';
@@ -17,22 +16,15 @@ import { MobileLayoutService } from '../../services/mobile-layout.service';
 import { MobileEntryService } from '../../services/mobile-entry.service';
 import { BasePageComponent } from '../../base-components/base-page/base-page.component';
 import { NavbarComponent } from "../../components/navbar/navbar.component";
-import { ColorService } from '../../services/color.service';
 import { MonthPickerComponent } from "../../components/month-picker/month-picker.component";
 import { onMonthChanges } from '../../utils/data-utils';
-import { IncomeDistributionChartComponent } from '../../components/charts/income-distribution-chart/income-distribution-chart.component';
-import { MobileSankeyOverviewComponent } from '../../components/charts/mobile-sankey-overview/mobile-sankey-overview.component';
-import { SankeyChartComponent } from '../../components/charts/sankey-chart/sankey-chart.component';
 import { DialogsService } from '../../services/dialogs.service';
 import { DateChanges } from '../../components/models';
-import { BudgetRadarChartComponent } from "../../components/charts/budget-radar-chart/budget-radar-chart.component";
+import { MonthlyBudgetsComponent, monthlyBudgetItems } from "../../components/monthly-budgets/monthly-budgets.component";
 import { CurrencyService } from "../../services/currency.service";
 import { MatSlideToggleModule } from '@angular/material/slide-toggle';
 import { FormsModule } from '@angular/forms';
-import { MatDialog } from '@angular/material/dialog';
-import { EnvelopeDialogComponent } from '../../components/dialogs/envelope-dialog/envelope-dialog.component';
-import { MobileSheetService } from '../../services/mobile-sheet.service';
-import { calculateDifferences, getLastMonth } from '../../utils/utils';
+import { MainPageSingleMonthComponent } from '../main-page-single-month/main-page-single-month.component';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { EntryDeletionService } from '../../services/entry-deletion.service';
 import { MobileEntryRowComponent } from '../../components/mobile-entry-row/mobile-entry-row.component';
@@ -41,10 +33,10 @@ const recentEntryLimit = 3;
 
 @Component({
     selector: 'app-main-page',
-    imports: [SankeyChartComponent, MobileSankeyOverviewComponent, IncomeDistributionChartComponent,
-        MatButtonModule, MatCardModule, CommonModule, MatIconModule, MatMenuModule, MatDividerModule,
+    imports: [MainPageSingleMonthComponent,
+        MatButtonModule, MobileMonthSummaryComponent, CommonModule, MatIconModule, MatMenuModule,
         NavbarComponent, MonthPickerComponent, RouterLink,
-        MatChipsModule, BudgetRadarChartComponent,
+        MatChipsModule, MonthlyBudgetsComponent,
         MatSlideToggleModule, FormsModule,
         MatTooltipModule, MobileEntryRowComponent],
     templateUrl: './main-page.component.html',
@@ -65,11 +57,8 @@ export class MainPageComponent extends BasePageComponent implements OnInit, OnCh
   isVerticalLayout = true;
 
   dataService = inject(DataService)
-  colorService = inject(ColorService)
   dialogService = inject(DialogsService)
 
-  private readonly dialog = inject(MatDialog);
-  private readonly sheets = inject(MobileSheetService);
 
   protected readonly mobile = inject(MobileLayoutService).active;
   protected readonly mobileMonthPicker = viewChild<MonthPickerComponent>('mobilePicker');
@@ -138,11 +127,6 @@ export class MainPageComponent extends BasePageComponent implements OnInit, OnCh
   protected readonly parseCashSurplus = parseLocaleStringToNumber;
   protected readonly currencyService = inject(CurrencyService);
   private readonly monthData = signal<SingleMonthData>(undefined!);
-  protected readonly fullSankey = linkedSignal({
-    source: this.showSankey,
-    computation: () => false,
-  });
-  private readonly sankeySection = viewChild<ElementRef<HTMLElement>>('sankeySection');
   protected readonly revealedEntryName = computed(() => {
     const reveal = this.dataService.chartEntryReveal();
     const data = this.monthData();
@@ -160,24 +144,6 @@ export class MainPageComponent extends BasePageComponent implements OnInit, OnCh
   }
   monthlyData: MonthlyData = {};
   readonly highlightMonths = signal<string[]>([]);
-
-
-  totalExpenses: number = -1
-  totalGrossIncome: number = -1
-  totalNetIncome: number = -1
-  showGrossIncomePieChart: boolean = false /** Only shown when tax is given and > 0 */
-
-  pieChartDataBrutto: {name: string, value: number}[] = []
-  pieChartDataNetto: {name: string, value: number}[] = []
-
-
-  monthInsights: DifferenceItem[] = []
-
-  treeMapData: TreeNode[] = []
-
-
-  isSankeyVertical: boolean = false
-  isShowInsights: boolean = true
 
 
   constructor() {
@@ -214,14 +180,6 @@ export class MainPageComponent extends BasePageComponent implements OnInit, OnCh
         onCleanup(() => observer.disconnect());
       },
     });
-    effect(() => {
-      if (this.showSankey() && this.revealedEntryName()) this.fullSankey.set(true);
-    });
-    afterRenderEffect({
-      read: () => {
-        if (this.revealedEntryName()) this.sankeySection()?.nativeElement.scrollIntoView();
-      },
-    });
   }
   ngOnInit(): void {
     /** Get all months data to show the orange dot under the months that has entries.
@@ -241,63 +199,16 @@ export class MainPageComponent extends BasePageComponent implements OnInit, OnCh
 
       this.monthlyData = filteredMonthlyData;
       this.highlightMonths.set(Object.keys(filteredMonthlyData));
-      const currentMonth = this.entriesOfOneMonth?.month;
-      if (currentMonth) this.getMonthInsights(currentMonth, getLastMonth(currentMonth));
-    })
+    });
 
-    this.dataService.getSingleMonthData().pipe(takeUntil(this.componentDestroyed$)).subscribe((data: SingleMonthData) => {
-      if (data && Object.keys(data).length > 0) {
-        this.entriesOfOneMonth = data
-        this.pieChartDataNetto = data.pieData
-        this.totalExpenses = data.totalExpenses
-        this.totalGrossIncome = data.totalGrossIncome
-        this.totalNetIncome = data.totalUsableIncome
-        this.treeMapData = data.treeMapData
-
-
-        this.getMonthInsights(data.month, getLastMonth(data.month))
-
-        if (this.entriesOfOneMonth.totalTax == 0) {
-          this.showGrossIncomePieChart = false
-
-          this.pieChartDataBrutto = this.pieChartDataNetto
-        } else {
-          this.showGrossIncomePieChart = true
-
-          this.pieChartDataBrutto = [
-            ...this.pieChartDataNetto,
-            {name: 'Taxes', value: this.entriesOfOneMonth.totalTax}
-          ]
-          this.totalGrossIncome = this.entriesOfOneMonth.totalGrossIncome
-        }
-      }
-    })
+    this.dataService.getSingleMonthData().pipe(takeUntil(this.componentDestroyed$)).subscribe(data => {
+      if (data && Object.keys(data).length > 0) this.entriesOfOneMonth = data;
+    });
   }
-
-  /** Get insights of current month compared to last month to show the differences in percentages in template */
-  getMonthInsights(currentMonth: string, previousMonth: string = '') {
-    if (!previousMonth || !currentMonth || !this.monthlyData[previousMonth] || !this.monthlyData[currentMonth]) {
-      this.monthInsights = calculateDifferences([], [])
-      return
-    }
-    this.monthInsights = calculateDifferences(this.monthlyData[currentMonth].pieData, this.monthlyData[previousMonth].pieData)
-  }
-
 
   readonly envelopeBudgets = computed(() => {
-    const month = this.monthData();
-    const budgets = (month?.envelopes ?? []).map(envelope => ({...envelope,
-      spent: month.sankeyData.nodes.find(node => node.envelopeId === envelope.id)?.spent ?? 0,
-    }));
-    return this.mobile() && !this.showSankey()
-      ? budgets.sort((a, b) => Number(b.spent > 0) - Number(a.spent > 0))
-      : budgets.filter(envelope => envelope.spent > 0);
+    return monthlyBudgetItems(this.monthData(), this.mobile() && !this.showSankey());
   });
-
-  protected showSankeyOverview(): void {
-    this.dataService.chartEntryReveal.set(null);
-    this.fullSankey.set(false);
-  }
 
   protected openChartEntry(id: string): void {
     if (this.mobile()) void this.mobileEntries.edit(this.entriesOfOneMonth.month, id);
@@ -306,11 +217,7 @@ export class MainPageComponent extends BasePageComponent implements OnInit, OnCh
 
   protected manageBudgets(createEnvelope?: true): void {
     const month = this.monthData();
-    if (!month?.month) return;
-    const compact = this.mobile();
-    const data = {month: month.month, envelopes: month.envelopes, compact, createEnvelope};
-    if (compact) this.sheets.open(EnvelopeDialogComponent, {data});
-    else this.dialog.open(EnvelopeDialogComponent, {data, width: '44rem', maxWidth: '95dvw'});
+    if (month?.month) this.dialogService.openBudgets(month, this.mobile(), createEnvelope);
   }
 
 
