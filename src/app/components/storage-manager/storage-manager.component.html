@@ -69,9 +69,9 @@
   [class]="compact() ? '' : navbarTemplate() ? 'p-8' : 'p-4'">
   @if (!navbarTemplate()) {
     <div class="flex flex-wrap items-baseline gap-x-4">
-      <mat-slide-toggle disableRipple hideIcon [checked]="showPredictions()" (change)="setShowPredictions($event.checked)">
+      <app-ionic-toggle [checked]="showPredictions()" (checkedChange)="setShowPredictions($event)">
         Show predictions
-      </mat-slide-toggle>
+      </app-ionic-toggle>
       <ng-container [ngTemplateOutlet]="timeframeSelector"></ng-container>
     </div>
   }
@@ -79,10 +79,10 @@
   @let savings = periodSavings();
   @let currency = currencyService.getSelectedCurrency();
   <ng-template #forecastToggle>
-    <mat-slide-toggle disableRipple hideIcon
-      [checked]="showPredictions()" (change)="setShowPredictions($event.checked)">
+    <app-ionic-toggle
+      [checked]="showPredictions()" (checkedChange)="setShowPredictions($event)">
       Show forecasts
-    </mat-slide-toggle>
+    </app-ionic-toggle>
   </ng-template>
   <section class="mt-4" aria-labelledby="finance-overview-title">
     <div [class]="compact() ? 'sr-only' : 'mb-3 flex flex-wrap items-center justify-between gap-2'">

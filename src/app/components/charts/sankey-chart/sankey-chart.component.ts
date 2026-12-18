@@ -1,7 +1,7 @@
+import { IonicToggleComponent } from '../../../base-components/ionic-toggle.component';
 import { MatRipple } from '@angular/material/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { fromEvent } from 'rxjs';
-import { MatSlideToggleModule } from '@angular/material/slide-toggle';
 import { Component, DOCUMENT, effect, inject, input, output, OnChanges, SimpleChanges, ChangeDetectionStrategy, ChangeDetectorRef } from '@angular/core';
 import { EChartsOption, EChartsType, format } from 'echarts';
 import { NgxEchartsDirective } from 'ngx-echarts';
@@ -24,7 +24,7 @@ import { MatTooltipModule } from '@angular/material/tooltip';
 
 @Component({
     selector: 'app-sankey-chart',
-    imports: [MatRipple, MatSlideToggleModule, NgxEchartsDirective, CommonModule, MatChipsModule, MatButtonModule,
+    imports: [MatRipple, IonicToggleComponent, NgxEchartsDirective, CommonModule, MatChipsModule, MatButtonModule,
         MatIconModule,
         MatTooltipModule, ScrollableRowComponent
     ],

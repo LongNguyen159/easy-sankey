@@ -30,7 +30,6 @@ import { CategoryService } from '../../services/category.service';
 import { MatAutocompleteModule, MatAutocompleteTrigger} from '@angular/material/autocomplete';
 import { CategorySelectComponent } from '../category-select/category-select.component';
 import { BasePageComponent } from '../../base-components/base-page/base-page.component';
-import {MatSlideToggleModule} from '@angular/material/slide-toggle';
 import { ColorService } from '../../services/color.service';
 import { UiService } from '../../services/ui.service';
 import { MonthPickerComponent } from "../month-picker/month-picker.component";
@@ -97,7 +96,7 @@ const expandEntryPanelTiming = '250ms ease-out';
         MatIconModule,
         MatAutocompleteModule,
         CategorySelectComponent,
-        MatSlideToggleModule, MonthPickerComponent,
+        MonthPickerComponent,
         MatCardModule, ErrorCardComponent, MatDividerModule,
         MatMenuModule, CdkMenuModule, MatDialogModule,
         FormsModule,

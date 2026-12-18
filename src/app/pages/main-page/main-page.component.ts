@@ -22,7 +22,6 @@ import { DialogsService } from '../../services/dialogs.service';
 import { DateChanges } from '../../components/models';
 import { MonthlyBudgetsComponent, monthlyBudgetItems } from "../../components/monthly-budgets/monthly-budgets.component";
 import { CurrencyService } from "../../services/currency.service";
-import { MatSlideToggleModule } from '@angular/material/slide-toggle';
 import { FormsModule } from '@angular/forms';
 import { MainPageSingleMonthComponent } from '../main-page-single-month/main-page-single-month.component';
 import { MatTooltipModule } from '@angular/material/tooltip';
@@ -36,7 +35,7 @@ const recentEntryLimit = 3;
         MatButtonModule, MobileMonthSummaryComponent, CommonModule, MatIconModule, MatMenuModule,
         NavbarComponent, MonthPickerComponent, RouterLink,
         MatChipsModule, MonthlyBudgetsComponent,
-        MatSlideToggleModule, FormsModule,
+        FormsModule,
         MatTooltipModule, MobileEntryListComponent],
     templateUrl: './main-page.component.html',
     styleUrls: [

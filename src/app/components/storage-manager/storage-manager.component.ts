@@ -1,3 +1,4 @@
+import { IonicToggleComponent } from '../../base-components/ionic-toggle.component';
 import { MobileLayoutService } from '../../services/mobile-layout.service';
 import { GlassSwitchBarDirective } from '../../base-components/glass-switch-bar.directive';
 import { A11yModule } from '@angular/cdk/a11y';
@@ -25,7 +26,6 @@ import { BasePageComponent } from '../../base-components/base-page/base-page.com
 import { MatButtonModule } from '@angular/material/button';
 import { MatButtonToggleModule } from '@angular/material/button-toggle';
 import { DialogsService } from '../../services/dialogs.service';
-import { MatSlideToggleModule } from '@angular/material/slide-toggle';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { CurrencyService } from '../../services/currency.service';
 import { TreemapChartComponent } from "../charts/treemap-chart/treemap-chart.component";
@@ -40,7 +40,7 @@ import { PredictService } from '../../services/predict.service';
     selector: 'app-storage-manager',
     imports: [A11yModule, OverlayModule, FormsModule, MatFormFieldModule, MatIconModule, CommonModule, ReactiveFormsModule, NgxMatSelectSearchModule,
         MatSelectModule, SavingsAndSurplusLineChartComponent, MatButtonModule, MatButtonToggleModule, GlassSwitchBarDirective, MatDialogModule,
-        MatSlideToggleModule,
+        IonicToggleComponent,
         MatTooltipModule,
         TreemapChartComponent,
         MatDividerModule,

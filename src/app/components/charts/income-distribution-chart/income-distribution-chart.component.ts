@@ -1,3 +1,4 @@
+import { IonicToggleComponent } from '../../../base-components/ionic-toggle.component';
 import { MatRipple } from '@angular/material/core';
 import { GlassSwitchBarDirective } from '../../../base-components/glass-switch-bar.directive';
 import { Component, computed, DestroyRef, effect, ElementRef, inject, input, Input, output, OnChanges, SimpleChanges, ViewChild, ChangeDetectionStrategy } from '@angular/core';
@@ -10,7 +11,6 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatButtonToggleModule } from '@angular/material/button-toggle';
 import { MatIconModule } from '@angular/material/icon';
 import { MatMenuModule } from '@angular/material/menu';
-import { MatSlideToggleModule } from '@angular/material/slide-toggle';
 import { CurrencyService } from '../../../services/currency.service';
 import { isCashOutflow, PieData, SavingsMetrics, SingleMonthData, TreeNode } from '../../models';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
@@ -28,7 +28,7 @@ type DistributionView = 'pie' | 'totals' | 'stacked' | 'treemap' | 'sunburst';
 
 @Component({
     selector: 'app-income-distribution-chart',
-    imports: [MatRipple, NgxEchartsDirective, CommonModule, MatButtonModule, MatButtonToggleModule, GlassSwitchBarDirective, MatIconModule, MatMenuModule, MatSlideToggleModule, TreemapChartComponent, ScrollableChartLegendComponent],
+    imports: [MatRipple, NgxEchartsDirective, CommonModule, MatButtonModule, MatButtonToggleModule, GlassSwitchBarDirective, MatIconModule, MatMenuModule, IonicToggleComponent, TreemapChartComponent, ScrollableChartLegendComponent],
     providers: [
         provideAppEcharts(),
         CurrencyPipe
@@ -346,13 +346,13 @@ export class IncomeDistributionChartComponent extends BaseChartComponent impleme
     const total = this.barLegend.reduce((sum, item) => sum + item.value, 0);
     const textColor = this.colorService.isDarkMode() ? this.colorService.darkTextPrimary : this.colorService.lightTextPrimary;
     const labelsAboveBars = this.usePhoneBarLabels();
-    const barMaxWidth = labelsAboveBars ? 16 : 32;
+    const barMaxWidth = labelsAboveBars ? 10 : 32;
     this.barOption = {
       ...this.getBaseChartOptions(total),
       ...(this.compact() && this.month() ? { tooltip: { show: false } } : {}),
       legend: { show: false },
       grid: this.compact()
-        ? { top: 12, right: 8, bottom: 45, left: 8, containLabel: !labelsAboveBars }
+        ? { top: labelsAboveBars ? 22 : 12, right: 8, bottom: 45, left: 8, containLabel: !labelsAboveBars }
         : { top: 40, right: 35, bottom: 55, left: 16, containLabel: true },
       xAxis: {
         type: 'value',
@@ -378,7 +378,7 @@ export class IncomeDistributionChartComponent extends BaseChartComponent impleme
             align: 'left',
             verticalAlign: 'bottom',
             margin: 0,
-            padding: [0, 0, 12, 0],
+            padding: [0, 0, 7, 0],
           } : {
             width: this.compact() ? 88 : 160,
             overflow: 'truncate',

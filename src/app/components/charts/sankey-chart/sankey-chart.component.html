@@ -10,8 +10,8 @@
         }
     </div>
     @if (chartData?.categoryView) {
-        <mat-slide-toggle disableRipple hideIcon [checked]="showEnvelopes" (change)="toggleEnvelopes()"
-            matTooltip="Group expenses by budget">Budgets</mat-slide-toggle>
+        <app-ionic-toggle [checked]="showEnvelopes" (checkedChange)="toggleEnvelopes()"
+            matTooltip="Group expenses by budget">Budgets</app-ionic-toggle>
     }
 </div>
 @if (dataService.isDemo()) {
