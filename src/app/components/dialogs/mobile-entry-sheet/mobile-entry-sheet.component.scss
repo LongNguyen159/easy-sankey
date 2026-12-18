@@ -180,3 +180,7 @@ input[matInput] {
 @keyframes entry-feedback-in {
   from { opacity: 0; }
 }
+
+mat-divider.entry-budget-divider {
+  margin-block: 8px;
+}

@@ -61,20 +61,19 @@
         <ng-container [ngTemplateOutlet]="nameField" />
         <ng-container [ngTemplateOutlet]="entryTypeField" />
         <ng-container [ngTemplateOutlet]="categoryField" />
-      }
-
-      <mat-expansion-panel class="entry-more" [disabled]="saving()">
-        <mat-expansion-panel-header>
-          <mat-panel-title>More details</mat-panel-title>
-        </mat-expansion-panel-header>
-        <div class="entry-details">
-          @if (original) {
+        <ng-container [ngTemplateOutlet]="budgetField" />
+      } @else {
+        <mat-expansion-panel class="entry-more" [disabled]="saving()">
+          <mat-expansion-panel-header>
+            <mat-panel-title>More details</mat-panel-title>
+          </mat-expansion-panel-header>
+          <div class="entry-details">
             <ng-container [ngTemplateOutlet]="entryTypeField" />
             <ng-container [ngTemplateOutlet]="categoryField" />
-          }
-          <ng-container [ngTemplateOutlet]="budgetField" />
-        </div>
-      </mat-expansion-panel>
+            <ng-container [ngTemplateOutlet]="budgetField" />
+          </div>
+        </mat-expansion-panel>
+      }
       @if (original && !recurring) {
         <mat-expansion-panel class="entry-more" [disabled]="saving()">
           <mat-expansion-panel-header>
@@ -145,18 +144,35 @@
 </ng-template>
 
 <ng-template #entryTypeField>
-  @if (typeOptions.length === 1 || (!recurring && (original?.type === entryType.Investment || original?.type === entryType.Tax))) {
+  @if (typeOptions.length === 1) {
     <p>Type <strong class="capitalize">{{ type() }}</strong></p>
   } @else {
     <div class="entry-choice">
       <span id="mobile-entry-type">Type</span>
-      <mat-button-toggle-group appGlassSwitchBar hideSingleSelectionIndicator class="entry-types"
-        aria-labelledby="mobile-entry-type" [value]="type()" [disabled]="saving()"
-        (change)="selectType($event.value)">
-        @for (option of typeOptions; track option) {
-          <mat-button-toggle disableRipple [value]="option">{{ option | titlecase }}</mat-button-toggle>
+      <div class="flex items-center gap-2">
+        <mat-button-toggle-group appGlassSwitchBar hideSingleSelectionIndicator class="entry-types"
+          aria-labelledby="mobile-entry-type" [value]="selectedTypeSegment()" [disabled]="saving()"
+          (change)="selectTypeSegment($event.value)">
+          @for (option of primaryTypes; track option) {
+            <mat-button-toggle disableRipple [value]="option">{{ option | titlecase }}</mat-button-toggle>
+          }
+          @if (additionalType(); as option) {
+            <mat-button-toggle disableRipple value="additional">{{ option | titlecase }}</mat-button-toggle>
+          }
+        </mat-button-toggle-group>
+        @if (additionalTypes.length) {
+          <button mat-icon-button type="button" class="shrink-0" aria-label="Entry options"
+            [matMenuTriggerFor]="entryTypeMenu" [disabled]="saving()">
+            <mat-icon fontSet="material-symbols-outlined">more_horiz</mat-icon>
+          </button>
+          <mat-menu #entryTypeMenu="matMenu">
+            @for (option of additionalTypes; track option) {
+              <button mat-menu-item type="button" role="menuitemradio" [attr.aria-checked]="type() === option"
+                (click)="selectType(option)">{{ option | titlecase }}</button>
+            }
+          </mat-menu>
         }
-      </mat-button-toggle-group>
+      </div>
     </div>
   }
 </ng-template>
@@ -195,32 +211,35 @@
 </ng-template>
 
 <ng-template #budgetField>
-  @if (type() !== entryType.Tax) {
-    <div class="entry-choice">
-      <span id="mobile-entry-budget">Budget</span>
-      <mat-select class="entry-select app-sheet-field" aria-labelledby="mobile-entry-budget" [disabled]="saving() || !eligible()"
-        [value]="eligible() ? budget() : ''" (selectionChange)="budget.set($event.value)">
-        <mat-select-trigger>
-          @if (!eligible()) {
-            Unavailable for {{ type() }}
-          } @else if (selectedBudgetName(); as budgetName) {
-            <span data-sensitive-data>{{ budgetName }}</span>
-          } @else {
-            No budget
-          }
-        </mat-select-trigger>
-        <mat-option value="">{{ eligible() ? 'No budget' : 'Unavailable for ' + type() }}</mat-option>
-        @for (section of budgetSections(); track section.label) {
-          <mat-optgroup [label]="section.label">
-            @for (option of section.budgets; track option.id) {
-              <mat-option [value]="option.id">
-                <span class="entry-budget-name" data-sensitive-data>{{ option.name }}</span>
-                <small class="entry-budget-limit" data-sensitive-data>{{ option.budget | currency: currency.getSelectedCurrency() }}</small>
-              </mat-option>
-            }
-          </mat-optgroup>
+  <div class="entry-choice">
+    <span id="mobile-entry-budget">Budget</span>
+    <mat-select class="entry-select app-sheet-field" #budgetSelect aria-labelledby="mobile-entry-budget" [disabled]="saving() || !eligible()"
+      [value]="eligible() ? budget() : ''" (selectionChange)="selectBudget($event.value, budgetSelect)">
+      <mat-select-trigger>
+        @if (!eligible()) {
+          Unavailable for {{ type() }}
+        } @else if (selectedBudgetName(); as budgetName) {
+          <span data-sensitive-data>{{ budgetName }}</span>
+        } @else {
+          No budget
         }
-      </mat-select>
-    </div>
-  }
+      </mat-select-trigger>
+      <mat-option value="">{{ eligible() ? 'No budget' : 'Unavailable for ' + type() }}</mat-option>
+      @for (section of budgetSections(); track section.label) {
+        <mat-optgroup [label]="section.label">
+          @for (option of section.budgets; track option.id) {
+            <mat-option [value]="option.id">
+              <span class="entry-budget-name" data-sensitive-data>{{ option.name }}</span>
+              <small class="entry-budget-limit" data-sensitive-data>{{ option.budget | currency: currency.getSelectedCurrency() }}</small>
+            </mat-option>
+          }
+        </mat-optgroup>
+      }
+      <mat-divider class="entry-budget-divider" />
+      <mat-option [value]="null">
+        <mat-icon fontSet="material-symbols-outlined">savings</mat-icon>
+        Manage budgets
+      </mat-option>
+    </mat-select>
+  </div>
 </ng-template>

@@ -9,11 +9,13 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatButtonToggleModule } from '@angular/material/button-toggle';
 import { MatExpansionModule } from '@angular/material/expansion';
 import { MatFormFieldModule } from '@angular/material/form-field';
+import { MatMenuModule } from '@angular/material/menu';
 import { MatInputModule } from '@angular/material/input';
-import { MatSelectModule } from '@angular/material/select';
+import { MatSelect, MatSelectModule } from '@angular/material/select';
 import { GlassSwitchBarDirective } from '../../../base-components/glass-switch-bar.directive';
 import { provideNativeDateAdapter } from '@angular/material/core';
 import { MAT_DIALOG_DATA, MatDialog, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
+import { MatDividerModule } from '@angular/material/divider';
 import { MatIconModule } from '@angular/material/icon';
 import { catchError, filter, firstValueFrom, merge, of, startWith, Subject, switchMap, timer } from 'rxjs';
 import { v4 as uuid } from 'uuid';
@@ -24,6 +26,7 @@ import { CategoryService } from '../../../services/category.service';
 import { ColorService } from '../../../services/color.service';
 import { CurrencyService } from '../../../services/currency.service';
 import { DataService, DuplicateEntryError } from '../../../services/data.service';
+import { DialogsService } from '../../../services/dialogs.service';
 import { LogsService } from '../../../services/logs.service';
 import { UiService } from '../../../services/ui.service';
 import { monthlyLimit } from '../../../utils/budget-limits';
@@ -54,7 +57,7 @@ export function parseMobileAmount(text: string): number | null {
   imports: [
     AnimateContentHeightDirective,
     AsyncPipe, CurrencyPipe, FormsModule, GlassSwitchBarDirective, MatAutocompleteModule, MatButtonModule, MatButtonToggleModule, MatDialogModule,
-    MatExpansionModule, MatFormFieldModule, MatIconModule, MatInputModule, MatSelectModule,
+    MatDividerModule, MatExpansionModule, MatFormFieldModule, MatIconModule, MatInputModule, MatMenuModule, MatSelectModule,
     NgTemplateOutlet, TitleCasePipe,
   ],
   providers: [provideNativeDateAdapter()],
@@ -72,6 +75,7 @@ export class MobileEntrySheetComponent {
   private readonly service = inject(DataService);
   protected readonly logs = inject(LogsService);
   private readonly dialog = inject(MatDialog);
+  private readonly dialogs = inject(DialogsService);
   protected readonly web = webRuntime;
   private readonly ui = inject(UiService);
   private readonly destroy = inject(DestroyRef);
@@ -112,8 +116,15 @@ export class MobileEntrySheetComponent {
   protected readonly budget = signal(this.original?.envelopeId ?? '');
   protected readonly month = this.data.month;
   protected readonly monthLabel = formatYearMonthToLongDate;
-  protected readonly entryType = EntryType;
-  protected readonly typeOptions = this.recurring?.types ?? [EntryType.Expense, EntryType.Income];
+  protected readonly typeOptions = this.recurring?.types
+    ?? [EntryType.Expense, EntryType.Income, EntryType.Investment, EntryType.Tax];
+  protected readonly primaryTypes: readonly EntryType[] = this.typeOptions
+    .filter(option => option === EntryType.Expense || option === EntryType.Income);
+  protected readonly additionalTypes = this.typeOptions.filter(option => !this.primaryTypes.includes(option));
+  protected readonly additionalType = signal<EntryType | undefined>(
+    this.additionalTypes.includes(this.initialType) ? this.initialType : undefined,
+  );
+  protected readonly selectedTypeSegment = computed(() => this.additionalType() === this.type() ? 'additional' : this.type());
   protected readonly eligible = computed(() => isCashOutflow(this.type()));
   protected readonly legacyParent = computed(() => {
     const source = this.original?.source;
@@ -238,7 +249,27 @@ export class MobileEntrySheetComponent {
   }
 
   protected selectType(type: EntryType): void {
+    if (this.additionalTypes.includes(type)) this.additionalType.set(type);
     this.type.set(type);
+  }
+
+  protected selectTypeSegment(segment: EntryType | 'additional'): void {
+    const type = segment === 'additional' ? this.additionalType() : segment;
+    if (type !== undefined) this.selectType(type);
+  }
+
+  protected selectBudget(value: string | null, select: MatSelect): void {
+    if (value === null) {
+      select.value = this.budget();
+      this.manageBudgets();
+    } else {
+      this.budget.set(value);
+    }
+  }
+
+  protected manageBudgets(): void {
+    const envelopes = this.months()?.[this.month]?.envelopes ?? [];
+    this.dialogs.openBudgets({ month: this.month, envelopes }, true);
   }
 
   canDismiss(): boolean {
