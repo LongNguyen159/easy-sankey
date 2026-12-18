@@ -26,15 +26,17 @@ export class GlassSwitchBarDirective {
   private updateHighlight(): void {
     const group = this.element;
     const selected = group.querySelector<HTMLElement>(':scope > mat-button-toggle.mat-button-toggle-checked');
-    if (!selected?.offsetWidth) {
+    const selectedBounds = selected?.getBoundingClientRect();
+    if (!selectedBounds?.width) {
       group.removeAttribute('data-glass-highlight');
       return;
     }
 
-    group.style.setProperty('--app-glass-highlight-x', `${selected.offsetLeft}px`);
-    group.style.setProperty('--app-glass-highlight-y', `${selected.offsetTop}px`);
-    group.style.setProperty('--app-glass-highlight-width', `${selected.offsetWidth}px`);
-    group.style.setProperty('--app-glass-highlight-height', `${selected.offsetHeight}px`);
+    const groupBounds = group.getBoundingClientRect();
+    group.style.setProperty('--app-glass-highlight-x', `${selectedBounds.left - groupBounds.left - group.clientLeft}px`);
+    group.style.setProperty('--app-glass-highlight-y', `${selectedBounds.top - groupBounds.top - group.clientTop}px`);
+    group.style.setProperty('--app-glass-highlight-width', `${selectedBounds.width}px`);
+    group.style.setProperty('--app-glass-highlight-height', `${selectedBounds.height}px`);
     group.setAttribute('data-glass-highlight', '');
   }
 }
