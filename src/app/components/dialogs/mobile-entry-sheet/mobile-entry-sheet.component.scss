@@ -9,7 +9,9 @@
   padding-block-end: var(--app-sheet-bottom-padding);
 }
 
-header {
+.app-sheet-toolbar {
+  grid-template-columns: auto minmax(0, 1fr) auto;
+
   p {
     color: var(--mat-sys-on-surface-variant);
     margin: 0;
@@ -27,10 +29,9 @@ header {
   }
 
   &.entry-heading-editable {
-    grid-template-columns: var(--app-touch-target, 2.75rem) minmax(0, 1fr) var(--app-touch-target, 2.75rem);
+    grid-template-columns: minmax(0, 1fr) auto;
 
     .mat-mdc-dialog-title {
-      grid-column: 2;
       min-inline-size: 0;
       overflow: hidden;
       text-overflow: ellipsis;

@@ -72,7 +72,7 @@
                 <span>Main</span>
             </a>
             <a mat-menu-item [routerLink]="RoutePath.FinanceManagerPage" [routerLinkActive]="colorService.isDarkMode() ? 'active-link-dark' : 'active-link-light'" class="flex flex-row justify-center items-center gap-2">
-                <mat-icon fontSet="material-symbols-outlined">monitoring</mat-icon>
+                <mat-icon fontSet="material-symbols-outlined">finance_mode</mat-icon>
                 <span>Finance Manager</span>
             </a>
             <a mat-menu-item [routerLink]="RoutePath.BudgetsPage" [routerLinkActive]="colorService.isDarkMode() ? 'active-link-dark' : 'active-link-light'">
@@ -199,7 +199,7 @@
             <a mat-icon-button [disableRipple]="true" class="mobile-tab-sankey" [routerLink]="RoutePath.MainPage" [queryParams]="{ view: 'sankey' }"
                aria-label="Sankey" routerLinkActive="mobile-tab-active" ariaCurrentWhenActive="page"
                [routerLinkActiveOptions]="{exact: true}">
-                <mat-icon fontSet="material-symbols-outlined">account_tree</mat-icon>
+                <mat-icon fontSet="material-symbols-outlined">bar_chart_4_bars</mat-icon>
             </a>
             <button mat-icon-button [disableRipple]="true" type="button" class="mobile-menu-toggle"
                     #mobileMenuTrigger="matMenuTrigger" [matMenuTriggerFor]="mobileNavigation"
@@ -237,7 +237,7 @@
 <mat-menu #mobileNavigation="matMenu" class="app-menu app-mobile-navigation-menu" xPosition="before" yPosition="above">
     <a mat-menu-item [routerLink]="RoutePath.FinanceManagerPage"
         [routerLinkActive]="colorService.isDarkMode() ? 'active-link-dark' : 'active-link-light'" ariaCurrentWhenActive="page">
-        <mat-icon fontSet="material-symbols-outlined">monitoring</mat-icon>
+        <mat-icon fontSet="material-symbols-outlined">finance_mode</mat-icon>
         <span>Finance Manager</span>
     </a>
     <a mat-menu-item [routerLink]="RoutePath.MainPage" [queryParams]="{ view: 'budgets' }"
