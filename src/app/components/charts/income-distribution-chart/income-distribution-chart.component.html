@@ -17,7 +17,7 @@
             </p>
         }
     } @else if ((!compact() || !savings) && totalExpenses !== -1) {
-        <p class="text-base">
+        <p class="text-sm text-muted">
             Total outflows <span data-sensitive-data>{{ totalExpenses | currency: currencyService.getSelectedCurrency() }}</span> of <span data-sensitive-data>{{ totalIncome | currency: currencyService.getSelectedCurrency() }}</span>
             @if (totalIncome > 0) {
                 <span class="font-semibold" data-sensitive-data>({{ ((totalExpenses / totalIncome) * 100).toFixed(2) }}% of your net income)</span>
