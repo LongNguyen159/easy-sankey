@@ -465,14 +465,9 @@ html:has(.app-mobile-tab-bar) {
 }
 
 .app-mobile-tab-bar {
-    @include glass.highlight-tint;
-
     --tab-bar-radius: calc(var(--tab-bar-content-height) / 2 + var(--tab-bar-inset));
     --tab-corner-radius: calc(var(--tab-bar-radius) - var(--tab-bar-inset));
     --tab-end-width: max(20%, var(--tab-bar-content-height));
-    --tab-middle-width: calc((100% - 2 * var(--tab-end-width)) / 3);
-    --tab-highlight-start: 0px;
-    --tab-highlight-width: var(--tab-end-width);
     --mat-icon-button-icon-color: color-mix(in srgb, CanvasText 65%, Canvas);
     --mat-icon-button-state-layer-color: CanvasText;
     --mat-icon-button-container-shape: var(--tab-corner-radius);
@@ -496,28 +491,6 @@ html:has(.app-mobile-tab-bar) {
         background-color: color-mix(in srgb, Canvas 40%, transparent);
         -webkit-backdrop-filter: blur(12px) saturate(220%);
         backdrop-filter: blur(12px) saturate(220%);
-    }
-
-    &:has(> .mobile-tab-sankey.mobile-tab-active) {
-        --tab-highlight-start: calc(var(--tab-end-width) + 2 * var(--tab-middle-width));
-        --tab-highlight-width: var(--tab-middle-width);
-    }
-
-    &::after {
-        content: '';
-        position: absolute;
-        grid-area: 1 / 1 / 2 / -1;
-        inset-inline-start: var(--tab-highlight-start);
-        inset-block: 0;
-        inline-size: var(--tab-highlight-width);
-        border-radius: var(--tab-corner-radius);
-        background: var(--app-glass-highlight-tint);
-        opacity: 0;
-        pointer-events: none;
-    }
-
-    &:has(> .mobile-tab-active)::after {
-        opacity: 1;
     }
 
     > .mat-mdc-icon-button {
@@ -754,11 +727,6 @@ html:has(.app-mobile-tab-bar) {
     overscroll-behavior: contain;
 }
 
-
-.app-mobile-tab-bar::after {
-    transition: inset-inline-start 280ms var(--mobile-motion-ease),
-        inline-size 280ms var(--mobile-motion-ease), opacity 150ms ease;
-}
 
 .app-mobile-search-panel app-navbar-search {
     transform-origin: center bottom;

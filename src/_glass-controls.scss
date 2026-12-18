@@ -56,9 +56,28 @@
     min-width: 0;
 }
 
-.mat-button-toggle-group.app-glass-switch-bar {
+.app-glass-switch-bar {
     @include highlight-tint;
 
+    &[data-glass-highlight]::before {
+        @include switch-highlight;
+
+        content: '';
+        position: absolute;
+        top: 0;
+        left: 0;
+        width: var(--app-glass-highlight-width);
+        height: var(--app-glass-highlight-height);
+        transform: translate(var(--app-glass-highlight-x), var(--app-glass-highlight-y));
+        pointer-events: none;
+
+        @media (prefers-reduced-motion: no-preference) {
+            transition: transform 220ms ease-out, width 220ms ease-out, height 220ms ease-out;
+        }
+    }
+}
+
+.mat-button-toggle-group.app-glass-switch-bar {
     display: inline-flex;
     flex-wrap: wrap;
     justify-content: center;
@@ -77,21 +96,6 @@
         divider-color: transparent,
         selected-state-text-color: var(--mat-sys-on-surface),
     ));
-
-    &[data-glass-highlight]::before {
-        @include switch-highlight;
-
-        content: '';
-        position: absolute;
-        top: 0;
-        left: 0;
-        width: var(--app-glass-highlight-width);
-        height: var(--app-glass-highlight-height);
-        transform: translate(var(--app-glass-highlight-x), var(--app-glass-highlight-y));
-        pointer-events: none;
-
-        transition: transform 220ms ease-out, width 220ms ease-out, height 220ms ease-out;
-    }
 
     &[data-glass-highlight] > mat-button-toggle.mat-button-toggle-checked {
         background: transparent;

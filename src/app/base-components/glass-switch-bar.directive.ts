@@ -1,17 +1,19 @@
-import { afterNextRender, DestroyRef, Directive, ElementRef, inject } from '@angular/core';
+import { afterNextRender, DestroyRef, Directive, ElementRef, inject, input } from '@angular/core';
 
 @Directive({
-  selector: 'mat-button-toggle-group[appGlassSwitchBar]',
+  selector: '[appGlassSwitchBar]',
   host: { class: 'app-glass-switch-bar' },
 })
 export class GlassSwitchBarDirective {
+  readonly appGlassSwitchBar = input('');
+
   private readonly element = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
   private readonly destroyRef = inject(DestroyRef);
 
   constructor() {
     afterNextRender(() => {
       const resize = new ResizeObserver(() => this.updateHighlight());
-      // Material updates the checked class for keyboard, pointer, and programmatic selection.
+      // Measure again when the toggle group or router changes the active item.
       const selection = new MutationObserver(() => this.updateHighlight());
       resize.observe(this.element);
       selection.observe(this.element, { attributes: true, attributeFilter: ['class'], childList: true, subtree: true });
@@ -25,7 +27,8 @@ export class GlassSwitchBarDirective {
 
   private updateHighlight(): void {
     const group = this.element;
-    const selected = group.querySelector<HTMLElement>(':scope > mat-button-toggle.mat-button-toggle-checked');
+    const activeItemSelector = this.appGlassSwitchBar() || 'mat-button-toggle.mat-button-toggle-checked';
+    const selected = group.querySelector<HTMLElement>(`:scope > ${activeItemSelector}`);
     const selectedBounds = selected?.getBoundingClientRect();
     const groupBounds = group.getBoundingClientRect();
     if (!selectedBounds?.width || !groupBounds.width || !groupBounds.height) {

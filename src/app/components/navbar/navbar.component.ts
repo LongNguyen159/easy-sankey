@@ -21,6 +21,7 @@ import { SensitiveDataVisibilityService } from '../../services/sensitive-data-vi
 import { RoutePath } from '../models';
 import { NavbarSearchComponent } from './navbar-search.component';
 import { syncLabels, SyncStatusService } from '../../services/sync-status.service';
+import { GlassSwitchBarDirective } from '../../base-components/glass-switch-bar.directive';
 
 const collapseDistance = 64;
 const syncedChipDurationMs = 3000;
@@ -36,7 +37,7 @@ const syncedChipDurationMs = 3000;
       '(window:resize)': 'updateMobileMonthVisibility()',
     },
     imports: [MatRipple, MatMenuModule, MatIconModule, MatButtonModule, RouterModule,
-        CommonModule, MatAutocompleteOrigin, NavbarSearchComponent
+        CommonModule, MatAutocompleteOrigin, NavbarSearchComponent, GlassSwitchBarDirective
     ],
     templateUrl: './navbar.component.html',
     changeDetection: ChangeDetectionStrategy.Eager,

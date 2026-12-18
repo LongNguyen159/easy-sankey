@@ -1,6 +1,6 @@
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { DatePipe } from '@angular/common';
-import { signal } from '@angular/core';
+import { Component, signal } from '@angular/core';
 import { MobileLayoutService } from '../../services/mobile-layout.service';
 import { MobileEntryService } from '../../services/mobile-entry.service';
 import { provideRouter, Router } from '@angular/router';
@@ -12,6 +12,9 @@ import { DialogsService } from '../../services/dialogs.service';
 import { RoutePath } from '../models';
 
 import { NavbarComponent } from './navbar.component';
+
+@Component({ template: '' })
+class TestPageComponent {}
 
 describe('NavbarComponent', () => {
   let component: NavbarComponent;
@@ -39,6 +42,32 @@ describe('NavbarComponent', () => {
 
   it('should create', () => {
     expect(component).toBeTruthy();
+  });
+
+  it('aligns the mobile highlight with the active route link', async () => {
+    const router = TestBed.inject(Router);
+    router.resetConfig([{ path: RoutePath.MainPage.replace(/^\//, ''), component: TestPageComponent }]);
+    mobile.set(true);
+    fixture.autoDetectChanges();
+    const host: HTMLElement = fixture.nativeElement;
+    const bar = host.querySelector<HTMLElement>('.app-mobile-tab-bar')!;
+
+    for (const [view, label] of [[undefined, 'Home'], ['sankey', 'Sankey'], ['budgets', undefined]]) {
+      await router.navigate([RoutePath.MainPage], { queryParams: view ? { view } : {} });
+      await fixture.whenStable();
+      await new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
+
+      const active = bar.querySelector('[aria-current="page"]');
+      expect(active?.getAttribute('aria-label') ?? undefined).toBe(label);
+      expect(bar.hasAttribute('data-glass-highlight')).toBe(!!label);
+      if (active) {
+        const bounds = active.getBoundingClientRect();
+        const offset = bounds.left - bar.getBoundingClientRect().left;
+        const highlight = getComputedStyle(bar, '::before');
+        expect(parseFloat(highlight.getPropertyValue('--app-glass-highlight-x'))).toBeCloseTo(offset, 1);
+        expect(parseFloat(highlight.getPropertyValue('--app-glass-highlight-width'))).toBeCloseTo(bounds.width, 1);
+      }
+    }
   });
 
   it('keeps focus off menu items when opening the web navbar menu with a pointer', async () => {

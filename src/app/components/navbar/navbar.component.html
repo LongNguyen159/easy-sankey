@@ -182,7 +182,7 @@
 
 @if (mobile()) {
     <div class="app-mobile-tab-bar-anchor">
-        <nav class="app-mobile-tab-bar app-glass" aria-label="Mobile navigation"
+        <nav class="app-mobile-tab-bar app-glass" appGlassSwitchBar=".mobile-tab-active" aria-label="Mobile navigation"
              (mousedown)="preventNavbarPointerFocus($event)" (keydown)="navbarPointerInteraction = false">
             <a mat-icon-button [disableRipple]="true" [routerLink]="RoutePath.MainPage" aria-label="Home"
                routerLinkActive="mobile-tab-active" ariaCurrentWhenActive="page" [routerLinkActiveOptions]="{exact: true}">
@@ -196,7 +196,7 @@
                     aria-label="Add entry" aria-haspopup="dialog" (click)="mobileEntries.add()">
                 <mat-icon fontSet="material-symbols-outlined">add</mat-icon>
             </button>
-            <a mat-icon-button [disableRipple]="true" class="mobile-tab-sankey" [routerLink]="RoutePath.MainPage" [queryParams]="{ view: 'sankey' }"
+            <a mat-icon-button [disableRipple]="true" [routerLink]="RoutePath.MainPage" [queryParams]="{ view: 'sankey' }"
                aria-label="Sankey" routerLinkActive="mobile-tab-active" ariaCurrentWhenActive="page"
                [routerLinkActiveOptions]="{exact: true}">
                 <mat-icon fontSet="material-symbols-outlined">bar_chart_4_bars</mat-icon>
