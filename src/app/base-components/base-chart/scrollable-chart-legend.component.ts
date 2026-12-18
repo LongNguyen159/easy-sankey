@@ -44,6 +44,10 @@ export interface ChartLegendItem {
       min-width: 0;
     }
 
+    [appScrollableRow] {
+      padding-block-end: 0.5rem;
+    }
+
     .item {
       display: inline-flex;
       flex: none;

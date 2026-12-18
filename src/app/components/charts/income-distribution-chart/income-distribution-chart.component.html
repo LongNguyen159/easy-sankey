@@ -131,7 +131,7 @@
             [style.min-height.px]="compact() ? null : visibleBarCount * 28 + 80"
         ></div>
         @if (compact()) {
-            <app-scrollable-chart-legend class="h-[44px]" label="Bar chart categories" [sensitiveLabels]="true"
+            <app-scrollable-chart-legend class="min-h-[44px]" label="Bar chart categories" [sensitiveLabels]="true"
                 [legendItems]="barLegendItems" [selection]="barLegendSelection" (itemToggled)="toggleBar($event)" />
         }
     } @else if ((chartView === 'treemap' || chartView === 'sunburst') && showBreakdown) {
@@ -145,7 +145,7 @@
             (chartInit)="onChartInit($event); legendSelection.set({})"
             (chartLegendSelectChanged)="legendSelection.set($event.selected)"></div>
         @if (compact()) {
-            <app-scrollable-chart-legend class="h-[44px]" label="Pie chart categories" [sensitiveLabels]="true"
+            <app-scrollable-chart-legend class="min-h-[44px]" label="Pie chart categories" [sensitiveLabels]="true"
                 [legendItems]="pieLegendItems" [selection]="legendSelection()" (itemToggled)="toggleLegendItem($event)" />
         }
     }
