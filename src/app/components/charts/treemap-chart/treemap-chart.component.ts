@@ -13,6 +13,20 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { UiService } from '../../../services/ui.service';
 import { BaseChartComponent } from '../../../base-components/base-chart/base-chart.component';
+
+// cspell:words treemap
+const TREEMAP_PINCH_SENSITIVITY = 1;
+
+interface TreemapRoamController {
+  _checkTriggerMoveZoom(
+    controller: TreemapRoamController,
+    eventName: string,
+    behavior: string | null,
+    event: { pinchScale?: number },
+    zoom: { scale?: number },
+  ): void;
+}
+
 @Component({
     selector: 'app-treemap-chart',
     imports: [NgxEchartsDirective, NgTemplateOutlet,
@@ -62,6 +76,31 @@ export class TreemapChartComponent extends BaseChartComponent implements OnInit,
   override onChartInit(chart: EChartsType): void {
     super.onChartInit(chart);
     this.dismissCompactTooltipOnScroll(chart);
+
+    const tunedControllers = new WeakSet<TreemapRoamController>();
+    // chartInit runs before ECharts renders the treemap and registers its pinch listener.
+    chart.getZr().on('pinch', () => {
+      const series = chart['getModel']()?.getSeriesByType('treemap')[0];
+      if (!series) return;
+
+      const view = chart['getViewOfSeriesModel'](series) as { _controller?: TreemapRoamController } | undefined;
+      const controller = view?._controller;
+      if (!controller || tunedControllers.has(controller)) return;
+
+      // ECharts has no treemap pinch sensitivity option. Replace its fixed step
+      // before it applies the existing zoom limits and anchors at the pinch center.
+      const triggerMoveZoom = controller._checkTriggerMoveZoom.bind(controller);
+      controller._checkTriggerMoveZoom = (source, eventName, behavior, event, zoom) => {
+        if (eventName === 'zoom' && behavior === null) {
+          const scale = event.pinchScale ?? 1;
+          if (!Number.isFinite(scale) || scale <= 0 || scale === 1) return;
+
+          zoom.scale = scale ** TREEMAP_PINCH_SENSITIVITY;
+        }
+        triggerMoveZoom(source, eventName, behavior, event, zoom);
+      };
+      tunedControllers.add(controller);
+    });
   }
 
   getBaseOptions(): EChartsOption {
