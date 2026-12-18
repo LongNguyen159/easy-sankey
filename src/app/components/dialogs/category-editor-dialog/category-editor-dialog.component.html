@@ -40,7 +40,7 @@
           </mat-form-field>
           <mat-form-field appearance="outline" subscriptSizing="dynamic">
             <mat-label>Jump to group</mat-label>
-            <mat-select #groupSelect [disabled]="searchResults() !== null"
+            <mat-select #groupSelect [disabled]="!iconPickerReady() || searchResults() !== null"
               (selectionChange)="jumpToGroup($event.value, content, toolbar, groups); groupSelect.value = null">
               @for (group of searchResults() === null ? iconGroups() : []; track group.name) {
                 <mat-option [value]="$index">{{ group.name }}</mat-option>
@@ -50,8 +50,8 @@
         </div>
       </div>
 
-      <div class="icon-groups" #groups>
-        @for (group of iconGroups(); track group.name) {
+      <div class="icon-groups" #groups [attr.aria-busy]="!iconPickerReady()">
+        @for (group of iconPickerReady() ? iconGroups() : []; track group.name) {
           <div class="icon-group" role="group" [attr.aria-label]="group.name" tabindex="-1">
             <h4>{{ group.name }}</h4>
             <div class="icon-grid">
@@ -66,7 +66,18 @@
             </div>
           </div>
         } @empty {
-          <p role="status">No matching icons.</p>
+          @if (iconPickerReady()) {
+            <p role="status">No matching icons.</p>
+          } @else {
+            <div class="icon-skeleton" aria-hidden="true">
+              <ion-skeleton-text class="icon-skeleton-heading"></ion-skeleton-text>
+              <div class="icon-grid icon-skeleton-columns">
+                @for (column of [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]; track column) {
+                  <ion-skeleton-text class="icon-skeleton-column"></ion-skeleton-text>
+                }
+              </div>
+            </div>
+          }
         }
       </div>
     </section>

@@ -79,6 +79,12 @@ legend span, .icon-toolbar h3 span {
 .choice input:checked + .swatch,
 .choice input:focus-visible + span { outline: 2px solid currentColor; outline-offset: 2px; }
 
+.icon-browser {
+  --icon-tile-height: 2.75rem;
+  --icon-tile-radius: 0.625rem;
+  --icon-grid-gap: 0.375rem;
+}
+
 .icon-toolbar {
   position: sticky;
   inset-block-start: 0;
@@ -93,6 +99,51 @@ legend span, .icon-toolbar h3 span {
   gap: 0.5rem;
 }
 
+// Reserve the opened dialog's height while the icon grid is deferred.
+.icon-skeleton {
+  block-size: 85dvh;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+
+  ion-skeleton-text {
+    --background: color-mix(in srgb, CanvasText 9%, transparent);
+    margin: 0;
+  }
+
+  .icon-skeleton-heading {
+    --border-radius: var(--icon-tile-radius);
+    width: 7rem;
+    height: 0.875rem;
+    margin-block-end: 0.5rem;
+  }
+
+  // Repeat the rows with a mask so each column needs only one skeleton element.
+  .icon-skeleton-columns {
+    grid-auto-rows: 100%;
+    overflow: hidden;
+  }
+
+  .icon-skeleton-column {
+    $tile-height: var(--icon-tile-height);
+    $radius: var(--icon-tile-radius);
+    $row-height: calc($tile-height + var(--icon-grid-gap));
+    $right: calc(100% - $radius);
+    $bottom: calc($tile-height - $radius);
+    $corner: #000 calc($radius - 0.5px), transparent $radius;
+    // Two rectangles and four quarter circles form each rounded tile.
+    $tiles:
+      linear-gradient(#000 0 $tile-height, transparent 0) center top / calc(100% - 2 * $radius) $row-height repeat-y,
+      linear-gradient(transparent $radius, #000 0 $bottom, transparent 0) left top / 100% $row-height repeat-y,
+      radial-gradient(circle at $radius $radius, $corner) left top / 100% $row-height repeat-y,
+      radial-gradient(circle at $right $radius, $corner) left top / 100% $row-height repeat-y,
+      radial-gradient(circle at $radius $bottom, $corner) left top / 100% $row-height repeat-y,
+      radial-gradient(circle at $right $bottom, $corner) left top / 100% $row-height repeat-y;
+    height: 100%;
+    -webkit-mask: $tiles;
+    mask: $tiles;
+  }
+}
+
 .icon-group + .icon-group { margin-top: 1.125rem; }
 .icon-group h4 {
   margin: 0 0 0.5rem;
@@ -100,11 +151,11 @@ legend span, .icon-toolbar h3 span {
   font-weight: 600;
 }
 
-.icon-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(3.5rem, 1fr)); gap: 0.375rem; }
+.icon-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(3.5rem, 1fr)); gap: var(--icon-grid-gap); }
 .icon-tile {
   width: 100%;
-  height: 2.75rem;
-  border-radius: 0.625rem;
+  height: var(--icon-tile-height);
+  border-radius: var(--icon-tile-radius);
   border: 1px solid var(--mat-sys-outline-variant);
 }
 
