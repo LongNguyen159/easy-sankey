@@ -1,4 +1,3 @@
-import { GlassSwitchBarDirective } from '../../../base-components/glass-switch-bar.directive';
 import { Component, effect, inject, Input, OnChanges, OnInit, SimpleChanges, ChangeDetectionStrategy } from '@angular/core';
 import { EChartsOption, EChartsType, type TooltipComponentOption } from 'echarts';
 import { NgxEchartsDirective } from 'ngx-echarts';
@@ -8,16 +7,21 @@ import { ColorService } from '../../../services/color.service';
 import { MatButtonModule } from '@angular/material/button';
 import { CurrencyPipe, NgTemplateOutlet } from '@angular/common';
 import { CurrencyService } from '../../../services/currency.service';
-import {MatButtonToggleModule} from '@angular/material/button-toggle';
 import { MatIconModule } from '@angular/material/icon';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { UiService } from '../../../services/ui.service';
 import { BaseChartComponent } from '../../../base-components/base-chart/base-chart.component';
+import { ChartViewMenuComponent } from '../../../base-components/base-chart/chart-view-menu.component';
 
 // cspell:words globalout treemap
 const TREEMAP_PINCH_SENSITIVITY = 1;
 const TREEMAP_LONG_PRESS_MS = 450;
 const TREEMAP_TOUCH_SLOP = 8;
+
+export const BREAKDOWN_CHART_VIEWS = [
+  { id: 'treemap', label: 'Treemap' },
+  { id: 'sunburst', label: 'Sunburst' },
+] as const;
 
 interface TreemapRoamController {
   _checkTriggerMoveZoom(
@@ -33,7 +37,7 @@ interface TreemapRoamController {
     selector: 'app-treemap-chart',
     imports: [NgxEchartsDirective, NgTemplateOutlet,
         MatButtonModule,
-        MatButtonToggleModule, GlassSwitchBarDirective,
+        ChartViewMenuComponent,
         MatIconModule,
         MatTooltipModule
     ],
@@ -60,6 +64,7 @@ export class TreemapChartComponent extends BaseChartComponent implements OnInit,
   mergeOptions: EChartsOption
 
   currentChartType: 'treemap' | 'sunburst' = 'treemap';
+  protected readonly breakdownViews = BREAKDOWN_CHART_VIEWS;
   private hideTreemapHeaders = false;
   private fadingTreemapHeaders = false;
   private unbindTreemapTouch?: () => void;
@@ -357,9 +362,10 @@ export class TreemapChartComponent extends BaseChartComponent implements OnInit,
     }
   }
 
-  toggleChartType(): void {
-    this.setChartType(this.currentChartType === 'sunburst' ? 'treemap' : 'sunburst');
-    this.updateChart(this.currentChartType === 'treemap' ? this.getTreemapSeries() : this.getSunburstSeries());
+  selectChartType(chartType: 'treemap' | 'sunburst'): void {
+    if (chartType === this.currentChartType) return;
+    this.setChartType(chartType);
+    this.updateChart(chartType === 'treemap' ? this.getTreemapSeries() : this.getSunburstSeries());
   }
 
   onChartFinished(): void {

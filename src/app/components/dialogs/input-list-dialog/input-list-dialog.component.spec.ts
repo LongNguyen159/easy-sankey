@@ -31,7 +31,7 @@ describe('InputListDialogComponent', () => {
     expect(component).toBeTruthy();
   });
 
-  it('highlights the requested entry on the first render, then scrolls its row into view and focuses its name', async () => {
+  it('highlights the requested entry on the first render, then scrolls its row into view without focusing a field', async () => {
     const data = TestBed.inject(DataService);
     await data.ready;
     const month = '2026-03';
@@ -63,7 +63,8 @@ describe('InputListDialogComponent', () => {
     expect(viewport.scrollTop).toBeGreaterThan(0);
     expect(row.getBoundingClientRect().top).toBeGreaterThanOrEqual(viewport.getBoundingClientRect().top - 1);
     expect(row.getBoundingClientRect().bottom).toBeLessThanOrEqual(viewport.getBoundingClientRect().bottom + 1);
-    expect(document.activeElement).toBe(input);
+    expect(document.activeElement).toBe(row);
+    expect(row.querySelector('.mat-focused')).toBeNull();
   });
 
   it('focuses search with Command+F and consumes Escape only in the search field', async () => {

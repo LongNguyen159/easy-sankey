@@ -34,6 +34,14 @@
     box-shadow: inset 0 1px 0 var(--app-glass-sheen);
 }
 
+@mixin highlight-tint {
+    --app-glass-highlight-tint: rgb(195 195 195 / 32%);
+
+    .dark-theme & {
+        --app-glass-highlight-tint: var(--app-glass-tint);
+    }
+}
+
 .app-glass,
 .app-glass.mat-mdc-icon-button,
 .app-glass-switch-bar {
@@ -49,11 +57,7 @@
 }
 
 .mat-button-toggle-group.app-glass-switch-bar {
-    --app-glass-highlight-tint: rgb(195 195 195 / 32%);
-
-    .dark-theme & {
-        --app-glass-highlight-tint: var(--app-glass-tint);
-    }
+    @include highlight-tint;
 
     display: inline-flex;
     flex-wrap: wrap;

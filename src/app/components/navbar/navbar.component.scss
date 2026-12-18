@@ -465,6 +465,8 @@ html:has(.app-mobile-tab-bar) {
 }
 
 .app-mobile-tab-bar {
+    @include glass.highlight-tint;
+
     --tab-bar-radius: calc(var(--tab-bar-content-height) / 2 + var(--tab-bar-inset));
     --tab-corner-radius: calc(var(--tab-bar-radius) - var(--tab-bar-inset));
     --tab-end-width: max(20%, var(--tab-bar-content-height));
@@ -496,7 +498,7 @@ html:has(.app-mobile-tab-bar) {
         backdrop-filter: blur(12px) saturate(220%);
     }
 
-    &:has(> .mobile-tab-budgets.mobile-tab-active) {
+    &:has(> .mobile-tab-sankey.mobile-tab-active) {
         --tab-highlight-start: calc(var(--tab-end-width) + 2 * var(--tab-middle-width));
         --tab-highlight-width: var(--tab-middle-width);
     }
@@ -509,7 +511,7 @@ html:has(.app-mobile-tab-bar) {
         inset-block: 0;
         inline-size: var(--tab-highlight-width);
         border-radius: var(--tab-corner-radius);
-        background: var(--app-glass-tint);
+        background: var(--app-glass-highlight-tint);
         opacity: 0;
         pointer-events: none;
     }

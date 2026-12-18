@@ -9,6 +9,11 @@
   align-items: center;
 }
 
+.distribution-bar-plot {
+  // The drawing surface keeps its previous size until ECharts handles the resize.
+  overflow: clip;
+}
+
 @container (min-width: 34rem) {
   .chart-view-controls {
     grid-template-columns: minmax(0, 1fr) max-content minmax(0, 1fr);

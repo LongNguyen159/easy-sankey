@@ -147,10 +147,10 @@ describe('TreemapChartComponent', () => {
   });
 
   it('restores category headers after the treemap transition finishes', async () => {
-    component.toggleChartType();
+    component.selectChartType('sunburst');
     expect(component.mergeOptions.series).toEqual(jasmine.objectContaining({ type: 'sunburst' }));
 
-    component.toggleChartType();
+    component.selectChartType('treemap');
     expect(component.currentChartType).toBe('treemap');
     expect(component.mergeOptions.series).toEqual(jasmine.objectContaining({
       type: 'treemap',

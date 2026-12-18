@@ -79,20 +79,8 @@
             </mat-button-toggle-group>
             <div class="chart-view-options flex h-10 items-center justify-center">
                 @if (chartGroup !== 'pie') {
-                    @let views = chartGroup === 'bars' ? barViews : breakdownViews;
-                    <button matButton type="button" [matMenuTriggerFor]="chartViewMenu">
-                        {{ chartView === views[0].id ? views[0].label : views[1].label }}
-                        <mat-icon iconPositionEnd fontSet="material-symbols-outlined">expand_more</mat-icon>
-                    </button>
-                    <mat-menu #chartViewMenu="matMenu" class="app-menu">
-                        @for (view of views; track view.id) {
-                            <button mat-menu-item type="button" role="menuitemradio"
-                                [attr.aria-checked]="chartView === view.id"
-                                (click)="setChartView(view.id)">
-                                {{ view.label }}
-                            </button>
-                        }
-                    </mat-menu>
+                    <app-chart-view-menu [views]="chartGroup === 'bars' ? barViews : breakdownViews" [value]="chartView"
+                        (viewSelected)="setChartView($event)" />
                 }
             </div>
         </div>
@@ -104,7 +92,7 @@
 <div #chartContent>
     @if (expenseDistribution && !distributionTree.length) {
         <p class="m-0 py-8 text-center opacity-75"
-            [style.min-height]="compact() ? 'calc(' + compactPlotHeight + ' + 44px)' : null">No spending this month.</p>
+            [style.min-height]="compact() ? 'calc(' + compactPlotHeight + ' + 44px)' : null">No spending to display.</p>
     } @else if (chartView === 'totals' || chartView === 'stacked') {
         @if (!compact()) {
             <div class="flex flex-wrap justify-center gap-x-3 gap-y-1" role="group" aria-label="Bar chart categories">
@@ -123,6 +111,7 @@
             </div>
         }
         <div
+            class="distribution-bar-plot"
             echarts [initOpts]="chartInitOptions"
             [options]="barOption"
             (chartClick)="openBarBreakdown($event)"
@@ -152,20 +141,7 @@
 </div>
 @if (compact()) {
     <div class="mt-4 flex flex-wrap items-center justify-center gap-x-4 gap-y-1">
-        <button matButton type="button" class="w-36" [matMenuTriggerFor]="compactChartMenu"
-            [attr.aria-label]="'Chart type: ' + chartViewLabels[chartView]">
-            {{ chartViewLabels[chartView] }}
-            <mat-icon iconPositionEnd fontSet="material-symbols-outlined">expand_more</mat-icon>
-        </button>
-        <mat-menu #compactChartMenu="matMenu" class="app-menu">
-            @for (view of compactChartViews; track view) {
-                @if (showBreakdown || (view !== 'treemap' && view !== 'sunburst')) {
-                    <button mat-menu-item role="menuitemradio" type="button" [attr.aria-checked]="chartView === view"
-                        (click)="setChartView(view, view === 'treemap' && chartGroup !== 'breakdown')">
-                        {{ chartViewLabels[view] }}
-                    </button>
-                }
-            }
-        </mat-menu>
+        <app-chart-view-menu [views]="showBreakdown ? allChartViews : pieAndBarViews" [value]="chartView" [compact]="true"
+            (viewSelected)="setChartView($event, $event === 'treemap' && chartGroup !== 'breakdown')" />
     </div>
 }

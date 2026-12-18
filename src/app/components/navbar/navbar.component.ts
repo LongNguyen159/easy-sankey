@@ -268,7 +268,6 @@ export class NavbarComponent implements OnDestroy {
   @Input() showOpenDocs: boolean = true;
   @Input() showLogo: boolean = true;
   @Input() showUpdates: boolean = true;
-  @Input() showStorage: boolean = true;
   @Input() showHighlights: boolean = true;
   @Input() searchPreferredMonth?: string;
   @Input() showMobileCenter = true;

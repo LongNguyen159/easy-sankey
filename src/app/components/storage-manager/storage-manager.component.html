@@ -178,7 +178,7 @@
       @if (!compact()) {
         <ng-container [ngTemplateOutlet]="trendMode"></ng-container>
       }
-      <app-category-trends-chart class="block w-full" [compact]="compact()" [chartData]="monthlyTrendChartData()"
+      <app-category-trends-chart class="block w-full" [compact]="compact()" [chartData]="categoryTrendChartData()"
         [categoryView]="categoryTrendView"
         (categorySelected)="openCategoryDetail(categoryDetailDialog, $event)"></app-category-trends-chart>
       @if (compact()) {
@@ -284,9 +284,11 @@
 
     <mat-divider class="w-full" [class]="compact() ? 'my-12!' : 'my-10!'" [ngClass]="colorService.isDarkMode() ? 'border-gray-700!' : 'border-gray-300!'"></mat-divider>
 
-    <section class="flex flex-col w-full justify-center items-center" aria-labelledby="finance-income-distribution-title">
-      <h2 id="finance-income-distribution-title" class="text-2xl font-bold text-center mt-4">Net Income Distribution</h2>
-      <app-treemap-chart [class]="compact() ? 'w-full' : 'w-[80%]'" [compact]="compact()" [treeData]="treeMapData" [totalNetIncome]="totalNetIncome"></app-treemap-chart>
+    <section class="mt-4 w-full min-w-0">
+      <app-income-distribution-chart [compact]="compact()" [treeMapData]="treeMapData"
+        [pieChartData]="distributionData" [regularExpenseTree]="regularExpenseTree" [showBreakdown]="true"
+        chartTitle="Net Income Distribution" [totalIncome]="totalNetIncome" [totalExpenses]="totalOutflows">
+      </app-income-distribution-chart>
     </section>
   </div>
 </div>

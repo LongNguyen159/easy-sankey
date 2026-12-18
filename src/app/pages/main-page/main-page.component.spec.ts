@@ -13,10 +13,13 @@ import { provideRouter, Router } from '@angular/router';
 import { MAT_DIALOG_DATA, MatDialog, MatDialogRef } from '@angular/material/dialog';
 import { provideTestDatabase } from '../../testing/database';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
+import { MatMenuHarness } from '@angular/material/menu/testing';
 
 import { MainPageComponent } from './main-page.component';
 import { MainPageDialogComponent } from '../../components/dialogs/main-page-dialog/main-page-dialog.component';
 
+// cspell:words treemap
 describe('MainPageComponent', () => {
   let component: MainPageComponent;
   let fixture: ComponentFixture<MainPageComponent>;
@@ -207,6 +210,15 @@ describe('MainPageComponent', () => {
     const barSheetClosed = firstValueFrom(barSheetRef.afterClosed());
     barSheetRef.close();
     await barSheetClosed;
+
+    const loader = TestbedHarnessEnvironment.loader(fixture);
+    const chartMenu = await loader.getHarness(MatMenuHarness.with({ selector: '[aria-label="Chart type: Total bars"]' }));
+    await chartMenu.clickItem({ text: 'Treemap' });
+    const treemap = distribution.querySelector('app-treemap-chart')!;
+    expect(treemap.querySelector('[echarts]')?.classList.contains('treemap-roam')).toBeTrue();
+    expect(treemap.querySelector('app-chart-view-menu')).toBeNull();
+    expect(distribution.querySelectorAll('app-chart-view-menu')).toHaveSize(1);
+    await chartMenu.clickItem({ text: 'Total bars' });
 
     const browse = () => {
       findButton('Browse groups').click();

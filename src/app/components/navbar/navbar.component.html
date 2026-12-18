@@ -71,24 +71,22 @@
                 <mat-icon fontSet="material-symbols-outlined">home</mat-icon>
                 <span>Main</span>
             </a>
-            @if (showStorage) {
-                <a mat-menu-item [routerLink]="RoutePath.FinanceManagerPage" [routerLinkActive]="colorService.isDarkMode() ? 'active-link-dark' : 'active-link-light'" class="flex flex-row justify-center items-center gap-2">
-                    <mat-icon fontSet="material-symbols-outlined">monitoring</mat-icon>
-                    <span>Finance Manager</span>
-                </a>
-                <a mat-menu-item [routerLink]="RoutePath.BudgetsPage" [routerLinkActive]="colorService.isDarkMode() ? 'active-link-dark' : 'active-link-light'">
-                    <mat-icon fontSet="material-symbols-outlined">savings</mat-icon>
-                    <span>Budgets</span>
-                </a>
-                <a mat-menu-item [routerLink]="RoutePath.FixCostsPage" [routerLinkActive]="colorService.isDarkMode() ? 'active-link-dark' : 'active-link-light'">
-                    <mat-icon fontSet="material-symbols-outlined">event_repeat</mat-icon>
-                    <span>Monthly Recurring</span>
-                </a>
-                <a mat-menu-item [routerLink]="RoutePath.CategoriesPage" [routerLinkActive]="colorService.isDarkMode() ? 'active-link-dark' : 'active-link-light'">
-                    <mat-icon fontSet="material-symbols-outlined">category</mat-icon>
-                    <span>Categories</span>
-                </a>
-            }
+            <a mat-menu-item [routerLink]="RoutePath.FinanceManagerPage" [routerLinkActive]="colorService.isDarkMode() ? 'active-link-dark' : 'active-link-light'" class="flex flex-row justify-center items-center gap-2">
+                <mat-icon fontSet="material-symbols-outlined">monitoring</mat-icon>
+                <span>Finance Manager</span>
+            </a>
+            <a mat-menu-item [routerLink]="RoutePath.BudgetsPage" [routerLinkActive]="colorService.isDarkMode() ? 'active-link-dark' : 'active-link-light'">
+                <mat-icon fontSet="material-symbols-outlined">savings</mat-icon>
+                <span>Budgets</span>
+            </a>
+            <a mat-menu-item [routerLink]="RoutePath.FixCostsPage" [routerLinkActive]="colorService.isDarkMode() ? 'active-link-dark' : 'active-link-light'">
+                <mat-icon fontSet="material-symbols-outlined">event_repeat</mat-icon>
+                <span>Monthly Recurring</span>
+            </a>
+            <a mat-menu-item [routerLink]="RoutePath.CategoriesPage" [routerLinkActive]="colorService.isDarkMode() ? 'active-link-dark' : 'active-link-light'">
+                <mat-icon fontSet="material-symbols-outlined">category</mat-icon>
+                <span>Categories</span>
+            </a>
 
 
             <!-- <a mat-menu-item [routerLink]="RoutePath.SmartBudgeterPage" [routerLinkActive]="colorService.isDarkMode() ? 'active-link-dark' : 'active-link-light'"  class="flex flex-row justify-center items-center gap-2">
@@ -198,10 +196,10 @@
                     aria-label="Add entry" aria-haspopup="dialog" (click)="mobileEntries.add()">
                 <mat-icon fontSet="material-symbols-outlined">add</mat-icon>
             </button>
-            <a mat-icon-button [disableRipple]="true" class="mobile-tab-budgets" [routerLink]="RoutePath.MainPage" [queryParams]="{ view: 'budgets' }"
-               aria-label="Budgets" routerLinkActive="mobile-tab-active" ariaCurrentWhenActive="page"
+            <a mat-icon-button [disableRipple]="true" class="mobile-tab-sankey" [routerLink]="RoutePath.MainPage" [queryParams]="{ view: 'sankey' }"
+               aria-label="Sankey" routerLinkActive="mobile-tab-active" ariaCurrentWhenActive="page"
                [routerLinkActiveOptions]="{exact: true}">
-                <mat-icon fontSet="material-symbols-outlined">savings</mat-icon>
+                <mat-icon fontSet="material-symbols-outlined">account_tree</mat-icon>
             </a>
             <button mat-icon-button [disableRipple]="true" type="button" class="mobile-menu-toggle"
                     #mobileMenuTrigger="matMenuTrigger" [matMenuTriggerFor]="mobileNavigation"
@@ -237,29 +235,27 @@
 }
 
 <mat-menu #mobileNavigation="matMenu" class="app-menu app-mobile-navigation-menu" xPosition="before" yPosition="above">
-    <a mat-menu-item [routerLink]="RoutePath.MainPage" [queryParams]="{ view: 'sankey' }"
-            [routerLinkActive]="colorService.isDarkMode() ? 'active-link-dark' : 'active-link-light'" ariaCurrentWhenActive="page" [routerLinkActiveOptions]="{exact: true}">
-        <mat-icon fontSet="material-symbols-outlined">account_tree</mat-icon>
-        <span>Sankey</span>
+    <a mat-menu-item [routerLink]="RoutePath.FinanceManagerPage"
+        [routerLinkActive]="colorService.isDarkMode() ? 'active-link-dark' : 'active-link-light'" ariaCurrentWhenActive="page">
+        <mat-icon fontSet="material-symbols-outlined">monitoring</mat-icon>
+        <span>Finance Manager</span>
     </a>
-    @if (showStorage) {
-        <a mat-menu-item [routerLink]="RoutePath.FinanceManagerPage"
-            [routerLinkActive]="colorService.isDarkMode() ? 'active-link-dark' : 'active-link-light'" ariaCurrentWhenActive="page">
-            <mat-icon fontSet="material-symbols-outlined">monitoring</mat-icon>
-            <span>Finance Manager</span>
-        </a>
-        <a mat-menu-item [routerLink]="RoutePath.FixCostsPage"
-            [routerLinkActive]="colorService.isDarkMode() ? 'active-link-dark' : 'active-link-light'" ariaCurrentWhenActive="page">
-            <mat-icon fontSet="material-symbols-outlined">event_repeat</mat-icon>
-            <span>Monthly Recurring</span>
-        </a>
-        <a mat-menu-item [routerLink]="RoutePath.CategoriesPage"
-            [routerLinkActive]="colorService.isDarkMode() ? 'active-link-dark' : 'active-link-light'" ariaCurrentWhenActive="page">
-            <mat-icon fontSet="material-symbols-outlined">category</mat-icon>
-            <span>Categories</span>
-        </a>
-        <hr class="mx-3 my-1 border-0 border-t border-current opacity-20">
-    }
+    <a mat-menu-item [routerLink]="RoutePath.MainPage" [queryParams]="{ view: 'budgets' }"
+            [routerLinkActive]="colorService.isDarkMode() ? 'active-link-dark' : 'active-link-light'" ariaCurrentWhenActive="page" [routerLinkActiveOptions]="{exact: true}">
+        <mat-icon fontSet="material-symbols-outlined">savings</mat-icon>
+        <span>Budgets</span>
+    </a>
+    <a mat-menu-item [routerLink]="RoutePath.FixCostsPage"
+        [routerLinkActive]="colorService.isDarkMode() ? 'active-link-dark' : 'active-link-light'" ariaCurrentWhenActive="page">
+        <mat-icon fontSet="material-symbols-outlined">event_repeat</mat-icon>
+        <span>Monthly Recurring</span>
+    </a>
+    <a mat-menu-item [routerLink]="RoutePath.CategoriesPage"
+        [routerLinkActive]="colorService.isDarkMode() ? 'active-link-dark' : 'active-link-light'" ariaCurrentWhenActive="page">
+        <mat-icon fontSet="material-symbols-outlined">category</mat-icon>
+        <span>Categories</span>
+    </a>
+    <hr class="mx-3 my-1 border-0 border-t border-current opacity-20">
     <button mat-menu-item type="button" (click)="sensitiveDataVisibility.toggle()">
         <mat-icon fontSet="material-symbols-outlined">{{ sensitiveDataVisibility.isHidden() ? 'visibility' : 'visibility_off' }}</mat-icon>
         <span>{{ sensitiveDataVisibility.isHidden() ? 'Show sensitive data' : 'Hide sensitive data' }}</span>

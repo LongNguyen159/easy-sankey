@@ -168,7 +168,7 @@ export class InputListComponent extends BasePageComponent implements OnInit, OnD
   protected readonly revealingInitialEntry = signal(false);
   protected readonly revealedEntryStyle = computed(() => {
     const darkMode = this.colorService.isDarkMode();
-    const tint = darkMode ? '56%' : '24%';
+    const tint = darkMode ? '24%' : '16%';
     return {
       '--app-swipe-row-tint': tint,
       backgroundColor: `color-mix(in srgb, var(--mat-sys-primary) ${tint}, transparent)`,
@@ -1566,8 +1566,9 @@ export class InputListComponent extends BasePageComponent implements OnInit, OnD
         if (this.destroyRef.destroyed || this.revealedEntry()?.id !== id || this.revealedEntry()?.month !== this.dataMonth) return;
 
         const input = this.entryNames.find(ref => ref.nativeElement.dataset['entryId'] === id)?.nativeElement;
-        input?.closest('.entry-editor-row')?.scrollIntoView({ behavior: 'instant', block: 'center', inline: 'nearest' });
-        input?.focus({ preventScroll: true });
+        const editorRow = input?.closest<HTMLElement>('.entry-editor-row');
+        editorRow?.scrollIntoView({ behavior: 'instant', block: 'center', inline: 'nearest' });
+        editorRow?.focus({ preventScroll: true });
       });
     }, { injector: this.injector });
   }

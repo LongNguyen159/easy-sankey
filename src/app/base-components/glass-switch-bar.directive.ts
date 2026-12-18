@@ -27,16 +27,22 @@ export class GlassSwitchBarDirective {
     const group = this.element;
     const selected = group.querySelector<HTMLElement>(':scope > mat-button-toggle.mat-button-toggle-checked');
     const selectedBounds = selected?.getBoundingClientRect();
-    if (!selectedBounds?.width) {
+    const groupBounds = group.getBoundingClientRect();
+    if (!selectedBounds?.width || !groupBounds.width || !groupBounds.height) {
       group.removeAttribute('data-glass-highlight');
       return;
     }
 
-    const groupBounds = group.getBoundingClientRect();
-    group.style.setProperty('--app-glass-highlight-x', `${selectedBounds.left - groupBounds.left - group.clientLeft}px`);
-    group.style.setProperty('--app-glass-highlight-y', `${selectedBounds.top - groupBounds.top - group.clientTop}px`);
-    group.style.setProperty('--app-glass-highlight-width', `${selectedBounds.width}px`);
-    group.style.setProperty('--app-glass-highlight-height', `${selectedBounds.height}px`);
+    // The highlight uses the group's local coordinates, including during dialog scale animations.
+    const { width, height } = getComputedStyle(group);
+    const layoutPerScreenX = parseFloat(width) / groupBounds.width;
+    const layoutPerScreenY = parseFloat(height) / groupBounds.height;
+    const x = (selectedBounds.left - groupBounds.left) * layoutPerScreenX - group.clientLeft;
+    const y = (selectedBounds.top - groupBounds.top) * layoutPerScreenY - group.clientTop;
+    group.style.setProperty('--app-glass-highlight-x', `${x}px`);
+    group.style.setProperty('--app-glass-highlight-y', `${y}px`);
+    group.style.setProperty('--app-glass-highlight-width', `${selectedBounds.width * layoutPerScreenX}px`);
+    group.style.setProperty('--app-glass-highlight-height', `${selectedBounds.height * layoutPerScreenY}px`);
     group.setAttribute('data-glass-highlight', '');
   }
 }

@@ -10,7 +10,7 @@ import { FormControl, FormsModule, ReactiveFormsModule } from '@angular/forms';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { DataService } from '../../services/data.service';
-import { Abnormality, AbnormalityAnalysis, AbnormalityChartData, AbnormalityConfig, AbnormalityType, ForecastData, MonthlyData, SingleMonthData, TreeNode, MonthlyTrendChartData } from '../models';
+import { Abnormality, AbnormalityAnalysis, AbnormalityChartData, AbnormalityConfig, AbnormalityType, ForecastData, MonthlyData, SingleMonthData, TreeNode, MonthlyTrendChartData, PieData } from '../models';
 import { MatIconModule } from '@angular/material/icon';
 import { CommonModule, CurrencyPipe } from '@angular/common';
 import { NgxMatSelectSearchModule } from 'ngx-mat-select-search';
@@ -28,7 +28,7 @@ import { MatButtonToggleModule } from '@angular/material/button-toggle';
 import { DialogsService } from '../../services/dialogs.service';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { CurrencyService } from '../../services/currency.service';
-import { TreemapChartComponent } from "../charts/treemap-chart/treemap-chart.component";
+import { IncomeDistributionChartComponent } from '../charts/income-distribution-chart/income-distribution-chart.component';
 import { MatDividerModule } from '@angular/material/divider';
 import { SimpleMonthPickerComponent } from "../simple-month-picker/simple-month-picker.component";
 import { CategoryTrendsChartComponent, type CategoryTrendsView, type CategoryTrendSelection } from "../charts/category-trends-chart/category-trends-chart.component";
@@ -42,7 +42,7 @@ import { PredictService } from '../../services/predict.service';
         MatSelectModule, SavingsAndSurplusLineChartComponent, MatButtonModule, MatButtonToggleModule, GlassSwitchBarDirective, MatDialogModule,
         IonicToggleComponent,
         MatTooltipModule,
-        TreemapChartComponent,
+        IncomeDistributionChartComponent,
         MatDividerModule,
         SimpleMonthPickerComponent, IncomeSpendingTrendComponent, CategoryTrendsChartComponent, CategoryRegressionChartComponent],
     providers: [
@@ -137,6 +137,10 @@ export class StorageManagerComponent extends BasePageComponent implements OnInit
     const data = this.recordedChartData();
     return this.showPredictions() ? [...data, ...this.forecastChartData()] : data;
   });
+  readonly categoryTrendChartData = computed(() => this.monthlyTrendChartData().map(month => ({
+    ...month,
+    categories: this.groupCategorySpending(month.categories),
+  })));
   readonly periodSavings = computed(() => {
     const totals = this.recordedChartData().reduce((totals, month) => {
       if (month.isMissing) return totals;
@@ -155,9 +159,12 @@ export class StorageManagerComponent extends BasePageComponent implements OnInit
 
 
   treeMapData: TreeNode[] = [];
+  regularExpenseTree: TreeNode[] = [];
+  distributionData: PieData[] = [];
 
   totalNetIncome: number = 0;
   totalExpenses: number = 0;
+  totalOutflows: number = 0;
 
   /** Anomalies Report, used Machine Learning and Statistic to detect Spikes and predict future values */
   private readonly anomalyReports = signal<AbnormalityAnalysis[]>([]);
@@ -430,23 +437,21 @@ export class StorageManagerComponent extends BasePageComponent implements OnInit
     this.projectionsSubscription?.unsubscribe();
     // Filter and process data
     const filteredData = this.filterMonthlyData(this.allMonthsData, allMonths);
+    for (const [month, data] of Object.entries(filteredData)) {
+      if (!data.treeMapData || !data.regularExpenseTree || !data.savings) {
+        filteredData[month] = calculateMonth(data.rawInput, month, data.lastUpdated, id => !!this.categoryService.get(id), data.envelopes);
+      }
+    }
     const sortedData = this.prepareSortedTrendsData(filteredData);
     const historicalData = this.computeSurplusChartData(sortedData);
     const analysisMonths = historicalData.map(month => ({
       ...month,
-      categories: this.categorySpending(filteredData[month.month]),
+      categories: this.groupCategorySpending(this.expenseCategories(filteredData[month.month])),
     }));
     this.categoryAnalysisMonths.set(analysisMonths);
 
 
-    // Calculate and update total net income and expenses
-    this.updateTotals(filteredData);
-
-    // Aggregate yearly tree map data
-    const treeMapData = await this.aggregateYearlyTree(filteredData);
-    if (request !== this.chartDataRequest) return;
-
-    this.treeMapData = treeMapData;
+    this.updateDistribution(Object.values(filteredData));
 
     // Handle and validate date range
     this.updateDateRange(sortedData);
@@ -467,7 +472,7 @@ export class StorageManagerComponent extends BasePageComponent implements OnInit
     const recordedMonths = historicalData.filter(month => !month.isMissing);
     const canForecast = this.showPredictions() && recordedMonths.length >= this.minimumForecastMonths;
     if (canForecast) {
-      this.gatherCalculatedMetrics(onPredictionError);
+      this.gatherCalculatedMetrics(filteredData, onPredictionError);
     } else if (this.showPredictions() && recordedMonths.length > 0) {
       this.uiService.showSnackBar(
         `Forecasts need at least ${this.minimumForecastMonths} months of data. The selected period has ${recordedMonths.length}.`,
@@ -524,7 +529,7 @@ export class StorageManagerComponent extends BasePageComponent implements OnInit
     super.ngOnDestroy();
   }
 
-  private gatherCalculatedMetrics(onPredictionError: (error: unknown) => void) {
+  private gatherCalculatedMetrics(filteredData: MonthlyData, onPredictionError: (error: unknown) => void) {
     // const avgMonthlyIncome = this.totalNetIncome / this.allFilteredMonths.length;
     // const avgMonthlyExpense = this.totalExpenses / this.allFilteredMonths.length;
     // const avgMonthlySurplus = avgMonthlyIncome - avgMonthlyExpense;
@@ -547,7 +552,7 @@ export class StorageManagerComponent extends BasePageComponent implements OnInit
     for (const month of this.recordedChartData()) {
       if (month.isMissing) continue;
       const expensesByCategory = new Map(
-        this.expenseCategories(this.allMonthsData[month.month]).map(({ name, value }) => [name, value])
+        this.expenseCategories(filteredData[month.month]).map(({ name, value }) => [name, value])
       );
       for (const { name, value } of month.categories) {
         const totals = categoryTotals.get(name) ?? { expenses: 0, investments: 0 };
@@ -628,27 +633,31 @@ export class StorageManagerComponent extends BasePageComponent implements OnInit
       .map(({ name, value }) => ({ name, value }));
   }
 
-  private categorySpending(month: SingleMonthData) {
+  private groupCategorySpending(categories: PieData[]): PieData[] {
     const totals = new Map<string, number>();
-    for (const { name, value } of this.expenseCategories(month)) {
+    for (const { name, value } of categories) {
       const categoryId = this.categoryService.get(name) ? name : this.uncategorizedId;
       totals.set(categoryId, (totals.get(categoryId) ?? 0) + value);
     }
     return Array.from(totals, ([name, value]) => ({ name, value }));
   }
 
-  /** Helper function: Calculate and update total net income and expenses */
-  private updateTotals(filteredData: Record<string, SingleMonthData>) {
-    const { totalNetIncome, totalExpenses } = Object.values(filteredData).reduce(
+  private updateDistribution(months: SingleMonthData[]) {
+    const { totalNetIncome, totalExpenses, totalOutflows } = months.reduce(
       (totals, month) => ({
         totalNetIncome: totals.totalNetIncome + month.totalUsableIncome,
         totalExpenses: totals.totalExpenses + this.regularExpenses(month),
+        totalOutflows: totals.totalOutflows + month.totalExpenses,
       }),
-      { totalNetIncome: 0, totalExpenses: 0 }
+      { totalNetIncome: 0, totalExpenses: 0, totalOutflows: 0 }
     );
 
     this.totalNetIncome = totalNetIncome;
     this.totalExpenses = totalExpenses;
+    this.totalOutflows = totalOutflows;
+    this.treeMapData = this._mergeTrees(months.map(month => month.treeMapData));
+    this.regularExpenseTree = this._mergeTrees(months.map(month => month.regularExpenseTree ?? []));
+    this.distributionData = this.treeMapData.map(({ name, value }) => ({ name, value }));
   }
 
   /** Helper function: Prepare sorted surplus data */
@@ -718,35 +727,7 @@ export class StorageManagerComponent extends BasePageComponent implements OnInit
     chartData.sort((a, b) => new Date(a.month).getTime() - new Date(b.month).getTime());
   }
 
-  //#region Tree Map
-  /** Check TreeMapData of each month: Call DataService if TreeMapData does not exist, use TreeMapData directly if it exists */
-  async aggregateYearlyTree(savedData: MonthlyData): Promise<TreeNode[]> {
-    const monthlyTrees: TreeNode[][] = [];
-  
-    // Iterate through each month in savedData
-    for (const [month, data] of Object.entries(savedData)) {
-      if (data.treeMapData) {
-        // Use existing treeMapData if available
-        monthlyTrees.push(data.treeMapData);
-      } else {
-        // Generate treeMapData using processInputData if missing
-        const generatedTree = calculateMonth(data.rawInput, data.month, data.lastUpdated, id => !!this.categoryService.get(id)).treeMapData
-        if (!generatedTree) {
-          continue; // Skip if treeMapData is not generated
-        }
-        monthlyTrees.push(generatedTree);
-  
-        // Optionally, update the savedData object with the generated tree
-        data.treeMapData = generatedTree;
-      }
-    }
-  
-    // Use mergeTrees to aggregate the monthlyTrees
-    return this._mergeTrees(monthlyTrees);
-  }
-
-  /** Merge trees to get Overview/Summarised data, and show treeMap. */
-  _mergeTrees(trees: TreeNode[][]): TreeNode[] {
+  private _mergeTrees(trees: TreeNode[][]): TreeNode[] {
     const result: TreeNode[] = [];
   
     // Helper function to merge a single node into the result tree
@@ -777,7 +758,6 @@ export class StorageManagerComponent extends BasePageComponent implements OnInit
   
     return result;
   }
-  //#endregion
   
   //#region Surplus Calculation
   /** For Calculating all time balance based on selected time frame. */

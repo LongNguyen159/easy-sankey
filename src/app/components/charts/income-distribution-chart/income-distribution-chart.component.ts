@@ -7,10 +7,7 @@ import { NgxEchartsDirective } from 'ngx-echarts';
 import { provideAppEcharts } from '../../../base-components/base-chart/echarts.provider';
 import { CommonModule, CurrencyPipe } from '@angular/common';
 import { DataService } from '../../../services/data.service';
-import { MatButtonModule } from '@angular/material/button';
 import { MatButtonToggleModule } from '@angular/material/button-toggle';
-import { MatIconModule } from '@angular/material/icon';
-import { MatMenuModule } from '@angular/material/menu';
 import { CurrencyService } from '../../../services/currency.service';
 import { isCashOutflow, PieData, SavingsMetrics, SingleMonthData, TreeNode } from '../../models';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
@@ -21,14 +18,16 @@ import { MobileSheetService } from '../../../services/mobile-sheet.service';
 import { SankeyBreakdownSheetComponent, type SankeyBreakdownData } from '../mobile-sankey-overview/sankey-breakdown-sheet.component';
 import type { OverviewEntry } from '../mobile-sankey-overview/mobile-sankey-data';
 import { BaseChartComponent } from '../../../base-components/base-chart/base-chart.component';
+import { ChartViewMenuComponent } from '../../../base-components/base-chart/chart-view-menu.component';
 import { ScrollableChartLegendComponent, type ChartLegendItem } from '../../../base-components/base-chart/scrollable-chart-legend.component';
-import { TreemapChartComponent } from '../treemap-chart/treemap-chart.component';
+import { BREAKDOWN_CHART_VIEWS, TreemapChartComponent } from '../treemap-chart/treemap-chart.component';
 
+// cspell:words lerp treemap
 type DistributionView = 'pie' | 'totals' | 'stacked' | 'treemap' | 'sunburst';
 
 @Component({
     selector: 'app-income-distribution-chart',
-    imports: [MatRipple, NgxEchartsDirective, CommonModule, MatButtonModule, MatButtonToggleModule, GlassSwitchBarDirective, MatIconModule, MatMenuModule, IonicToggleComponent, TreemapChartComponent, ScrollableChartLegendComponent],
+    imports: [MatRipple, NgxEchartsDirective, CommonModule, MatButtonToggleModule, GlassSwitchBarDirective, ChartViewMenuComponent, IonicToggleComponent, TreemapChartComponent, ScrollableChartLegendComponent],
     providers: [
         provideAppEcharts(),
         CurrencyPipe
@@ -86,23 +85,13 @@ export class IncomeDistributionChartComponent extends BaseChartComponent impleme
   currencyPipe = inject(CurrencyPipe)
   currencyService = inject(CurrencyService)
 
-  protected readonly compactChartViews: readonly DistributionView[] = ['pie', 'totals', 'stacked', 'treemap', 'sunburst'];
-  protected readonly chartViewLabels: Record<DistributionView, string> = {
-    pie: 'Pie',
-    totals: 'Total bars',
-    stacked: 'Stacked bars',
-    treemap: 'Treemap',
-    sunburst: 'Sunburst'
-  };
-
   readonly barViews = [
     { id: 'totals', label: 'Total bars' },
     { id: 'stacked', label: 'Stacked bars' }
   ] as const;
-  readonly breakdownViews = [
-    { id: 'treemap', label: 'Tree Map' },
-    { id: 'sunburst', label: 'Sunburst' }
-  ] as const;
+  readonly breakdownViews = BREAKDOWN_CHART_VIEWS;
+  protected readonly pieAndBarViews = [{ id: 'pie', label: 'Pie' }, ...this.barViews] as const;
+  protected readonly allChartViews = [...this.pieAndBarViews, ...this.breakdownViews];
   chartView: DistributionView = 'totals';
   private lastBarView: 'totals' | 'stacked' = 'totals';
   private lastBreakdownView: 'treemap' | 'sunburst' = 'treemap';
