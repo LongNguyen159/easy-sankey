@@ -1,4 +1,4 @@
-import { Component, effect, inject, Input, OnChanges, SimpleChanges, ChangeDetectionStrategy, output } from '@angular/core';
+import { Component, effect, inject, Input, OnChanges, SimpleChanges, ChangeDetectionStrategy, output, LOCALE_ID } from '@angular/core';
 import { EChartsOption, EChartsType } from 'echarts';
 import { NgxEchartsDirective } from 'ngx-echarts';
 import { provideAppEcharts } from '../../../base-components/base-chart/echarts.provider';
@@ -31,6 +31,7 @@ export class CategoryRegressionChartComponent extends BaseChartComponent impleme
 
   currencyService = inject(CurrencyService)
   currencyPipe = inject(CurrencyPipe)
+  private readonly axisNumberFormat = new Intl.NumberFormat(inject(LOCALE_ID), { maximumFractionDigits: 2 });
 
   chartOption: EChartsOption = this.getBaseOption()
   mergeOption: EChartsOption
@@ -125,7 +126,7 @@ export class CategoryRegressionChartComponent extends BaseChartComponent impleme
         type: 'value',
         axisLabel: {
           color: this.colorService.isDarkMode() ? this.colorService.darkTextPrimary : this.colorService.lightTextPrimary,
-          formatter: value => this.currencyPipe.transform(value, this.currencyService.getSelectedCurrency(), 'symbol', '1.0-2') ?? '',
+          formatter: (value: number) => this.axisNumberFormat.format(value),
         },
         splitLine: {
           show: true,

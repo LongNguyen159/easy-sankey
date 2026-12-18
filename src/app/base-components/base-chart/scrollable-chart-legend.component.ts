@@ -53,6 +53,7 @@ export interface ChartLegendItem {
       padding-inline: 0.625rem;
       white-space: nowrap;
       font-size: 0.875rem;
+      border-radius: 999px;
     }
 
     button {
@@ -70,8 +71,8 @@ export interface ChartLegendItem {
     }
 
     .swatch {
-      width: 0.75rem;
-      height: 0.25rem;
+      width: 1rem;
+      height: 0.375rem;
       border-radius: 1rem;
     }
   `,

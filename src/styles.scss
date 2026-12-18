@@ -50,6 +50,12 @@ $light-theme: mat.define-theme((
 ));
 
 /* Global Styles */
+.text-highlight {
+  border-radius: 8px;
+  padding: 4px 8px;
+  font-weight: 500;
+}
+
 .app-mobile-layout .app-compact-page-padding {
   --compact-page-gutter: clamp(
     var(--compact-page-min-gutter, 1rem),

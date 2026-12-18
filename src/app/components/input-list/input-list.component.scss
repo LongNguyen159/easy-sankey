@@ -23,6 +23,7 @@ app-input-list {
     min-height: 0;
     overflow-x: hidden;
     overflow-y: auto;
+    overscroll-behavior-x: contain;
   }
 }
 
@@ -57,13 +58,6 @@ mat-card {
   top: 8px;
 }
 
-.text-highlight {
-  border-radius: 8px;
-  padding: 4px;
-  padding-left: 8px;
-  padding-right: 8px;
-  font-weight: 500;
-}
 .entry-cost-header-compact {
   --mat-button-text-label-text-color: var(--mat-sys-on-surface-variant);
   --mat-button-text-container-height: 2rem;
@@ -202,8 +196,6 @@ app-input-list .entry-sticky-header {
     margin-block: 4px;
   }
 }
-
-app-input-list .entry-sections-scroll { overscroll-behavior-x: contain; }
 
 .entry-editor-row-duplicate {
   --app-swipe-row-tint: 18%;

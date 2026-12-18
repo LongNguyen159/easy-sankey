@@ -34,6 +34,9 @@ export class SavingsAndSurplusLineChartComponent extends BaseChartComponent impl
     style: 'percent',
     maximumFractionDigits: 1,
   });
+  private readonly axisNumberFormat = new Intl.NumberFormat(inject(LOCALE_ID), {
+    maximumFractionDigits: 2,
+  });
   private hasSavingsRates = false;
 
   get savingsRateUnavailable(): boolean {
@@ -107,8 +110,7 @@ export class SavingsAndSurplusLineChartComponent extends BaseChartComponent impl
       yAxis: [{
         type: 'value',
         axisLabel: {
-          formatter: (value: number) =>
-            this.currencyPipe.transform(value, this.currencyService.getSelectedCurrency(), 'symbol', '1.0-2') ?? '',
+          formatter: (value: number) => this.axisNumberFormat.format(value),
         },
         splitLine: {
           show: true,
