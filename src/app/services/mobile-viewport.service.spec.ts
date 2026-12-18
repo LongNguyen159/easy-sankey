@@ -127,6 +127,45 @@ describe('Mobile sheet keyboard scrolling', () => {
     expect(swipe(panel, 80)).toBeTrue();
   });
 
+  it('lets an inline menu scroll without pulling the sheet', () => {
+    spyOn(window, 'matchMedia').and.callThrough()
+      .withArgs('(display-mode: standalone)').and.returnValue({matches: true} as MediaQueryList);
+    const panel = document.body.appendChild(document.createElement('div'));
+    panel.innerHTML = '<div class="mat-mdc-dialog-surface"><mat-dialog-content>' +
+      '<div role="listbox" style="height:100px; overflow-y:auto"><div role="option" style="height:200px"></div></div>' +
+      '</mat-dialog-content></div>';
+    const content = panel.querySelector<HTMLElement>('mat-dialog-content')!;
+    const menu = panel.querySelector<HTMLElement>('[role="listbox"]')!;
+    const option = menu.firstElementChild!;
+    const dismiss = jasmine.createSpy('dismiss').and.returnValue(true);
+    const stop = TestBed.inject(MobileViewportService).keepSheetFieldVisible(panel, content, {
+      dismiss, enabled: () => true,
+    });
+    const swipe = (end: number) => {
+      const touch = (type: string, clientY: number) => new TouchEvent(type, {
+        bubbles: true,
+        cancelable: true,
+        touches: type === 'touchend' ? [] : [new Touch({identifier: 0, target: option, clientY})],
+      });
+      option.dispatchEvent(touch('touchstart', 100));
+      const allowed = option.dispatchEvent(touch('touchmove', end));
+      option.dispatchEvent(touch('touchend', end));
+      return allowed;
+    };
+
+    try {
+      expect(swipe(80)).toBeTrue();
+      expect(swipe(220)).toBeFalse();
+      menu.scrollTop = 100;
+      expect(swipe(80)).toBeFalse();
+      expect(swipe(220)).toBeTrue();
+      expect(dismiss).not.toHaveBeenCalled();
+    } finally {
+      stop();
+      panel.remove();
+    }
+  });
+
   it('tracks keyboard geometry when the sheet focuses a field before the watcher starts', () => {
     const mobileViewport = TestBed.inject(MobileViewportService);
     const viewport = window.visualViewport!;

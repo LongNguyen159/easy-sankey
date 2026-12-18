@@ -94,6 +94,18 @@ export class MobileViewportService {
     let distance = 0;
     let snapBack: Animation | undefined;
 
+    // Connected popovers can be rendered inline inside the dialog pane.
+    const scrollRegions = function* (target: EventTarget | null) {
+      for (let element = target instanceof Element ? target : null;
+        element && element !== panel; element = element.parentElement) {
+        const overflow = element.ownerDocument.defaultView?.getComputedStyle(element).overflowY;
+        if (element === content || ((overflow === 'auto' || overflow === 'scroll') &&
+          element.scrollHeight > element.clientHeight)) {
+          yield element;
+        }
+      }
+    };
+
     const finishPull = (released: boolean) => {
       const offset = surface?.style.translate;
       const shouldDismiss = pulling && released && distance >= dismissDistance && gesture?.enabled();
@@ -115,6 +127,8 @@ export class MobileViewportService {
       finishPull(false);
       previousTouch = event.touches[0];
       if (!surface || !content || !gesture?.enabled() || event.touches.length !== 1 || !(event.target instanceof Element)) return;
+      const nearestScrollRegion = scrollRegions(event.target).next().value;
+      if (nearestScrollRegion && nearestScrollRegion !== content) return;
       if (!event.target.closest('input, textarea, [contenteditable]') &&
         (!content.contains(event.target) || content.scrollTop <= 0)) {
         pullStart = previousTouch;
@@ -149,15 +163,8 @@ export class MobileViewportService {
       const canScroll = (element: Element) => deltaY > 0
         ? element.scrollTop > 0
         : element.scrollTop + element.clientHeight < element.scrollHeight - 1;
-      if (content) {
-        if (event.target instanceof Node && content.contains(event.target) && canScroll(content)) return;
-      } else {
-        // Dialogs can have nested scrolling regions, including the dialog surface itself.
-        for (let element = event.target instanceof Element ? event.target : null;
-          element && element !== panel; element = element.parentElement) {
-          const overflow = this.document.defaultView?.getComputedStyle(element).overflowY;
-          if ((overflow === 'auto' || overflow === 'scroll') && canScroll(element)) return;
-        }
+      for (const element of scrollRegions(event.target)) {
+        if (canScroll(element)) return;
       }
       if (event.cancelable) event.preventDefault();
     };
