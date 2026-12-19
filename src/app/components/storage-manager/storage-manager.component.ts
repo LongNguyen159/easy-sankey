@@ -1,4 +1,5 @@
-import { CategoryTrendSheetComponent, type CategoryTrendSheetData } from './category-trend-sheet.component';
+import { SankeyBreakdownSheetComponent, type SankeyBreakdownData } from '../charts/mobile-sankey-overview/sankey-breakdown-sheet.component';
+import type { OverviewEntry } from '../charts/mobile-sankey-overview/mobile-sankey-data';
 import { MobileSheetService } from '../../services/mobile-sheet.service';
 import { IonicToggleComponent } from '../../base-components/ionic-toggle.component';
 import { MobileLayoutService } from '../../services/mobile-layout.service';
@@ -835,10 +836,10 @@ export class StorageManagerComponent extends BasePageComponent implements OnInit
 
     const monthData = this.allMonthsData[month];
     const roots = monthData?.regularExpenseTree ?? monthData?.treeMapData.slice(0, -1) ?? [];
-    const entriesByCategory = new Map<string, { name: string; value: number }[]>();
-    const collectEntries = (node: TreeNode, entries: { name: string; value: number }[]) => {
+    const entriesByCategory = new Map<string, OverviewEntry[]>();
+    const collectEntries = (node: TreeNode, entries: OverviewEntry[]) => {
       const value = node.value - node.children.reduce((total, child) => total + child.value, 0);
-      if (value !== 0) entries.push({ name: node.name, value });
+      if (value !== 0) entries.push({ id: String(entries.length), label: node.name, amount: value });
       for (const child of node.children) collectEntries(child, entries);
     };
 
@@ -850,16 +851,27 @@ export class StorageManagerComponent extends BasePageComponent implements OnInit
     }
 
     const categories = point.categories.filter(category => category.value !== 0)
-      .sort((a, b) => b.value - a.value)
-      .map(category => ({
-        ...category,
-        entries: entriesByCategory.get(category.name)?.sort((a, b) => b.value - a.value) ?? [],
+      .map(({ name, value }) => ({
+        id: name,
+        label: this.categoryService.label(name),
+        amount: value,
+        entries: entriesByCategory.get(name) ?? [],
       }));
     if (!categories.length) return;
 
-    this.mobileSheet.open<CategoryTrendSheetComponent, CategoryTrendSheetData>(
-      CategoryTrendSheetComponent, { data: { month, categories, isPrediction: point.isPrediction }, ariaLabel: 'Category trends' },
-    );
+    this.mobileSheet.open<SankeyBreakdownSheetComponent, SankeyBreakdownData>(SankeyBreakdownSheetComponent, {
+      ariaLabel: 'Category trends',
+      data: {
+        month,
+        group: signal({
+          id: month,
+          label: month,
+          amount: categories.reduce((total, category) => total + category.amount, 0),
+          groups: categories,
+        }),
+        emptyEntriesMessage: point.isPrediction ? 'No entries for projected spending.' : 'No entries available.',
+      },
+    });
   }
 
   openCategoryDetail(template: TemplateRef<{ $implicit: CategoryTrendSelection }>, selection: CategoryTrendSelection) {

@@ -1,5 +1,5 @@
 import { MatRipple } from '@angular/material/core';
-import { CurrencyPipe, NgTemplateOutlet } from '@angular/common';
+import { CurrencyPipe, DatePipe, NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import type { Signal } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
@@ -12,15 +12,17 @@ import type { OverviewGroup } from './mobile-sankey-data';
 export interface SankeyBreakdownData {
   group: Signal<OverviewGroup | undefined>;
   groups?: Signal<OverviewGroup[]>;
-  editEntry: (id: string) => void;
-  selectGroup: (id: string | null) => void;
+  month?: string;
+  emptyEntriesMessage?: string;
+  editEntry?: (id: string) => void;
+  selectGroup?: (id: string | null) => void;
 }
 
 const byAmount = (a: { amount: number }, b: { amount: number }) => b.amount - a.amount;
 
 @Component({
   selector: 'app-sankey-breakdown-sheet',
-  imports: [MatRipple, CurrencyPipe, NgTemplateOutlet, MatButtonModule, MatDialogModule, MatExpansionModule, MatIconModule],
+  imports: [MatRipple, CurrencyPipe, DatePipe, NgTemplateOutlet, MatButtonModule, MatDialogModule, MatExpansionModule, MatIconModule],
   templateUrl: './sankey-breakdown-sheet.component.html',
   styleUrl: './sankey-breakdown-sheet.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
