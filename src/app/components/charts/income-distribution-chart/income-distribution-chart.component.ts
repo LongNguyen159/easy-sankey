@@ -1,7 +1,7 @@
 import { IonicToggleComponent } from '../../../base-components/ionic-toggle.component';
 import { MatRipple } from '@angular/material/core';
 import { GlassSwitchBarDirective } from '../../../base-components/glass-switch-bar.directive';
-import { Component, computed, DestroyRef, effect, ElementRef, inject, input, Input, output, OnChanges, SimpleChanges, ViewChild, ChangeDetectionStrategy } from '@angular/core';
+import { Component, computed, DestroyRef, effect, ElementRef, inject, input, Input, output, OnChanges, OnInit, SimpleChanges, ViewChild, ChangeDetectionStrategy } from '@angular/core';
 import { BarSeriesOption, ECElementEvent, EChartsOption, color, format } from 'echarts';
 import { NgxEchartsDirective } from 'ngx-echarts';
 import { provideAppEcharts } from '../../../base-components/base-chart/echarts.provider';
@@ -36,7 +36,7 @@ type DistributionView = 'pie' | 'totals' | 'stacked' | 'treemap' | 'sunburst';
     changeDetection: ChangeDetectionStrategy.Eager,
     styleUrl: './income-distribution-chart.component.scss'
 })
-export class IncomeDistributionChartComponent extends BaseChartComponent implements OnChanges {
+export class IncomeDistributionChartComponent extends BaseChartComponent implements OnChanges, OnInit {
   @Input() pieChartData: PieData[] = []
   @Input() treeMapData: TreeNode[] = []
   @Input() regularExpenseTree?: TreeNode[];
@@ -67,6 +67,7 @@ export class IncomeDistributionChartComponent extends BaseChartComponent impleme
   @Input() chartDescription: string = ''
 
   @Input() showBreakdown = false
+  @Input() initialChartView: DistributionView = 'totals';
 
   @Input() totalExpenses: number = -1
   @Input() totalIncome: number = -1
@@ -217,6 +218,10 @@ export class IncomeDistributionChartComponent extends BaseChartComponent impleme
     }
   }
 
+
+  ngOnInit(): void {
+    this.setChartView(this.initialChartView);
+  }
 
   ngOnChanges(changes: SimpleChanges): void {
     if (changes['pieChartData'] || changes['treeMapData'] || changes['regularExpenseTree'] || changes['chartTitle'] || changes['compact']) {

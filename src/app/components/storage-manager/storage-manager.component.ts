@@ -1,3 +1,5 @@
+import { CategoryTrendSheetComponent, type CategoryTrendSheetData } from './category-trend-sheet.component';
+import { MobileSheetService } from '../../services/mobile-sheet.service';
 import { IonicToggleComponent } from '../../base-components/ionic-toggle.component';
 import { MobileLayoutService } from '../../services/mobile-layout.service';
 import { GlassSwitchBarDirective } from '../../base-components/glass-switch-bar.directive';
@@ -81,6 +83,7 @@ export class StorageManagerComponent extends BasePageComponent implements OnInit
   colorService = inject(ColorService);
   uiService = inject(UiService);
   dialog = inject(MatDialog);
+  private readonly mobileSheet = inject(MobileSheetService);
   private readonly dialogsService = inject(DialogsService);
   currencyPipe = inject(CurrencyPipe);
   currencyService = inject(CurrencyService);
@@ -824,6 +827,39 @@ export class StorageManagerComponent extends BasePageComponent implements OnInit
 
   getCategoryLabel(categoryId: string): string {
     return this.categoryService.label(categoryId);
+  }
+
+  openCategoryTrendSheet(month: string) {
+    const point = this.categoryTrendChartData().find(point => point.month === month);
+    if (!point) return;
+
+    const monthData = this.allMonthsData[month];
+    const roots = monthData?.regularExpenseTree ?? monthData?.treeMapData.slice(0, -1) ?? [];
+    const entriesByCategory = new Map<string, { name: string; value: number }[]>();
+    const collectEntries = (node: TreeNode, entries: { name: string; value: number }[]) => {
+      const value = node.value - node.children.reduce((total, child) => total + child.value, 0);
+      if (value !== 0) entries.push({ name: node.name, value });
+      for (const child of node.children) collectEntries(child, entries);
+    };
+
+    for (const root of roots) {
+      const categoryId = this.categoryService.get(root.name) ? root.name : this.uncategorizedId;
+      const entries = entriesByCategory.get(categoryId) ?? [];
+      collectEntries(root, entries);
+      entriesByCategory.set(categoryId, entries);
+    }
+
+    const categories = point.categories.filter(category => category.value !== 0)
+      .sort((a, b) => b.value - a.value)
+      .map(category => ({
+        ...category,
+        entries: entriesByCategory.get(category.name)?.sort((a, b) => b.value - a.value) ?? [],
+      }));
+    if (!categories.length) return;
+
+    this.mobileSheet.open<CategoryTrendSheetComponent, CategoryTrendSheetData>(
+      CategoryTrendSheetComponent, { data: { month, categories, isPrediction: point.isPrediction }, ariaLabel: 'Category trends' },
+    );
   }
 
   openCategoryDetail(template: TemplateRef<{ $implicit: CategoryTrendSelection }>, selection: CategoryTrendSelection) {

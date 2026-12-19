@@ -144,7 +144,10 @@ const findIcons = createCategoryIconSearch(CATEGORY_ICON_GROUPS, iconLabels, ico
   imports: [FormsModule, MatButtonModule, MatDialogModule, MatFormFieldModule, MatIconModule, MatInputModule, MatSelectModule, MatTooltipModule],
   schemas: [CUSTOM_ELEMENTS_SCHEMA],
   templateUrl: './category-editor-dialog.component.html',
-  styleUrl: './category-editor-dialog.component.scss',
+  styleUrls: [
+    './category-editor-dialog.component.scss',
+    './category-editor-dialog-skeleton.scss',
+  ],
 })
 export class CategoryEditorDialogComponent {
   protected readonly category = inject<ExpenseCategoryDetails | null>(MAT_DIALOG_DATA);

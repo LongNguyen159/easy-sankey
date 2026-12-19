@@ -180,6 +180,7 @@
       }
       <app-category-trends-chart class="block w-full" [compact]="compact()" [chartData]="categoryTrendChartData()"
         [categoryView]="categoryTrendView"
+        (monthSelected)="openCategoryTrendSheet($event)"
         (categorySelected)="openCategoryDetail(categoryDetailDialog, $event)"></app-category-trends-chart>
       @if (compact()) {
         <ng-container [ngTemplateOutlet]="trendMode"></ng-container>
@@ -287,7 +288,7 @@
     <section class="mt-4 w-full min-w-0">
       <app-income-distribution-chart [compact]="compact()" [treeMapData]="treeMapData"
         [pieChartData]="distributionData" [regularExpenseTree]="regularExpenseTree" [showBreakdown]="true"
-        chartTitle="Net Income Distribution" [totalIncome]="totalNetIncome" [totalExpenses]="totalOutflows">
+        initialChartView="treemap" chartTitle="Net Income Distribution" [totalIncome]="totalNetIncome" [totalExpenses]="totalOutflows">
       </app-income-distribution-chart>
     </section>
   </div>

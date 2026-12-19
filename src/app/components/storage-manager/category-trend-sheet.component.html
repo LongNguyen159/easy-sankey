@@ -1,0 +1,27 @@
+<header class="app-sheet-toolbar">
+  <button mat-icon-button type="button" class="app-sheet-dismiss" mat-dialog-close aria-label="Close category trends">
+    <mat-icon fontSet="material-symbols-outlined">close</mat-icon>
+  </button>
+  <h2 mat-dialog-title>{{ data.month | date: 'MMMM yyyy' }}</h2>
+</header>
+<mat-dialog-content class="category-rows">
+  @let currency = currencyService.getSelectedCurrency();
+  @for (category of data.categories; track category.name) {
+    <mat-expansion-panel class="category-section" hideToggle>
+      <mat-expansion-panel-header class="category-row" collapsedHeight="auto" expandedHeight="auto">
+        <span data-sensitive-data>{{ categoryService.label(category.name) }}</span>
+        <strong data-sensitive-data>{{ category.value | currency: currency }}</strong>
+      </mat-expansion-panel-header>
+      <ul class="category-entries">
+        @for (entry of category.entries; track $index) {
+          <li class="category-row">
+            <span data-sensitive-data>{{ entry.name }}</span>
+            <span class="entry-amount" data-sensitive-data>{{ entry.value | currency: currency }}</span>
+          </li>
+        } @empty {
+          <li class="category-row">{{ data.isPrediction ? 'No entries for projected spending.' : 'No entries available.' }}</li>
+        }
+      </ul>
+    </mat-expansion-panel>
+  }
+</mat-dialog-content>

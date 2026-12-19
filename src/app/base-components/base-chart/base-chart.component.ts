@@ -153,14 +153,13 @@ export class BaseChartComponent implements OnDestroy {
     return this.monthTooltipAction?.(html, index) ?? html;
   }
 
-  protected bindMonthSelection(
+  protected bindMonthTooltipAction(
     chart: EChartsType,
     monthAt: (index: number) => string | undefined,
     selectMonth: (month: string) => void
   ): void {
-    this.dismissCompactTooltipOnScroll(chart);
     this.monthTooltipAction = (html, index) => {
-      const month = this.compactTouch ? monthAt(index) : undefined;
+      const month = monthAt(index);
       if (!month || !html) return html;
 
       const content = this.chartDocument.createElement('div');
@@ -177,6 +176,15 @@ export class BaseChartComponent implements OnDestroy {
       content.append(button);
       return content;
     };
+  }
+
+  protected bindMonthSelection(
+    chart: EChartsType,
+    monthAt: (index: number) => string | undefined,
+    selectMonth: (month: string) => void
+  ): void {
+    this.dismissCompactTooltipOnScroll(chart);
+    this.bindMonthTooltipAction(chart, index => this.compactTouch ? monthAt(index) : undefined, selectMonth);
 
     const renderer = chart.getZr();
     const monthAtPoint = (x: number, y: number) => {

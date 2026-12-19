@@ -1,3 +1,5 @@
+@use '../../category-breakdown';
+
 h2, .flow-row {
   overflow-wrap: anywhere;
 }
@@ -40,7 +42,7 @@ h2, .flow-row {
   margin-block-start: 1rem;
 
   .flow-section + .flow-section,
-  ul {
+  .flow-entries {
     margin-block-start: 0.25rem;
   }
 }

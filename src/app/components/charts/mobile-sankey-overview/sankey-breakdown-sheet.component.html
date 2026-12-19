@@ -23,15 +23,21 @@
     @if (group.entries; as rows) {
       <ng-container *ngTemplateOutlet="entries; context: { $implicit: rows }" />
     }
-    @for (child of group.groups; track child.id) {
-      <mat-expansion-panel class="flow-section" hideToggle>
-        <mat-expansion-panel-header class="flow-row" collapsedHeight="auto" expandedHeight="auto">
-          <span class="row-label" data-sensitive-data>{{ child.label }}</span>
-          <strong data-sensitive-data>{{ child.amount | currency: unit }}</strong>
-        </mat-expansion-panel-header>
-        <ng-container *ngTemplateOutlet="entries; context: { $implicit: child.entries, nested: true }" />
-      </mat-expansion-panel>
-    }
+    @let otherSpending = group.id === 'other-spending';
+    <div [class.category-rows]="otherSpending">
+      @for (child of group.groups; track child.id) {
+        <mat-expansion-panel [class]="otherSpending ? 'category-section' : 'flow-section'" hideToggle>
+          <mat-expansion-panel-header [class]="otherSpending ? 'category-row' : 'flow-row'"
+                                      collapsedHeight="auto" expandedHeight="auto">
+            <span class="row-label" data-sensitive-data>{{ child.label }}</span>
+            <strong data-sensitive-data>{{ child.amount | currency: unit }}</strong>
+          </mat-expansion-panel-header>
+          <ng-container *ngTemplateOutlet="entries; context: {
+            $implicit: child.entries, nested: true, otherSpending
+          }" />
+        </mat-expansion-panel>
+      }
+    </div>
   } @else if (groups) {
     <ul class="flow-entries">
       @for (item of groups; track item.id) {
@@ -46,13 +52,13 @@
   }
 </mat-dialog-content>
 
-<ng-template #entries let-rows let-nested="nested">
-  <ul class="flow-entries">
+<ng-template #entries let-rows let-nested="nested" let-otherSpending="otherSpending">
+  <ul [class]="otherSpending ? 'category-entries' : 'flow-entries'">
     @for (row of rows; track row.id) {
       <li>
-        <button matRipple type="button" class="flow-row" (click)="data.editEntry(row.id)">
+        <button matRipple type="button" [class]="otherSpending ? 'category-row' : 'flow-row'" (click)="data.editEntry(row.id)">
           <span class="row-label" data-sensitive-data>{{ row.label }}</span>
-          <span class="entry-amount text-sm" [class]="nested ? 'font-normal' : 'font-bold'"
+          <span class="entry-amount" [class.text-sm]="!otherSpending" [class.font-normal]="nested" [class.font-bold]="!nested"
                 data-sensitive-data>{{ row.amount | currency: unit }}</span>
         </button>
       </li>
