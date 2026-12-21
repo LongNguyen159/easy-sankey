@@ -10,6 +10,7 @@ export interface ConfirmDialogData {
   message: string;
   cancelLabel?: string;
   confirmLabel?: string;
+  confirmTotal?: string;
 
   updates?: DriveComparison;
 

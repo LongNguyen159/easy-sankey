@@ -338,9 +338,13 @@ describe('MainPageComponent', () => {
 
   it('keeps the entry sheet height when switching type with details expanded', async () => {
     mobile.set(true);
-    await component.dataService.ready;
-    fixture.detectChanges();
-    fixture.nativeElement.querySelector('.mobile-add-entry').click();
+    const data = component.dataService;
+    const month = '2000-01';
+    const entry = { id: 'groceries', type: EntryType.Expense, target: 'Groceries', value: 20 };
+    await data.ready;
+    await data.selectMonth(month);
+    await data.saveMonthDraft([entry], month);
+    await TestBed.inject(MobileEntryService).edit(month, entry.id);
     fixture.detectChanges();
     await fixture.whenStable();
 
@@ -367,13 +371,18 @@ describe('MainPageComponent', () => {
   });
 
   it('shows spending budgets on desktop and compact Sankey, with a radar chart at three', async () => {
-    await component.dataService.ready;
+    const data = component.dataService;
+    const month = '2026-11';
+    await data.ready;
+    await data.selectMonth(month);
     const envelopes = [
-      {id: 'revolut', name: 'Revolut spending', budget: 500, isGlobal: true},
       {id: 'holiday', name: 'Holiday', budget: 200},
       {id: 'food', name: 'Food', budget: 0},
       {id: 'unused', name: 'Unused budget', budget: 100},
     ];
+    await data.saveEnvelopes(month, envelopes, [
+      {id: 'revolut', name: 'Revolut spending', budget: 500, isGlobal: true},
+    ]);
     const entries = [
       {id: 'salary', type: EntryType.Income, target: 'Salary', value: 1000},
       {id: 'dinner', type: EntryType.Expense, target: 'Dinner', value: 40, envelopeId: 'revolut'},
@@ -382,8 +391,7 @@ describe('MainPageComponent', () => {
     ];
 
     for (const spendingBudgetCount of [2, 3]) {
-      const month = calculateMonth(entries.slice(0, spendingBudgetCount + 1), '2026-11', '-', () => false, envelopes);
-      component.entriesOfOneMonth = month;
+      await data.saveMonthDraft(entries.slice(0, spendingBudgetCount + 1), month);
       fixture.detectChanges();
 
       const section: HTMLElement = fixture.nativeElement.querySelector('[aria-label="Budgets"]');
@@ -401,6 +409,7 @@ describe('MainPageComponent', () => {
     mobile.set(true);
     await TestBed.inject(Router).navigateByUrl('/?view=sankey');
     fixture.detectChanges();
+    await fixture.whenStable();
 
     const section: HTMLElement = fixture.nativeElement.querySelector('[aria-label="Budgets"]');
     expect(section.querySelectorAll('progress').length).toBe(3);

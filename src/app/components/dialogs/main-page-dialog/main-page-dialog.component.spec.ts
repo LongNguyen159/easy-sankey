@@ -164,7 +164,7 @@ describe('MainPageDialogComponent', () => {
     const openEditor = spyOn(TestBed.inject(DialogsService), 'openInputListDialog')
       .and.returnValue({ afterClosed: () => editorClosed.asObservable() } as ReturnType<DialogsService['openInputListDialog']>);
     const chart = fixture.debugElement.query(By.directive(SankeyChartComponent)).componentInstance as SankeyChartComponent;
-    expect(chart.allowInteractiveEdit).toBeTrue();
+    expect(chart.allowInteractiveEdit()).toBeTrue();
     chart.entryClicked.emit('coffee');
     await fixture.whenStable();
 

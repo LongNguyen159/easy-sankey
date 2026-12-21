@@ -1,4 +1,6 @@
 import { Component, CUSTOM_ELEMENTS_SCHEMA, ElementRef, inject, input, OnDestroy, output, Renderer2, viewChild } from '@angular/core';
+import { CdkDrag } from '@angular/cdk/drag-drop';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import '../../ionic-config';
 import { defineCustomElement as defineItem } from '@ionic/core/components/ion-item.js';
 import { defineCustomElement as defineItemOption } from '@ionic/core/components/ion-item-option.js';
@@ -116,6 +118,12 @@ export class EntrySwipeRowComponent implements OnDestroy {
   readonly enabled = input(true);
   readonly deleteLabel = input.required<string>();
   readonly deleteRequested = output<void>();
+
+  constructor() {
+    inject(CdkDrag, { optional: true, skipSelf: true })?.started.pipe(takeUntilDestroyed()).subscribe(() => {
+      if (this.presentation() === 'editor') this.close();
+    });
+  }
 
   close(): void {
     this.cancelWheel();

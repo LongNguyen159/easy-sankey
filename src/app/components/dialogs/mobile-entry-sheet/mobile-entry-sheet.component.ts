@@ -374,20 +374,21 @@ export class MobileEntrySheetComponent {
       const symbol = this.currency.getCurrencySymbol(currency) || currency;
       const current = formatCurrency(existing.value, this.locale, symbol, currency);
       const addition = formatCurrency(entry.value, this.locale, symbol, currency);
+      const combinedValue = Number(add(bignumber(existing.value.toString()), bignumber(entry.value.toString())).toString());
       const confirmed = await firstValueFrom(this.ui.openConfirmDialog({
         title: `${existing.target} already exists`,
-        message: `The existing entry is ${current}. Add ${addition} to it? Its category and budget will be kept.`,
-        confirmLabel: 'Add amount',
+        message: `Combine ${current} and ${addition}? The existing entry’s category and budget will be kept.`,
+        confirmLabel: 'Combine values',
+        confirmTotal: formatCurrency(combinedValue, this.locale, symbol, currency),
         cancelLabel: 'Keep editing',
       }, 'min(24rem, calc(100dvw - 2rem))', 'auto'));
       if (!confirmed) return false;
 
-      const total = add(bignumber(existing.value.toString()), bignumber(entry.value.toString()));
       this.pendingAddition = {
         month,
         input: entry,
         existing,
-        updated: { ...existing, value: Number(total.toString()), lastEditedAt: Date.now() },
+        updated: { ...existing, value: combinedValue, lastEditedAt: Date.now() },
         expression: `${existing.value} + ${entry.value}`,
       };
       await this.saveAddition(this.pendingAddition);

@@ -84,7 +84,7 @@ mat-card {
   animation: entry-editor-open 260ms ease-out both,
     entry-editor-fade-in 170ms ease-out 30ms both;
 
-  > app-entry-swipe-row {
+  > :is(app-entry-swipe-row, .link-row) {
     min-block-size: 0;
   }
 }
@@ -200,4 +200,8 @@ app-input-list .entry-sticky-header {
 .entry-editor-row-duplicate {
   --app-swipe-row-tint: 18%;
   --app-swipe-row-tint-color: var(--mat-sys-error);
+}
+
+.entry-editor-row-desktop.entry-editor-row-duplicate:not(.cdk-drag-preview) {
+  background-color: color-mix(in srgb, var(--mat-sys-error) 18%, transparent);
 }

@@ -18,11 +18,14 @@ import { LogsService } from './logs.service';
 import { CategoryService } from './category.service';
 import { TrackingService } from './tracking.service';
 import { SingleMonthData, MonthlyData } from '../components/models';
-import { MonthTransfer } from '../utils/data-transfer';
+import { hasEntryHierarchyCycle, MonthTransfer, normalizeEntryName, samePersistedEntries } from '../utils/data-transfer';
 import { v4 as uuid } from 'uuid';
 
 
-type PasteDuplicateResolver = (entries: UserDefinedLink[]) => Promise<UserDefinedLink | undefined>;
+type SavedMonthTransfer = { status: 'saved'; undo: () => Promise<boolean> };
+type PasteOutcome = SavedMonthTransfer | { status: 'unchanged' } | { status: 'cancelled' };
+
+type PasteDuplicateResolver = (entries: UserDefinedLink[], hasExisting: boolean) => Promise<UserDefinedLink | undefined>;
 
 export class DuplicateEntryError extends Error {
     constructor(readonly existing: UserDefinedLink) {
@@ -746,25 +749,27 @@ export class DataService {
 
 
     //#region Copy & Paste Links
-    importMonth(month: string, transfer: MonthTransfer, replacedIds?: ReadonlySet<string>): Promise<() => Promise<boolean>>;
+    importMonth(month: string, transfer: MonthTransfer, replacedIds?: ReadonlySet<string>): Promise<SavedMonthTransfer>;
     importMonth(month: string, transfer: MonthTransfer, replacedIds: ReadonlySet<string>,
-        resolveDuplicate: PasteDuplicateResolver): Promise<(() => Promise<boolean>) | undefined>;
+        resolveDuplicate: PasteDuplicateResolver): Promise<PasteOutcome>;
     importMonth(month: string, transfer: MonthTransfer, replacedIds: ReadonlySet<string> = new Set(),
-        resolveDuplicate?: PasteDuplicateResolver): Promise<(() => Promise<boolean>) | undefined> {
+        resolveDuplicate?: PasteDuplicateResolver): Promise<PasteOutcome> {
         const operation = this.inputSaveQueue.then(() => this.commitMonthTransfer(month, transfer, replacedIds, resolveDuplicate));
         this.inputSaveQueue = operation.catch(() => {});
         return operation;
     }
 
     private async commitMonthTransfer(month: string, { entries, categories, envelopes = [], sourceMonth }: MonthTransfer,
-        replacedIds: ReadonlySet<string>, resolveDuplicate?: PasteDuplicateResolver): Promise<(() => Promise<boolean>) | undefined> {
+        replacedIds: ReadonlySet<string>, resolveDuplicate?: PasteDuplicateResolver): Promise<PasteOutcome> {
         const destination = this.sources.get(month);
-        const normalize = (name: string) => name.trim().toLowerCase();
+        const normalize = normalizeEntryName;
+        const currentCategories = this.categories.categories();
+        const categoryIds = new Set(currentCategories.map(category => category.value));
         const existing = new Map((destination?.entries ?? []).map(entry => [normalize(entry.target), entry]));
         const remaining = (destination?.entries ?? []).filter(entry => !replacedIds.has(entry.id)).map(entry => {
             let source = entry.source;
             const visited = new Set<string>();
-            while (source) {
+            while (source && !categoryIds.has(source)) {
                 const parent = existing.get(normalize(source));
                 if (!parent || !replacedIds.has(parent.id)) break;
                 if (visited.has(parent.id)) {
@@ -776,26 +781,19 @@ export class DataService {
             }
             return source === entry.source ? entry : { ...entry, source };
         });
-        const currentCategories = this.categories.categories();
-        const definitions = new Map(currentCategories.map(category => [category.value, category]));
-        const sources = new Set(entries.map(entry => entry.source));
-        for (const category of categories) {
-            if (sources.has(category.value) && !definitions.has(category.value)) {
-                definitions.set(category.value, category);
-            }
-        }
-
-        if (this.checkDuplicateNames(entries)) {
-            throw new Error('The copied entries have duplicate names.');
-        }
-
-        const reserved = new Set([...this.nonAllowedNames, ...definitions.keys()].map(normalize));
+        const clipboardCategories = new Map(categories.map(category => [category.value, category]));
+        const reserved = new Set([...this.nonAllowedNames, ...categoryIds].map(normalize));
         if (entries.some(entry => reserved.has(normalize(entry.target)))) {
             throw new Error('The copied entries use a reserved name.');
         }
 
         const remainingNames = new Map(remaining.map(entry => [normalize(entry.target), entry.target]));
-        const pastedNames = new Map(entries.map(({ target }) => [normalize(target), target]));
+        const pastedNames = new Map<string, string>();
+        const pastedSpellings = new Set(entries.map(entry => entry.target));
+        for (const { target } of entries) {
+            const name = normalize(target);
+            if (!pastedNames.has(name)) pastedNames.set(name, target);
+        }
 
         const sharedIds = new Set(this.globalBudgetsForMonth(month).map(envelope => envelope.id));
         const localEnvelopes = destination?.envelopes ?? [];
@@ -807,8 +805,8 @@ export class DataService {
         const pasted = entries.map(({ source, type, target, value, isFixCost, envelopeId }) => {
             let parent: string | undefined;
             if (isCashOutflow(type) && source) {
-                parent = definitions.has(source) ? source : pastedNames.get(normalize(source));
-                parent ??= remainingNames.get(normalize(source));
+                parent = categoryIds.has(source) || clipboardCategories.has(source) || pastedSpellings.has(source)
+                    ? source : pastedNames.get(normalize(source)) ?? remainingNames.get(normalize(source));
             }
             return {
                 id: uuid(), type, target, value, isFixCost, source: parent,
@@ -830,42 +828,49 @@ export class DataService {
                 continue;
             }
             if (!resolveDuplicate) throw new Error('The copied entries match existing names.');
-            const kept = await resolveDuplicate(group);
-            if (!kept) return;
+            const kept = await resolveDuplicate(group, remainingNames.has(name));
+            if (!kept) return { status: 'cancelled' };
             resolved.push(kept);
             resolvedNames.set(name, kept.target);
         }
+        const pastedIds = new Set(pasted.map(entry => entry.id));
         const links = resolved.map(entry => {
             const source = entry.source;
-            const parent = source && !definitions.has(source) ? resolvedNames.get(normalize(source)) : undefined;
+            const isCategory = source && (categoryIds.has(source)
+                || (pastedIds.has(entry.id) && clipboardCategories.has(source)));
+            const parent = source && !isCategory ? resolvedNames.get(normalize(source)) : undefined;
             return parent && parent !== source ? { ...entry, source: parent } : entry;
         });
-
-        const parents = new Map(links.filter(entry => isCashOutflow(entry.type))
-            .map(entry => [normalize(entry.target), entry.source && !definitions.has(entry.source) ? normalize(entry.source) : undefined]));
-        const checked = new Set<string>();
-        for (const target of parents.keys()) {
-            const path = new Set<string>();
-            for (let node: string | undefined = target; node && !checked.has(node); node = parents.get(node)) {
-                if (path.has(node)) throw new Error('The copied entries would create a cycle in expenses.');
-                path.add(node);
+        const usedCategoryIds = new Set(resolved.filter(entry => pastedIds.has(entry.id)).map(entry => entry.source));
+        const additions = categories.filter(category => usedCategoryIds.has(category.value) && !categoryIds.has(category.value));
+        const addedNames = new Set(additions.map(category => normalize(category.value)));
+        if (links.some(entry => addedNames.has(normalize(entry.target)))) {
+            throw new Error('The copied entries use a reserved name.');
+        }
+        const isCategory = (source: string) => categoryIds.has(source) || (usedCategoryIds.has(source) && clipboardCategories.has(source));
+        if (hasEntryHierarchyCycle(links, isCategory)) {
+            throw new Error('The copied entries would create a cycle in expenses.');
+        }
+        if (resolveDuplicate && !additions.length && samePersistedEntries(destination?.entries ?? [], links)) {
+            const latest = await this.database.api.months.get(month);
+            if (latest?.revision !== destination?.revision || !samePersistedEntries(latest?.entries ?? [], links)) {
+                throw new Error('The copied entries could not be pasted because the destination month changed. Try again.');
             }
-            for (const node of path) checked.add(node);
+            return { status: 'unchanged' };
         }
 
         const lastUpdated = new Date().toISOString();
-        const addedCategories = definitions.size > currentCategories.length;
-        const saved = (await this.database.command(() => this.database.api.months.save({
+        const { value: saved } = await this.database.command(() => this.database.api.months.save({
             month, entries: links, envelopes: localEnvelopes, lastUpdated,
-            expectedRevision: destination?.revision ?? null, categories: addedCategories ? [...definitions.values()] : undefined,
-        }))).value;
+            expectedRevision: destination?.revision ?? null, categories: additions.length ? additions : undefined,
+        }));
         this.sources.set(month, saved);
 
-        if (addedCategories) await this.categories.reload();
+        if (saved.createdCategories?.ids.length) await this.categories.reload();
         await this.logService.reload();
         this.publishMonthTransfer(month, this.project(saved));
 
-        return async () => {
+        const undoTransfer = async () => {
             if (!await this.flushEdits()) return false;
             const undo = this.inputSaveQueue.then(async () => {
                 if (this.sources.get(month)?.revision !== saved.revision) return false;
@@ -874,8 +879,10 @@ export class DataService {
                 const lastUpdated = destination?.lastUpdated ?? '-';
                 const restored = (await this.database.command(() => this.database.api.months.save({
                     month, entries, envelopes, lastUpdated, expectedRevision: saved.revision,
+                    undoCategories: saved.createdCategories,
                 }))).value;
                 this.sources.set(month, restored);
+                if (restored.removedCategories?.length) await this.categories.reload();
                 const data = this.calculateMonth(entries, month, lastUpdated,
                     id => !!this.categories.get(id), envelopes);
                 await this.logService.reload();
@@ -885,6 +892,7 @@ export class DataService {
             this.inputSaveQueue = undo.catch(() => {});
             return undo;
         };
+        return { status: 'saved', undo: undoTransfer };
     }
 
     private publishMonthTransfer(month: string, data: SingleMonthData): void {

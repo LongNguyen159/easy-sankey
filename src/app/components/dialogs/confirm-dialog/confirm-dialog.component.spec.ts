@@ -13,7 +13,9 @@ describe('ConfirmDialogComponent', () => {
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
-      providers: [DatePipe, provideNoopAnimations(), provideRouter([]), { provide: MAT_DIALOG_DATA, useValue: {} }, { provide: MatDialogRef, useValue: { close: () => {} } }, ...provideTestDatabase()],
+      providers: [DatePipe, provideNoopAnimations(), provideRouter([]),
+        { provide: MAT_DIALOG_DATA, useValue: { confirmLabel: 'Combine values', confirmTotal: '$20.00' } },
+        { provide: MatDialogRef, useValue: { close: () => {} } }, ...provideTestDatabase()],
       imports: [ConfirmDialogComponent]
     })
     .compileComponents();
@@ -25,5 +27,11 @@ describe('ConfirmDialogComponent', () => {
 
   it('should create', () => {
     expect(component).toBeTruthy();
+  });
+
+  it('shows the combined total on the filled confirmation button', () => {
+    const button: HTMLButtonElement = fixture.nativeElement.querySelector('button[mat-flat-button]');
+    expect(button.textContent.trim()).toMatch(/^Combine values:\s*\$20\.00$/);
+    expect(button.querySelector('[data-sensitive-data]')?.textContent?.trim()).toBe('$20.00');
   });
 });

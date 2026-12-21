@@ -257,17 +257,24 @@
       @let isRevealed = revealedEntry()?.id === linkGroup.get('id').value && revealedEntry()?.month === dataMonth;
       @let isDuplicate = isDuplicateEntry(linkGroup);
       <div [formGroup]="linkGroup" class="entry-editor-row transition-colors duration-200 ease-out" tabindex="-1"
+        [class.entry-editor-row-desktop]="!mobile()"
         [class.entry-editor-row-entering]="enteringEntries.has(linkGroup)"
         (animationend)="finishEntryEntrance(linkGroup, $event)"
         [class.entry-editor-row-duplicate]="isDuplicate"
         [class.entry-editor-row-revealed]="isRevealed && !isDuplicate"
         [style]="isRevealed && !isDuplicate ? revealedEntryStyle() : null"
         [cdkContextMenuTriggerFor]="entryClipboardMenu" [cdkContextMenuTriggerData]="{ entry: linkGroup }"
-        cdkDrag cdkDragLockAxis="y" [cdkDragDisabled]="editMode() || bulkBusy() || rows.length < 2"
-        (cdkDragStarted)="swipe.close()">
-        <app-entry-swipe-row #swipe [enabled]="!editMode() && !bulkBusy()"
-          [deleteLabel]="'Delete ' + (linkGroup.get('target')?.value || 'entry')"
-          (deleteRequested)="entryDeletion.delete(dataMonth, linkGroup.get('id').value)">
+        cdkDrag cdkDragLockAxis="y" [cdkDragDisabled]="editMode() || bulkBusy() || rows.length < 2">
+        @if (mobile()) {
+          <app-entry-swipe-row [enabled]="!editMode() && !bulkBusy()"
+            [deleteLabel]="'Delete ' + (linkGroup.get('target')?.value || 'entry')"
+            (deleteRequested)="entryDeletion.delete(dataMonth, linkGroup.get('id').value)">
+            <ng-container [ngTemplateOutlet]="entryFields" />
+          </app-entry-swipe-row>
+        } @else {
+          <ng-container [ngTemplateOutlet]="entryFields" />
+        }
+        <ng-template #entryFields>
         <div class="link-row">
         @if (editMode()) {
           <mat-checkbox class="mt-2 flex-none" [checked]="selectedEntryIds.has(linkGroup.get('id')?.value)" [disabled]="bulkBusy()"
@@ -286,7 +293,7 @@
         @if (isDuplicate) {
           <button mat-button type="button" class="mt-2 flex-none app-button-warn" [disabled]="bulkBusy()"
             [attr.aria-label]="'Resolve duplicate entry ' + linkGroup.get('target')?.value"
-            (click)="resolveDuplicate(linkGroup, duplicateDialog)">Resolve</button>
+            (click)="resolveDuplicate(linkGroup)">Resolve</button>
         }
         <!-- Target -->
         <mat-form-field appearance="outline">
@@ -423,7 +430,7 @@
           </div>
         </mat-menu>
         </div>
-        </app-entry-swipe-row>
+        </ng-template>
       </div>
     }
   </div>
@@ -542,89 +549,113 @@
 
 
 <ng-template #duplicateDialog let-data>
-  <h2 mat-dialog-title>Resolve duplicate entries</h2>
+  <h2 mat-dialog-title>
+    @if (data.identical) {
+      <span class="wrap-anywhere" data-sensitive-data>{{ data.base.entry.target }}</span> are identical
+    } @else {
+      Resolve duplicate entries
+    }
+  </h2>
   <mat-dialog-content>
-    <p>Keep one entry for <strong data-sensitive-data>{{ data.base.entry.target }}</strong>.</p>
-    <div class="overflow-x-auto">
-      <table class="w-full border-collapse
-                    [&_:is(th,td)]:[border-block-end-width:1px] [&_:is(th,td)]:border-(--app-list-divider)
-                    [&_:is(th,td)]:p-2.5 [&_:is(th,td)]:text-start
-                    [&_thead_th]:bg-(--app-surface-container)
-                    [&_.entry-duplicate-difference]:bg-[light-dark(#155aac1f,#a5cbff24)]"
-             aria-label="Duplicate entries">
-        <thead>
-          <tr>
-            <th scope="col">Entry</th>
-            @if (data.columns.name) { <th scope="col">Name</th> }
-            @if (data.columns.amount) { <th scope="col">Amount</th> }
-            @if (data.columns.type) { <th scope="col">Type</th> }
-            @if (data.columns.category) { <th scope="col">Category</th> }
-            @if (data.columns.budget) { <th scope="col">Budget</th> }
-            @if (data.columns.recurring) { <th scope="col">Repeats monthly</th> }
-            <th scope="col">Action</th>
-          </tr>
-        </thead>
-        <tbody>
-          @for (option of data.options; track option.entry.id; let first = $first; let index = $index) {
-            <tr>
-              <th scope="row">{{ first ? 'Existing entry' : 'Duplicate ' + index }}</th>
-              @if (data.columns.name) {
-                @let differs = option.entry.target !== data.base.entry.target;
-                <td data-sensitive-data [class.entry-duplicate-difference]="differs">
-                  @if (first || differs) { {{ option.entry.target }} }
-                </td>
-              }
-              @if (data.columns.amount) {
-                @let differs = (option.amount ?? option.entry.value) !== (data.base.amount ?? data.base.entry.value);
-                <td data-sensitive-data [class.entry-duplicate-difference]="differs">
-                  @if (first || differs) {
-                    {{ option.amount === null ? option.entry.value : (option.amount | currency:data.currency) }}
-                  }
-                </td>
-              }
-              @if (data.columns.type) {
-                @let differs = option.entry.type !== data.base.entry.type;
-                <td [class.entry-duplicate-difference]="differs">
-                  @if (first || differs) { {{ option.entry.type | titlecase }} }
-                </td>
-              }
-              @if (data.columns.category) {
-                @let differs = (option.entry.source ?? '') !== (data.base.entry.source ?? '');
-                <td data-sensitive-data [class.entry-duplicate-difference]="differs">
-                  @if (first || differs) { {{ categoryService.get(option.entry.source)?.label || data.categoryLabels.get(option.entry.source) || 'None' }} }
-                </td>
-              }
-              @if (data.columns.budget) {
-                @let differs = (option.entry.envelopeId ?? '') !== (data.base.entry.envelopeId ?? '');
-                <td data-sensitive-data [class.entry-duplicate-difference]="differs">
-                  @if (first || differs) { {{ envelopeName(option.entry.envelopeId) || 'None' }} }
-                </td>
-              }
-              @if (data.columns.recurring) {
-                @let differs = !!option.entry.isFixCost !== !!data.base.entry.isFixCost;
-                <td [class.entry-duplicate-difference]="differs">
-                  @if (first || differs) { {{ option.entry.isFixCost ? 'Yes' : 'No' }} }
-                </td>
-              }
-              <td>
-                <button mat-button type="button" [mat-dialog-close]="index"
-                  [attr.aria-label]="first ? 'Keep existing entry' : 'Keep entry ' + (index + 1)">Keep</button>
-              </td>
-            </tr>
-          }
-        </tbody>
-      </table>
-    </div>
-    @if (data.total !== null) {
-      <p class="mt-4">Combine all keeps the existing entry’s details and sets its amount to
-        <strong data-sensitive-data>{{ data.total | currency:data.currency }}</strong>.
+    @if (data.identical) {
+      @if (data.base.amount !== null) {
+        <div class="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 rounded-xl bg-(--app-surface-container) px-4 py-3">
+          <span>Amount</span>
+          <strong class="tabular-nums" data-sensitive-data>{{ data.base.amount | currency:data.currency:'symbol':data.digits }}</strong>
+        </div>
+      }
+    } @else if (data.sharedCore) {
+      <p>
+        <strong data-sensitive-data>{{ data.base.entry.target }}</strong>
+        <span data-sensitive-data> · {{ data.base.amount | currency:data.currency:'symbol':data.digits }}</span>
+        @if (data.base.entry.type) { <span> · {{ data.base.entry.type | titlecase }}</span> }
+        <span data-sensitive-data> · Source: {{ data.base.sourceLabel }}</span>
+        @if (!data.columns.budget) {
+          <span data-sensitive-data> · Budget: {{ envelopeName(data.base.entry.envelopeId) || 'None' }}</span>
+        }
+        @if (!data.columns.recurring) {
+          <span> · Repeats monthly: {{ data.base.entry.isFixCost ? 'Yes' : 'No' }}</span>
+        }
       </p>
+    } @else if (!data.columns.name) {
+      <p>Choose an entry for <strong data-sensitive-data>{{ data.base.entry.target }}</strong>.</p>
+    }
+    @if (!data.identical) {
+      <div class="overflow-x-auto">
+        <table class="w-full border-collapse
+                      [&_:is(th,td)]:[border-block-end-width:1px] [&_:is(th,td)]:border-(--app-list-divider)
+                      [&_:is(th,td)]:p-2.5 [&_:is(th,td)]:text-start
+                      [&_thead_th]:bg-(--app-surface-container)
+                      [&_.entry-duplicate-difference]:bg-[light-dark(#155aac1f,#a5cbff24)]"
+               aria-label="Duplicate entries">
+          <thead>
+            <tr>
+              <th scope="col">Entry</th>
+              @if (data.columns.name) { <th scope="col">Name</th> }
+              @if (!data.sharedCore) { <th scope="col">Amount</th> }
+              @if (data.columns.type) { <th scope="col">Type</th> }
+              @if (data.columns.source) { <th scope="col">Source</th> }
+              @if (data.columns.budget) { <th scope="col">Budget</th> }
+              @if (data.columns.recurring) { <th scope="col">Repeats monthly</th> }
+              <th scope="col">Action</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (option of data.options; track option.entry.id; let first = $first; let index = $index) {
+              <tr>
+                <th scope="row">{{ first && data.hasExisting ? 'Existing entry' : (data.pasted ? 'Clipboard entry ' : 'Entry ') + (data.hasExisting ? index : index + 1) }}</th>
+                @if (data.columns.name) {
+                  <td data-sensitive-data [class.entry-duplicate-difference]="option.entry.target !== data.base.entry.target">{{ option.entry.target }}</td>
+                }
+                @if (!data.sharedCore) {
+                  <td data-sensitive-data [class.entry-duplicate-difference]="(option.amount ?? option.entry.value) !== (data.base.amount ?? data.base.entry.value)">
+                    {{ option.amount === null ? option.entry.value : (option.amount | currency:data.currency:'symbol':data.digits) }}
+                  </td>
+                }
+                @if (data.columns.type) {
+                  <td [class.entry-duplicate-difference]="option.entry.type !== data.base.entry.type">{{ option.entry.type | titlecase }}</td>
+                }
+                @if (data.columns.source) {
+                  <td data-sensitive-data [class.entry-duplicate-difference]="option.sourceKey !== data.base.sourceKey">{{ option.sourceLabel }}</td>
+                }
+                @if (data.columns.budget) {
+                  <td data-sensitive-data [class.entry-duplicate-difference]="(option.entry.envelopeId ?? null) !== (data.base.entry.envelopeId ?? null)">
+                    {{ envelopeName(option.entry.envelopeId) || 'None' }}
+                  </td>
+                }
+                @if (data.columns.recurring) {
+                  <td [class.entry-duplicate-difference]="(!!option.entry.isFixCost) !== (!!data.base.entry.isFixCost)">
+                    {{ option.entry.isFixCost ? 'Yes' : 'No' }}
+                  </td>
+                }
+                <td>
+                  <button mat-button type="button" [mat-dialog-close]="index"
+                    [attr.aria-label]="first && data.hasExisting ? 'Keep existing entry' : 'Keep entry ' + (index + 1)">Keep</button>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+      @if (data.total !== null) {
+        <p class="mt-4">
+          Combining keeps the {{ data.hasExisting ? 'existing' : 'first' }} entry’s details.
+          @if (data.columns.source) { Source: <span data-sensitive-data>{{ data.base.sourceLabel }}</span>. }
+          @if (data.columns.budget) { Budget: <span data-sensitive-data>{{ envelopeName(data.base.entry.envelopeId) || 'None' }}</span>. }
+          @if (data.columns.recurring) { Repeats monthly: {{ data.base.entry.isFixCost ? 'Yes' : 'No' }}. }
+        </p>
+      }
     }
   </mat-dialog-content>
   <mat-dialog-actions align="end">
-    <button mat-button type="button" mat-dialog-close cdkFocusInitial>Cancel</button>
+    <button mat-button type="button" mat-dialog-close data-cancel-resolution>Cancel</button>
     @if (data.total !== null) {
-      <button mat-flat-button type="button" [mat-dialog-close]="'combine'">Combine all</button>
+      <button [matButton]="data.identical ? 'text' : 'filled'" type="button" [mat-dialog-close]="'combine'">
+        Combine values: <span data-sensitive-data>{{ data.total | currency:data.currency:'symbol':data.digits }}</span>
+      </button>
+    }
+    @if (data.identical) {
+      <button mat-flat-button type="button" [mat-dialog-close]="0" data-keep-copy>Keep one</button>
     }
   </mat-dialog-actions>
 </ng-template>

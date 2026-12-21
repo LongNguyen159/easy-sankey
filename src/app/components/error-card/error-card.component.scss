@@ -1,0 +1,4 @@
+mat-card {
+  // Keep the floating error card opaque inside translucent dialogs.
+  --mat-card-elevated-container-color: var(--app-surface-container-highest, Canvas);
+}

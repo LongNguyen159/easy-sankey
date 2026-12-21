@@ -1,7 +1,7 @@
 import { BudgetEnvelope, expenseCategoryDetails } from '../components/models';
 import {CONFIGURATION,DATABASE_CLIENT,Settings} from '../data/database';
 import { DatabaseClient } from '../data/database';
-import { DatabaseApi, StoredMonth, MonthSave, HistoryItem } from '../data/database';
+import { DatabaseApi, StoredMonth, MonthSave, MonthSaveResult, HistoryItem } from '../data/database';
 /** Promise-based fake at the same boundary as the desktop bridge. No browser persistence. */
 export function testDatabase() {
     let revision = 0;
@@ -38,12 +38,35 @@ export function testDatabase() {
         },
         months: {
             range: async () => result([...months.values()]), get: async (month: string) => structuredClone(months.get(month) ?? null),
-            save: async (p: MonthSave) => { if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(p.month))
-                throw new Error('Invalid month'); const old = months.get(p.month); if(p.globalEnvelopes) configuration.globalEnvelopes = structuredClone(p.globalEnvelopes); if (p.mode === 'create' && old)
-                throw new Error('Month already exists'); if (p.mode === 'update' && !old)
-                throw new Error('Month does not exist'); const record = { month: p.month, entries: structuredClone(p.entries), envelopes: structuredClone(p.envelopes ?? old?.envelopes ?? []), lastUpdated: p.lastUpdated, revision: revision + 1 }; months.set(p.month, record); for (const c of p.categories ?? [])
-                if (!configuration.categories.some(item => item.value === c.value))
-                    configuration.categories.push(c); return result(record); },
+            save: async (p: MonthSave) => {
+                if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(p.month)) throw new Error('Invalid month');
+                const old = months.get(p.month);
+                if (p.mode === 'create' && old) throw new Error('Month already exists');
+                if (p.mode === 'update' && !old) throw new Error('Month does not exist');
+                if (p.expectedRevision !== undefined && (old?.revision ?? null) !== p.expectedRevision) {
+                    throw new Error('CONFLICT: Month changed.');
+                }
+                if (p.globalEnvelopes) configuration.globalEnvelopes = structuredClone(p.globalEnvelopes);
+                const record: StoredMonth = {
+                    month: p.month, entries: structuredClone(p.entries),
+                    envelopes: structuredClone(p.envelopes ?? old?.envelopes ?? []),
+                    lastUpdated: p.lastUpdated, revision: revision + 1,
+                };
+                months.set(p.month, record);
+                const saved: MonthSaveResult = { ...record };
+                const created = (p.categories ?? []).filter(category =>
+                    !configuration.categories.some(item => item.value === category.value));
+                if (created.length) {
+                    configuration.categories.push(...structuredClone(created));
+                    saved.createdCategories = { owner: String(record.revision), ids: created.map(category => category.value) };
+                }
+                if (p.undoCategories) {
+                    saved.removedCategories = p.undoCategories.ids;
+                    configuration.categories = configuration.categories.filter(category =>
+                        !saved.removedCategories!.includes(category.value));
+                }
+                return result(saved);
+            },
             remove: async ({ month }: any) => result(months.delete(month)), list: async () => [...months.keys()],
         },
         history: { list: async ({ month, id }: any) => result(histories.get(`${month}:${id}`) ?? []), cleanup: async () => result(null) },

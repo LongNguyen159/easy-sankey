@@ -14,6 +14,14 @@ export interface StoredMonth {
     envelopes?: BudgetEnvelope[];
     revision: number;
 }
+export interface PasteCategoryReceipt {
+    owner: string;
+    ids: string[];
+}
+export interface MonthSaveResult extends StoredMonth {
+    createdCategories?: PasteCategoryReceipt;
+    removedCategories?: string[];
+}
 export interface DatabaseSnapshot {
     revision: number;
     initialized?: boolean;
@@ -57,6 +65,7 @@ export interface MonthSave {
     revision?: number;
     mode?: 'create' | 'update';
     categories?: ExpenseCategoryDetails[];
+    undoCategories?: PasteCategoryReceipt;
     clearHistory?: boolean;
     history?: Record<string, HistoryItem>;
 }

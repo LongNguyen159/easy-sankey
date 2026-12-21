@@ -20,6 +20,7 @@
     }
 
     <button mat-flat-button [class]="'app-button-' + (data.confirmColor ?? 'primary')" (click)="onConfirm()">
-        {{ data.confirmLabel ? data.confirmLabel : 'Ok' }}
+        {{ (data.confirmLabel || 'Ok') + (data.confirmTotal ? ':' : '') }}
+        @if (data.confirmTotal) { <span data-sensitive-data>{{ data.confirmTotal }}</span> }
     </button>
 </mat-dialog-actions>

@@ -4,9 +4,10 @@ import {TestBed} from '@angular/core/testing';
 import {DatePipe} from '@angular/common';
 import {testDatabase} from '../testing/database';
 import {DataService, DuplicateEntryError} from './data.service';
+import {CategoryService} from './category.service';
 import {SettingsService} from './settings.service';
 import {UiService} from './ui.service';
-import {EntryType, SingleMonthData} from '../components/models';
+import {EntryType, SingleMonthData, UserDefinedLink} from '../components/models';
 import {formatDateToYYYYMM} from '../utils/utils';
 
 describe('initial demo data', () => {
@@ -137,10 +138,10 @@ describe('envelope editing and month copying', () => {
     ]};
 
     const keepExisting = jasmine.createSpy('resolveDuplicate').and.callFake(async entries => entries[0]);
-    expect(await data.importMonth(month, transfer, new Set(), async () => undefined)).toBeUndefined();
+    expect(await data.importMonth(month, transfer, new Set(), async () => undefined)).toEqual({ status: 'cancelled' });
     expect(fake.months.get(month)!.entries.map(entry => entry.id)).toEqual(original.map(entry => entry.id));
 
-    const undoAppend = (await data.importMonth(month, transfer, new Set(), keepExisting))!;
+    const append = await data.importMonth(month, transfer, new Set(), keepExisting);
     expect(keepExisting.calls.mostRecent().args[0].map((entry: { target: string }) => entry.target))
       .toEqual(['Food', 'food']);
     const afterAppend = fake.months.get(month)!.entries;
@@ -149,11 +150,11 @@ describe('envelope editing and month copying', () => {
     expect(afterAppend[4].source).toBe('Food');
     expect(afterAppend[4].id).not.toBe('copied-dinner');
 
-    expect(await undoAppend()).toBeTrue();
+    expect(await (append.status === 'saved' && append.undo())).toBeTrue();
     expect(fake.months.get(month)!.entries.map(entry => entry.id)).toEqual(original.map(entry => entry.id));
 
     await data.importMonth(month, transfer, new Set(), keepExisting);
-    const undoReplace = (await data.importMonth(month, transfer, new Set(['food']), keepExisting))!;
+    const replace = await data.importMonth(month, transfer, new Set(['food']), keepExisting);
     const afterReplace = fake.months.get(month)!.entries;
     expect(afterReplace.map(entry => entry.target)).toEqual(['Salary', 'Groceries', 'Food(1)', 'Dinner', 'food']);
     expect(afterReplace.some(entry => entry.id === 'food')).toBeFalse();
@@ -161,15 +162,85 @@ describe('envelope editing and month copying', () => {
     expect(afterReplace.find(entry => entry.target === 'food')?.id).not.toBe('copied-food');
 
     await data.selectMonth('2027-01');
-    expect(await undoReplace()).toBeTrue();
+    expect(await (replace.status === 'saved' && replace.undo())).toBeTrue();
     const restored = fake.months.get(month)!.entries;
     expect(restored.map(entry => entry.target)).toEqual(afterAppend.map(entry => entry.target));
     expect(restored.find(entry => entry.id === 'child')?.source).toBe('Food');
 
-    const staleUndo = (await data.importMonth(month, transfer, new Set(), keepExisting))!;
+    const stale = await data.importMonth(month, {
+      ...transfer, entries: [...transfer.entries, { id: 'copied-snack', type: EntryType.Expense, target: 'Snack', value: 5 }],
+    }, new Set(), keepExisting);
+    expect(stale.status).toBe('saved');
     await data.saveMonthDraft(original, month);
-    expect(await staleUndo()).toBeFalse();
+    expect(await (stale.status === 'saved' && stale.undo())).toBeFalse();
     expect(fake.months.get(month)!.entries.map(entry => entry.id)).toEqual(original.map(entry => entry.id));
+  });
+
+  it('skips unchanged transfers and inserts only categories used after all choices', async () => {
+    const fake = testDatabase();
+    const month = '2026-12';
+    const original = [
+      { id: 'food', target: 'Food', type: EntryType.Expense, value: 10 },
+      { id: 'drink', target: 'Drink', type: EntryType.Expense, value: 5 },
+    ];
+    fake.months.set(month, { month, lastUpdated: '-', entries: original, revision: 0 });
+    TestBed.configureTestingModule({ providers: [...fake.providers, DatePipe,
+      { provide: UiService, useValue: { showSnackBar: () => {} } },
+    ] });
+    const data = TestBed.inject(DataService);
+    await data.ready;
+    await data.selectMonth(month);
+    const save = spyOn(fake.api.months, 'save').and.callThrough();
+    const unused = { value: 'Unused@__system/category__', label: 'Unused' };
+    const used = { value: 'Used@__system/category__', label: 'Used' };
+    const copies = [
+      { ...original[0], id: 'copied-food', source: unused.value },
+      { ...original[1], id: 'copied-drink' },
+    ];
+    const keepExisting = async (entries: UserDefinedLink[]) => entries[0];
+    const transfer = { entries: copies, categories: [unused] };
+    const cancelSecond = jasmine.createSpy().and.callFake(async (entries: UserDefinedLink[]) => entries[0].id === 'food' ? entries[1] : undefined);
+    expect(await data.importMonth(month, transfer, new Set(), cancelSecond)).toEqual({ status: 'cancelled' });
+    expect(cancelSecond).toHaveBeenCalledTimes(2);
+    expect(await data.importMonth(month, transfer, new Set(), keepExisting)).toEqual({ status: 'unchanged' });
+    expect(save).not.toHaveBeenCalled();
+    expect(fake.months.get(month)?.revision).toBe(0);
+    expect(fake.configuration.categories).not.toContain(unused);
+
+    const paste = await data.importMonth(month, {
+      entries: [...copies, { ...original[0], id: 'snack', target: 'Snack', source: used.value }],
+      categories: [unused, used],
+    }, new Set(), keepExisting);
+    expect(save).toHaveBeenCalledOnceWith(jasmine.objectContaining({ categories: [used] }));
+    expect(fake.months.get(month)?.entries.map(entry => entry.target)).toEqual(['Food', 'Drink', 'Snack']);
+    expect(TestBed.inject(CategoryService).get(used.value)?.label).toBe(used.label);
+    expect(await (paste.status === 'saved' && paste.undo())).toBeTrue();
+    expect(fake.months.get(month)?.entries).toEqual(original);
+    expect(TestBed.inject(CategoryService).get(used.value)).toBeUndefined();
+  });
+
+  it('rejects keeping an unchanged copy when the destination entry was deleted during the dialog', async () => {
+    const fake = testDatabase();
+    const month = '2026-12';
+    const food = { id: 'food', target: 'Food', type: EntryType.Expense, value: 10 };
+    fake.months.set(month, { month, lastUpdated: '-', entries: [food], revision: 0 });
+    TestBed.configureTestingModule({ providers: [...fake.providers, DatePipe,
+      { provide: UiService, useValue: { showSnackBar: () => {} } },
+    ] });
+    const data = TestBed.inject(DataService);
+    await data.ready;
+    await data.selectMonth(month);
+    const save = spyOn(fake.api.months, 'save').and.callThrough();
+
+    const paste = data.importMonth(month, { entries: [{ ...food, id: 'copied-food' }], categories: [] }, new Set(),
+      async ([existing]) => {
+        fake.months.delete(month);
+        return existing;
+      });
+
+    await expectAsync(paste).toBeRejectedWithError(/destination month changed/);
+    expect(save).not.toHaveBeenCalled();
+    expect(fake.months.has(month)).toBeFalse();
   });
 
   it('preserves local budgets on save and drops their assignment when copying to another month', async () => {

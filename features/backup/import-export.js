@@ -16,15 +16,17 @@ function entry(value) {
     || ['isFixCost','demo'].some(key => value[key] != null && typeof value[key] !== 'boolean')) fail('Invalid entry.');
   return value;
 }
-function entries(values) {
+function entries(values, { allowDuplicateNames = false } = {}) {
   if (!Array.isArray(values)) fail('Invalid entries.');
   const ids = new Set(), names = new Set();
   for (const value of values) {
     entry(value);
     const name = value.target.trim().toLowerCase();
-    if (ids.has(value.id) || names.has(name)) fail('Duplicate entry identity or name.');
+    if (ids.has(value.id) || (!allowDuplicateNames && names.has(name))) fail('Duplicate entry identity or name.');
     ids.add(value.id); names.add(name);
   }
+  // Clipboard conflicts are resolved before the destination hierarchy is validated.
+  if (names.size < values.length) return;
   const parents = new Map(values.filter(v => isCashOutflow(v.type)).map(v => [v.target,v.source]));
   for (const name of parents.keys()) {
     const seen = new Set();

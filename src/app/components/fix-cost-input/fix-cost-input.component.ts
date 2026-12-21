@@ -25,7 +25,6 @@ import { AmountSortComponent } from '../amount-sort/amount-sort.component';
 import { amountSortLabels, amountSortOptions, resolveAmountSort, sortByAmount, type AmountSort } from '../../utils/amount-sort';
 import { MobileEntryRowComponent } from '../mobile-entry-row/mobile-entry-row.component';
 import { MobileEntryService } from '../../services/mobile-entry.service';
-import { MobileLayoutService } from '../../services/mobile-layout.service';
 
 
 @Component({
@@ -62,7 +61,6 @@ export class FixCostInputComponent extends InputListComponent {
   protected readonly saveStatus = signal<'Saving…' | 'Saved' | ''>('');
   protected readonly templateEditorStatus = computed(() => webRuntime() ? this.saveStatus() : this.syncStatus.editorStatus(this.saveStatus()));
   protected readonly section = signal<'fixed' | 'investments'>('fixed');
-  protected readonly mobile = inject(MobileLayoutService).active;
   protected readonly reordering = signal(false);
   protected readonly mobileHelpOpen = signal(false);
   protected readonly sortOptions = amountSortOptions;

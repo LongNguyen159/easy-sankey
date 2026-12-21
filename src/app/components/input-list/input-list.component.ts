@@ -2,6 +2,7 @@ import { MatRipple } from '@angular/material/core';
 import { add, bignumber } from 'mathjs';
 import { EntrySwipeRowComponent } from '../entry-swipe-row/entry-swipe-row.component';
 import { EntryDeletionService } from '../../services/entry-deletion.service';
+import { MobileLayoutService } from '../../services/mobile-layout.service';
 import { SyncStatusService } from '../../services/sync-status.service';
 import { webRuntime } from '../../data/web-runtime';
 import { MatCheckboxModule } from '@angular/material/checkbox';
@@ -19,7 +20,7 @@ import { DataService } from '../../services/data.service';
 import { MonthlyData, SingleMonthData } from '../models';
 import { DateChanges, EntryType, isCashOutflow, ExpenseCategoryDetails, UserDefinedLink } from '../models';
 import { AbstractControl, FormArray, FormBuilder, FormControl, FormGroup, FormsModule, ReactiveFormsModule, ValidationErrors, ValidatorFn, Validators } from '@angular/forms';
-import { CommonModule } from '@angular/common';
+import { CommonModule, getNumberOfCurrencyDigits } from '@angular/common';
 import { CurrencyService } from '../../services/currency.service';
 import {MatInputModule} from '@angular/material/input';
 import {MatFormFieldModule} from '@angular/material/form-field';
@@ -45,7 +46,7 @@ import { LogsService } from '../../services/logs.service';
 import { MatMenuModule } from '@angular/material/menu';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { RoutePath } from '../models';
-import { exportMonth, MonthTransfer, readMonth } from '../../utils/data-transfer';
+import { DraftParentReference, exportMonth, MonthTransfer, normalizeEntryName, readMonth, resolveDraftDuplicates } from '../../utils/data-transfer';
 import { DATABASE_CLIENT } from '../../data/database';
 
 /** Prevent user to define a certain node name that coincides with our system generated node name. */
@@ -158,6 +159,7 @@ export class InputListComponent extends BasePageComponent implements OnInit, OnD
   private readonly duplicateDialog = viewChild<TemplateRef<unknown>>('duplicateDialog');
   private readonly searchInput = viewChild<ElementRef<HTMLInputElement>>('inputValue');
   protected readonly preferences = inject(SettingsService);
+  protected readonly mobile = inject(MobileLayoutService).active;
   protected readonly currencyService = inject(CurrencyService);
 
   dataService = inject(DataService)
@@ -287,6 +289,8 @@ export class InputListComponent extends BasePageComponent implements OnInit, OnD
   /** Flag to check for duplicate names. True if detected duplicates */
   hasDuplicates: boolean = false;
   private duplicateRows = new Map<string, FormGroup[]>();
+  // Keep the new parent ID when another resolution happens before the draft is saved.
+  private redirectedParents = new Map<string, DraftParentReference>();
   errorMessage: string = 'Duplicated names are not allowed! Please check your input.'
 
   errorMessages: { type: string, message: string }[] = [];
@@ -605,6 +609,8 @@ export class InputListComponent extends BasePageComponent implements OnInit, OnD
 
     /** Subscribe to changes in source (category) field. Default an untyped entry to Expense when a category is chosen. */
     linkGroup.get('source')?.valueChanges.pipe(takeUntil(this.componentDestroyed$)).subscribe(value => {
+      const id = linkGroup.get('id')?.value;
+      if (id) this.redirectedParents.delete(id);
       if (value) {
         if (!linkGroup.get('type')?.value) {
           linkGroup.get('type')?.setValue(EntryType.Expense, { emitEvent: false });
@@ -642,6 +648,7 @@ export class InputListComponent extends BasePageComponent implements OnInit, OnD
   populateInputFields(selectedMonthData: SingleMonthData, saved = true): void {
     /** clear the form and repopulate it with new data. */
     this.newEntries.clear();
+    this.redirectedParents.clear();
     this.linkArray.clear({ emitEvent: false });
     
     const links = this.dataService.isDemo() ? this.demoLinks : selectedMonthData.rawInput;
@@ -922,7 +929,7 @@ export class InputListComponent extends BasePageComponent implements OnInit, OnD
         this.uiService.showSnackBar('Cut cancelled because the editor changed. The entries were copied.');
         return;
       }
-      const undo = await this.dataService.importMonth(month, { entries: [], categories: [] }, ids);
+      const { undo } = await this.dataService.importMonth(month, { entries: [], categories: [] }, ids);
       if (month === this.dataMonth) this.finishEditing();
       this.uiService.showUndoSnackBar(`${ids.size} ${ids.size === 1 ? 'entry' : 'entries'} cut.`, async () => {
         try {
@@ -1024,22 +1031,25 @@ export class InputListComponent extends BasePageComponent implements OnInit, OnD
       }
 
       let combinedId: string | undefined;
-      const undo = await this.dataService.importMonth(month, transfer, replacedIds, async entries => {
-        const template = this.duplicateDialog();
-        if (!template || this.destroyRef.destroyed || month !== this.dataMonth) return;
-        const resolution = await this.chooseDuplicate(entries, template, transfer.categories);
-        if (!resolution) return;
+      const result = await this.dataService.importMonth(month, transfer, replacedIds, async (entries, hasExisting) => {
+        if (this.destroyRef.destroyed || month !== this.dataMonth) return;
+        const resolution = await this.chooseDuplicate(entries, { categories: transfer.categories, hasExisting, pasted: true });
+        if (!resolution || month !== this.dataMonth) return;
         if (resolution.combine) combinedId = resolution.entry.id;
         return resolution.entry;
       });
-      if (!undo) return false;
+      if (result.status === 'unchanged') {
+        this.uiService.showSnackBar('These entries already exist');
+        return true;
+      }
+      if (result.status === 'cancelled') return false;
       if (!this.destroyRef.destroyed && month === this.dataMonth) {
         this.selectedEntryIds.clear();
         if (combinedId) this.revealEntry(combinedId);
       }
       this.uiService.showUndoSnackBar(`Entries pasted into ${month}.`, async () => {
         try {
-          const restored = await undo();
+          const restored = await result.undo();
           this.uiService.showSnackBar(restored ? 'Paste undone.' : 'Could not undo paste because the month changed or an edit could not be saved.');
         } catch {
           this.uiService.showSnackBar('Could not undo paste.');
@@ -1205,39 +1215,64 @@ export class InputListComponent extends BasePageComponent implements OnInit, OnD
   }
 
   private normalizedEntryName(row: FormGroup): string {
-    return (row.get('target')?.value ?? '').trim().toLowerCase();
+    return normalizeEntryName(row.get('target')?.value ?? '');
   }
 
   protected isDuplicateEntry(row: FormGroup): boolean {
     return this.duplicateRows.has(this.normalizedEntryName(row));
   }
 
-  protected async resolveDuplicate(row: FormGroup, template: TemplateRef<unknown>): Promise<void> {
+  protected async resolveDuplicate(row: FormGroup): Promise<void> {
     const name = this.normalizedEntryName(row);
     const rows = this.duplicateRows.get(name);
     if (!rows?.includes(row) || this.bulkBusy()) return;
 
     const previousEntries = this.initialFormState ?? [];
-    const existing = rows.find(candidate => previousEntries.some(entry =>
-      entry.id === candidate.get('id')?.value && entry.target.trim().toLowerCase() === name
-    )) ?? rows.find(candidate => previousEntries.some(entry => entry.id === candidate.get('id')?.value))
+    const previousById = new Map(previousEntries.map(entry => [entry.id, entry]));
+    const existing = rows.find(candidate =>
+      normalizeEntryName(previousById.get(candidate.get('id')?.value)?.target ?? '') === name
+    ) ?? rows.find(candidate => previousById.has(candidate.get('id')?.value))
       ?? rows[0];
     const ordered = [existing, ...rows.filter(candidate => candidate !== existing)];
     const entries = ordered.map(control => control.getRawValue() as UserDefinedLink);
-    const snapshot = JSON.stringify(entries);
-    const resolution = await this.chooseDuplicate(entries, template);
+    const snapshot = JSON.stringify(this.linkArray.getRawValue());
+    const month = this.dataMonth;
+    const resolution = await this.chooseDuplicate(entries);
     if (!resolution) return;
     const currentRows = this.duplicateRows.get(name);
-    if (currentRows?.length !== rows.length || rows.some(candidate => !currentRows.includes(candidate))
-      || snapshot !== JSON.stringify(ordered.map(control => control.getRawValue()))) {
+    if (month !== this.dataMonth || currentRows?.length !== rows.length
+      || rows.some(candidate => !currentRows.includes(candidate))
+      || snapshot !== JSON.stringify(this.linkArray.getRawValue())) {
       this.uiService.showSnackBar('The duplicate entries changed. Open Resolve again.');
       return;
     }
 
     const { entry, combine, index } = resolution;
     const kept = ordered[index];
-    if (entry.type === EntryType.Income) kept.get('source')?.disable({ emitEvent: false });
+    const currentEntries = this.linkArray.getRawValue() as UserDefinedLink[];
+    const resolved = resolveDraftDuplicates(currentEntries, previousEntries, entry, this.redirectedParents,
+      source => !!this.categoryService.get(source));
+    if (!resolved) {
+      this.uiService.showSnackBar('This choice would create a cycle in expenses. Choose another entry.');
+      return;
+    }
+
+    const sourceControl = kept.get('source');
+    if (isCashOutflow(entry.type) || !entry.type) sourceControl?.enable({ emitEvent: false });
+    else sourceControl?.disable({ emitEvent: false });
     kept.patchValue({ type: entry.type, value: entry.value, lastEditedAt: entry.lastEditedAt }, { emitEvent: false });
+    this.redirectedParents = resolved.parentReferences;
+    for (const control of this.linkArray.controls) {
+      const candidate = resolved.entries.get(control.get('id')?.value);
+      if (!candidate) continue;
+      const field = control.get('source');
+      if (field && field.value !== candidate.source) field.setValue(candidate.source, { emitEvent: false });
+      for (const key of ['target', 'source']) {
+        const input = control.get(key);
+        if (input?.hasError('cycle')) input.updateValueAndValidity({ emitEvent: false });
+      }
+    }
+    this.dataService.hasDataCycle.set(false);
     for (const control of ordered) {
       if (control === kept) continue;
       this.newEntries.delete(control);
@@ -1248,29 +1283,43 @@ export class InputListComponent extends BasePageComponent implements OnInit, OnD
     this.taxNodeExists = this._hasTaxNode(this.linkArray.value);
     this.updateSavedFormValuesOnFormChanges();
     this.changeDetector.markForCheck();
-    const month = this.dataMonth;
     if (!this.hasDuplicates && this.linkForm.valid) await this.flushPendingEdits();
     if (combine && !this.destroyRef.destroyed && month === this.dataMonth) {
       this.revealEntry(entry.id);
     }
   }
 
-  private async chooseDuplicate(entries: UserDefinedLink[], template: TemplateRef<unknown>, categories: ExpenseCategoryDetails[] = []) {
+  private async chooseDuplicate(
+    entries: UserDefinedLink[],
+    { categories = [], hasExisting = true, pasted = false }:
+      { categories?: ExpenseCategoryDetails[]; hasExisting?: boolean; pasted?: boolean } = {},
+  ) {
+    const template = this.duplicateDialog();
+    if (!template) return;
+    const categoryLabels = new Map(categories.map(category => [category.value, category.label]));
+    const parentNames = new Map(this.linkArray.controls.map(control =>
+      [this.normalizedEntryName(control), control.get('target')?.value as string]));
     const options = entries.map(entry => {
       const blank = String(entry.value ?? '').trim() === '';
       const amount = blank ? null : processStringAmountToNumber(entry.value);
-      return { entry, amount, nameOnly: !entry.type && (blank || amount === 0) };
+      const source = isCashOutflow(entry.type) ? entry.source || '' : '';
+      const categoryLabel = this.categoryService.get(source)?.label ?? categoryLabels.get(source);
+      const parentName = pasted ? source : parentNames.get(normalizeEntryName(source)) ?? source;
+      const sourceLabel = categoryLabel ?? (parentName || 'None');
+      const sourceKey = categoryLabel !== undefined ? `category:${source}` : normalizeEntryName(parentName);
+      return { entry, amount, sourceKey, sourceLabel, nameOnly: !entry.type && (blank || amount === 0) };
     });
     const base = options[0];
     const columns = {
       name: options.some(({ entry }) => entry.target !== base.entry.target),
-      amount: options.some(({ entry, amount }) =>
-        (amount ?? entry.value) !== (base.amount ?? base.entry.value)),
       type: options.some(({ entry }) => entry.type !== base.entry.type),
-      category: options.some(({ entry }) => (entry.source ?? '') !== (base.entry.source ?? '')),
+      amount: options.some(option => (option.amount ?? option.entry.value) !== (base.amount ?? base.entry.value)),
+      source: options.some(option => option.sourceKey !== base.sourceKey),
       budget: options.some(({ entry }) => (entry.envelopeId ?? '') !== (base.entry.envelopeId ?? '')),
       recurring: options.some(({ entry }) => !!entry.isFixCost !== !!base.entry.isFixCost),
     };
+    const sharedCore = !columns.name && !columns.amount && !columns.type && !columns.source;
+    const identical = sharedCore && !columns.budget && !columns.recurring;
     const filled = options.filter(option => !option.nameOnly);
     const type = filled[0]?.entry.type;
     const canCombine = (filled.length <= 1 || type === EntryType.Expense || type === EntryType.Income)
@@ -1280,10 +1329,22 @@ export class InputListComponent extends BasePageComponent implements OnInit, OnD
       ? Number(options.reduce((total, { amount }) => add(total, bignumber(amount ?? 0)), bignumber(0)).toString())
       : NaN;
     const total = Number.isFinite(sum) ? sum : null;
+    const currency = this.currencyService.getSelectedCurrency();
+    const currencyDigits = getNumberOfCurrencyDigits(currency);
+    const precision = [total, ...options.map(option => option.amount)].reduce<number>((max, amount) => {
+      if (amount === null) return max;
+      const [digits, exponent = '0'] = String(amount).split('e');
+      return Math.max(max, (digits.split('.')[1]?.length ?? 0) - Number(exponent));
+    }, currencyDigits);
     const choice = await firstValueFrom(this.dialog.open<unknown, unknown, number | 'combine'>(template, {
-      width: '48rem',
+      width: identical ? undefined : '48rem',
       maxWidth: '95vw',
-      data: { options, base, columns, total, categoryLabels: new Map(categories.map(category => [category.value, category.label])), currency: this.currencyService.getSelectedCurrency() },
+      data: {
+        options, base, columns, total, hasExisting, pasted, sharedCore, identical,
+        digits: precision > currencyDigits ? `1.${currencyDigits}-${precision}` : undefined,
+        currency,
+      },
+      autoFocus: identical ? '[data-keep-copy]' : '[data-cancel-resolution]',
     }).afterClosed());
     if (choice == null || this.destroyRef.destroyed) return;
     const combine = choice === 'combine';
@@ -1354,6 +1415,7 @@ export class InputListComponent extends BasePageComponent implements OnInit, OnD
     const saved = await this.dataService.saveMonthDraft(this.web() ? this.linkArray.value : entries, this.dataMonth, { emitObservable: false });
     if (saved && month === this.dataMonth) {
       this.initialFormState = entries;
+      this.redirectedParents.clear();
       this.updateSavedFormValuesOnFormChanges();
       if (!this.hasChanges) this.entrySaveStatus.set('Saved');
     }
@@ -1413,16 +1475,27 @@ export class InputListComponent extends BasePageComponent implements OnInit, OnD
     this.updateSavedFormValuesOnFormChanges();
 
     const id = row.get('id')?.value;
-    afterNextRender(() => {
+    afterNextRender(() => requestAnimationFrame(() => {
+      if (this.destroyRef.destroyed) return;
       const name = this.entryNames.find(field => field.nativeElement.dataset['entryId'] === id)?.nativeElement;
       if (!name) return;
 
-      const header = name.closest('section')?.querySelector<HTMLElement>(':scope > .entry-sticky-header');
-      const headerClearance = header ? header.offsetHeight + parseFloat(getComputedStyle(header).marginBottom) : 0;
-      name.style.scrollMarginTop = `${headerClearance}px`;
-      name.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+      // The row clips the name field during its entrance animation.
+      const editorRow = name.closest<HTMLElement>('.entry-editor-row');
+      const viewport = editorRow?.closest<HTMLElement>('.entry-sections-scroll');
+      if (editorRow && viewport) {
+        const header = editorRow.closest('section')?.querySelector<HTMLElement>(':scope > .entry-sticky-header');
+        const headerClearance = header ? header.offsetHeight + parseFloat(getComputedStyle(header).marginBottom) : 0;
+        const rowBounds = editorRow.getBoundingClientRect();
+        const viewportBounds = viewport.getBoundingClientRect();
+        const topOffset = rowBounds.top - viewportBounds.top - headerClearance;
+        const bottomOffset = Math.max(rowBounds.bottom, name.getBoundingClientRect().bottom) - viewportBounds.bottom;
+        if (topOffset < 0 || bottomOffset > 0) {
+          viewport.scrollBy({ top: topOffset < 0 ? topOffset : Math.min(topOffset, bottomOffset), behavior: 'instant' });
+        }
+      }
       name.focus({ preventScroll: true });
-    }, { injector: this.injector });
+    }), { injector: this.injector });
     return row;
   }
 
@@ -1560,8 +1633,7 @@ export class InputListComponent extends BasePageComponent implements OnInit, OnD
     this.changeDetector.markForCheck();
     afterNextRender(() => {
       this.revealingInitialEntry.set(false);
-      // The Ionic swipe elements lay out their projected content asynchronously.
-      // Scroll the outer row so the swipe wrapper's overflow cannot intercept it.
+      // Wait for row layout, including the swipe wrapper on mobile, before scrolling.
       requestAnimationFrame(() => {
         if (this.destroyRef.destroyed || this.revealedEntry()?.id !== id || this.revealedEntry()?.month !== this.dataMonth) return;
 

@@ -669,3 +669,50 @@ test("fixed cost templates keep global budget assignments through backup and cle
     assert.equal(saved.envelopeId, undefined);
     assert.equal(saved.value, 800);
   }));
+
+test("paste undo restores the month and removes only its current, unused category definitions", () =>
+  fixture(async ({ store }) => {
+    const { months, categories, fixedCosts, tracking, settings } = store.crud;
+    const month = "2026-11";
+    const original = [entry("Original")];
+    const before = (await save(store, month, original)).value;
+    const definitions = ["unused", "other month", "template", "tracker", "setting", "edited", "recreated", "existing"]
+      .map(label => ({ label, value: `${label}@__system/category__` }));
+    const [unused, otherMonth, template, tracker, setting, edited, recreated, existing] = definitions;
+    await categories.create({ item: existing });
+    const copied = definitions.map(({ value }, index) => ({ ...entry(`Copied ${index}`), source: value }));
+    const pasted = (await months.save({
+      month, entries: [...original, ...copied], lastUpdated: "-",
+      expectedRevision: before.revision, categories: definitions,
+    })).value;
+    const receipt = pasted.createdCategories;
+    assert.deepEqual(receipt.ids, definitions.slice(0, -1).map(item => item.value));
+
+    const undo = {
+      month, entries: original, lastUpdated: "-", expectedRevision: pasted.revision,
+      undoCategories: receipt,
+    };
+    await assert.rejects(months.save({ ...undo, expectedRevision: before.revision }), /CONFLICT/);
+    await assert.rejects(months.save({ ...undo, entries: [{ ...entry("Invalid"), source: "Missing" }] }), /Missing parent/);
+    assert.deepEqual((await months.get(month)).entries, [...original, ...copied]);
+    assert.ok(await categories.get({ id: unused.value }));
+
+    await save(store, "2026-12", [{ ...entry("Elsewhere"), source: otherMonth.value }]);
+    await fixedCosts.create({ item: { ...entry("Recurring"), source: template.value } });
+    await tracking.create({ item: { name: tracker.value, targetSpending: 25 } });
+    await settings.set({ key: "essentialCategories", value: [setting.value] });
+    await categories.update({ id: edited.value, changes: { label: "Edited" } });
+    await categories.update({ id: edited.value, changes: { label: edited.label } });
+    await categories.delete({ id: recreated.value });
+    await categories.create({ item: recreated });
+
+    const restored = (await months.save(undo)).value;
+    assert.deepEqual(restored.entries, original);
+    assert.deepEqual(restored.removedCategories, [unused.value]);
+    for (const retained of [otherMonth, template, tracker, setting, edited, recreated, existing]) {
+      assert.ok(await categories.get({ id: retained.value }), retained.label);
+    }
+    assert.equal((await months.get("2026-12")).entries[0].source, otherMonth.value);
+    assert.equal((await fixedCosts.get({ id: "Recurring" })).source, template.value);
+    assert.equal((await tracking.get({ id: tracker.value })).targetSpending, 25);
+  }));

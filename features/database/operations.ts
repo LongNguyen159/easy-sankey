@@ -10,6 +10,7 @@ import type {
   EntrySearchResult,
   HistoryItem,
   MonthSave,
+  MonthSaveResult,
   StoredMonth,
   TrackingMetadata,
   TrackingTarget,
@@ -253,7 +254,7 @@ export const operations = {
       ({ state }, input) => state.crud.months.range(input),
       'read',
     ),
-    save: databaseOperation<MonthSave, CommandResult<StoredMonth>>(
+    save: databaseOperation<MonthSave, CommandResult<MonthSaveResult>>(
       'months:save',
       'Explicit transactional multi-row form/import save.',
       (input) =>

@@ -304,21 +304,26 @@ function openDatabase(filename, { onQuery, onChange, pauseDriveOnLocalReplace = 
       validateGlobalLimitEdits(oldGlobals, globals, p.month);
       await writeGlobalEnvelopes(db, globals);
     }
-    for (const item of p.categories ?? [])
-      await db.category.upsert({
-        where: { id: item.value },
-        create: {
+    if (p.categories) canonical("expenseCategories", p.categories);
+    const createdCategories = [];
+    const pasteOwner = p.categories?.length ? randomUUID() : null;
+    for (const item of p.categories ?? []) {
+      if (await db.category.findUnique({ where: { id: item.value } })) continue;
+      await db.category.create({
+        data: {
           id: item.value,
           label: item.label,
           icon: item.icon,
           colorLight: item.colorLight,
           colorDark: item.colorDark,
+          pasteOwner,
           position:
             ((await db.category.aggregate({ _max: { position: true } }))._max
               .position ?? -1) + 1,
         },
-        update: {},
       });
+      createdCategories.push(item.value);
+    }
     await db.month.upsert({
       where: { id: p.month },
       create: {
@@ -375,7 +380,33 @@ function openDatabase(filename, { onQuery, onChange, pauseDriveOnLocalReplace = 
       await db.entryHistory.deleteMany({ where: { monthId: p.month } });
     for (const [id, item] of Object.entries(p.history ?? {}))
       await appendHistory(db, p.month, id, item);
-    return getMonth(db, p.month);
+    const removedCategories = [];
+    if (p.undoCategories && typeof p.expectedRevision === "number") {
+      const { ids, owner } = p.undoCategories;
+      if (typeof owner !== "string" || !owner || !Array.isArray(ids) ||
+          ids.some(id => typeof id !== "string")) {
+        throw new Error("Invalid paste category receipt.");
+      }
+      for (const id of ids) {
+        const tracking = await db.trackingTarget.findFirst({ where: { subjectLabel: id } });
+        if (tracking) continue;
+        const removed = await db.category.deleteMany({
+          where: {
+            id,
+            pasteOwner: owner,
+            isEssential: false,
+            entries: { none: {} },
+            templates: { none: {} },
+            trackingTarget: null,
+          },
+        });
+        if (removed.count) removedCategories.push(id);
+      }
+    }
+    const saved = await getMonth(db, p.month);
+    if (createdCategories.length) saved.createdCategories = { owner: pasteOwner, ids: createdCategories };
+    if (removedCategories.length) saved.removedCategories = removedCategories;
+    return saved;
   }
   async function listCategories(db) {
     return (await db.category.findMany({ orderBy: { position: "asc" } })).map(
