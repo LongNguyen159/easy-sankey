@@ -2,6 +2,7 @@ import { Component, effect, inject, Input, OnChanges, SimpleChanges, ChangeDetec
 import { BarSeriesOption, CustomSeriesOption, EChartsOption, EChartsType, format, LineSeriesOption, SeriesOption } from 'echarts';
 import { NgxEchartsDirective } from 'ngx-echarts';
 import { provideAppEcharts } from '../../../base-components/base-chart/echarts.provider';
+import { ScrollableChartLegendComponent } from '../../../base-components/base-chart/scrollable-chart-legend.component';
 import { BaseChartComponent } from '../../../base-components/base-chart/base-chart.component';
 import { MonthlyTrendChartData } from '../../models';
 import { CurrencyPipe } from '@angular/common';
@@ -18,7 +19,7 @@ const CATEGORY_BAR_GAP_PERCENT = 24;
 
 @Component({
     selector: 'app-category-trends-chart',
-    imports: [NgxEchartsDirective],
+    imports: [NgxEchartsDirective, ScrollableChartLegendComponent],
     providers: [
         provideAppEcharts(),
         CurrencyPipe
@@ -28,6 +29,7 @@ const CATEGORY_BAR_GAP_PERCENT = 24;
 })
 export class CategoryTrendsChartComponent extends BaseChartComponent implements OnChanges {
   @Input() chartData: Pick<MonthlyTrendChartData, 'month' | 'isPrediction' | 'isMissing' | 'categories'>[] = [];
+  readonly monthSelected = output<string>();
   readonly categorySelected = output<CategoryTrendSelection>();
 
   @Input() categoryView: CategoryTrendsView = 'stacked-bars';
@@ -43,20 +45,51 @@ export class CategoryTrendsChartComponent extends BaseChartComponent implements 
   constructor() {
     super()
     effect(() => {
-      this.updateChart();
+      this.updateChart(false);
     })
   }
 
   override onChartInit(chart: EChartsType): void {
     super.onChartInit(chart);
+    this.dismissCompactTooltipOnScroll(chart);
+    this.bindMonthTooltipAction(chart, index => this.compact() ? this.chartData[index]?.month : undefined,
+      month => this.monthSelected.emit(month));
+    const handledEvents = new WeakSet<Event>();
     chart.on('click', 'series', ({ seriesType, seriesName, dataIndex, event }) => {
-      if ((seriesType !== 'bar' && seriesType !== 'line') || seriesName === undefined) return;
+      if (this.compact() || (seriesType !== 'bar' && seriesType !== 'line') || seriesName === undefined) return;
 
       // Area clicks identify the series but have no data index.
       const monthIndex = dataIndex ?? (event && chart.convertFromPixel({ xAxisIndex: 0 }, event.offsetX));
       const month = typeof monthIndex === 'number' ? this.chartData[monthIndex]?.month : undefined;
+      const nativeEvent = event?.event;
+      if (nativeEvent) {
+        if (handledEvents.has(nativeEvent)) return;
+        handledEvents.add(nativeEvent);
+      }
+
+      if (nativeEvent?.type === 'touchend') this.preventTapClickThrough(nativeEvent as TouchEvent);
       this.categorySelected.emit({ categoryId: seriesName, month });
     });
+  }
+
+  private preventTapClickThrough(event: TouchEvent): void {
+    // ZRender can select a series during touchend, before the browser sends its click.
+    event.preventDefault();
+    const touch = event.changedTouches?.[0];
+    const view = event.view;
+    if (event.defaultPrevented || !touch || !view) return;
+
+    // A non-cancelable touchend can still produce a click on the newly opened overlay.
+    const guard = new AbortController();
+    const stop = () => guard.abort();
+    view.setTimeout(stop, 500);
+    view.addEventListener('touchstart', stop, { capture: true, once: true, signal: guard.signal });
+    view.addEventListener('click', click => {
+      if (click.detail === 0 || Math.hypot(click.clientX - touch.clientX, click.clientY - touch.clientY) > 25) return;
+      click.preventDefault();
+      click.stopImmediatePropagation();
+      stop();
+    }, { capture: true, signal: guard.signal });
   }
 
   getBaseOptions(): EChartsOption {
@@ -68,33 +101,39 @@ export class CategoryTrendsChartComponent extends BaseChartComponent implements 
 
   ngOnChanges(changes: SimpleChanges): void {
     if (changes) {
-      this.updateChart();
+      this.updateChart(!!(changes['chartData'] || changes['categoryView']));
     }
   }
 
 
-  updateChart() {
+  updateChart(resetSeries = true) {
     const months = this.chartData.map(data => data.month);
     const categories = this.getSortedCategories();
     this.xAxisData = months;
-    this.clearSeries();
+    if (resetSeries) this.clearSeries();
 
     const finalOptions: EChartsOption = {
       color: this.colorService.isDarkMode() ? this.colorService.chartColorPaletteDark : this.colorService.chartColorPaletteLight,
       tooltip: {
-        ...this.getTooltipStyle(),
+        ...this.getAxisTooltipStyle(),
         trigger: 'axis',
+        confine: this.compact(),
+        enterable: this.compact(),
         axisPointer: {
           type: this.categoryView !== 'stacked-area' ? 'shadow' : 'line',
         },
         formatter: (params: any) => {
           if (!params.length) return "";
           const items = params.filter((item: { seriesType: string }) => item.seriesType !== 'custom');
-          return items.length ? this.getCustomTooltip(items) : '';
+          if (!items.length) return '';
+          return this.compact()
+            ? this.withMonthTooltipAction(this.getCompactTooltip(items), items[0].dataIndex)
+            : this.getCustomTooltip(items);
         },
       },
       legend: {
         type: 'scroll',
+        show: !this.compact(),
         icon: this.categoryView === 'stacked-area' ? 'roundRect' : undefined,
         itemGap: 22, // Space between legend items
         width: '80%',
@@ -119,6 +158,7 @@ export class CategoryTrendsChartComponent extends BaseChartComponent implements 
           fontSize: 12,
         },
         formatter: (name: string) => this.categoryService.label(name),
+        ...this.financeLegendPosition(),
         data: categories,
       },
       xAxis: {
@@ -145,11 +185,7 @@ export class CategoryTrendsChartComponent extends BaseChartComponent implements 
           },
         },
       },
-      dataZoom: [
-        {
-          type: 'inside',
-        }
-      ],
+      ...this.financePlotOptions(65, false, true, 48),
       series: [
         ...this.getCategorySeries(categories),
         this.getCategoryForecastSeries(),
@@ -202,6 +238,15 @@ export class CategoryTrendsChartComponent extends BaseChartComponent implements 
         };
       },
     };
+  }
+
+  private getCompactTooltip(items: { axisValueLabel: string; value: number }[]): string {
+    const currency = this.currencyService.getSelectedCurrency();
+    const total = items.reduce((sum, item) => sum + (item.value ?? 0), 0);
+    return this.formatAxisReadout(items[0].axisValueLabel, [{
+      label: 'Total',
+      value: this.currencyPipe.transform(total, currency),
+    }]);
   }
 
   getCustomTooltip(params: any): string {

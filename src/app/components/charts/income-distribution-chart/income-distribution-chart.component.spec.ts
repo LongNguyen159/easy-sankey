@@ -4,6 +4,11 @@ import { provideRouter } from '@angular/router';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { provideTestDatabase } from '../../../testing/database';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { getInstanceByDom } from 'echarts';
+import { NgxEchartsDirective } from 'ngx-echarts';
+import { By } from '@angular/platform-browser';
+import { outputToObservable } from '@angular/core/rxjs-interop';
+import { firstValueFrom } from 'rxjs';
 
 import { IncomeDistributionChartComponent } from './income-distribution-chart.component';
 
@@ -25,6 +30,27 @@ describe('IncomeDistributionChartComponent', () => {
 
   it('should create', () => {
     expect(component).toBeTruthy();
+  });
+
+  it('keeps the previous chart size from extending the page when the bar plot shrinks', async () => {
+    const categories = Array.from({ length: 60 }, (_, index) => ({ name: `Category ${index}`, value: index + 1 }));
+    fixture.componentRef.setInput('chartHeight', '200px');
+    fixture.componentRef.setInput('pieChartData', categories);
+    fixture.detectChanges();
+
+    const plotElement = fixture.debugElement.query(By.directive(NgxEchartsDirective));
+    const plot: HTMLElement = plotElement.nativeElement;
+    const directive = plotElement.injector.get(NgxEchartsDirective);
+    const chart = getInstanceByDom(plot) ?? await firstValueFrom(outputToObservable(directive.chartInit));
+    chart.resize();
+    expect(chart.getHeight()).toBeGreaterThan(1000);
+
+    fixture.componentRef.setInput('pieChartData', categories.slice(0, 1));
+    fixture.detectChanges();
+
+    const content = plot.parentElement!;
+    expect(plot.clientHeight).toBe(200);
+    expect(content.scrollHeight).toBe(content.clientHeight);
   });
 
   it('uses regular expenses as the denominator in pie and stacked bar views', () => {

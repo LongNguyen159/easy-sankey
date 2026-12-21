@@ -1,12 +1,26 @@
 <h1 mat-dialog-title data-sensitive-data>{{ data.title }}</h1>
-<div mat-dialog-content data-sensitive-data [innerHTML]="data.message">
+<div mat-dialog-content [class.with-updates]="data.updates">
+    <div data-sensitive-data [innerHTML]="data.message"></div>
+    @if (data.updates; as updates) {
+        <button mat-button type="button" aria-controls="confirm-updates" [attr.aria-expanded]="updatesVisible()"
+            (click)="updatesVisible.set(!updatesVisible())">
+            {{ updatesVisible() ? 'Hide updates' : 'Show updates' }}
+        </button>
+        <div id="confirm-updates" [hidden]="!updatesVisible()">
+            @if (updatesVisible()) {
+                <app-change-comparison class="compact" [comparison]="updates"
+                    beforeLabel="Current month" afterLabel="After update" />
+            }
+        </div>
+    }
 </div>
-<mat-dialog-actions align="end">
+<mat-dialog-actions align="end" [class.with-updates]="data.updates">
     @if(data.cancelLabel) {
         <button mat-stroked-button (click)="onCancel()"> {{ data.cancelLabel }} </button>
     }
 
     <button mat-flat-button [class]="'app-button-' + (data.confirmColor ?? 'primary')" (click)="onConfirm()">
-        {{ data.confirmLabel ? data.confirmLabel : 'Ok' }}
+        {{ (data.confirmLabel || 'Ok') + (data.confirmTotal ? ':' : '') }}
+        @if (data.confirmTotal) { <span data-sensitive-data>{{ data.confirmTotal }}</span> }
     </button>
 </mat-dialog-actions>

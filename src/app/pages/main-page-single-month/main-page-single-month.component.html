@@ -1,42 +1,94 @@
 <div class="flex flex-col gap-8">
-    <section>
-        <div class="flex justify-end">
-            <button mat-button type="button" (click)="isSankeyVertical.set(!isSankeyVertical())">
-                <mat-icon fontSet="material-symbols-outlined">{{ isSankeyVertical() ? 'swap_horiz' : 'swap_vert' }}</mat-icon>
-                {{ isSankeyVertical() ? 'Horizontal View' : 'Vertical View' }}
-            </button>
-        </div>
-        <app-sankey-chart
-            [sankeyData]="chartData.sankeyData"
-            [entries]="chartData.rawInput"
-            [remainingBalance]="chartData.remainingBalance"
-            [savings]="chartData.savings"
-            [surplusAfterBudgets]="chartData.surplusAfterBudgets"
-            [surplusAtBudgetLimits]="chartData.surplusAtBudgetLimits"
-            [totalBudgetOverspending]="chartData.totalBudgetOverspending"
-            [orientation]="isSankeyVertical() ? 'vertical' : 'horizontal'"
-            [highlightedEntryName]="highlightedEntryName"
-            [highlightedCategoryId]="highlightedCategoryId"
-            [highlightedExpenseNames]="highlightedExpenseNames"
-            [showTooltip]="false"
-            [allowInteractiveEdit]="allowInteractiveEdit"
-            [showInsights]="false"
-            (highlightDismissed)="highlightDismissed.emit()"
-            (entryClicked)="entryClicked.emit($event)"
-        ></app-sankey-chart>
+  @if (compact() && !fullSankey() && !hasHighlight()) {
+    <section aria-label="Sankey overview">
+      <app-mobile-sankey-overview [month]="chartData()" (entryClicked)="entryClicked.emit($event)"
+          (createEntry)="createEntry.emit()" (fullChartRequested)="fullSankey.set(true)" />
     </section>
-    <!-- NETTO CHART -->
-    <section>
-        <app-income-distribution-chart [treeMapData]="treeMapData" [showBreakdown]="true" [regularExpenseTree]="chartData.regularExpenseTree" [pieChartData]="pieChartDataNetto" [chartTitle]="'Net Income Distribution'"
-            [totalIncome]="totalNetIncome" [totalExpenses]="totalExpenses" [savings]="chartData.savings"
-        ></app-income-distribution-chart>
+  } @else {
+    <section #sankeySection class="scroll-mt-24">
+      <div class="flex w-full items-center justify-end gap-2 whitespace-nowrap">
+        @let orientationLabel = isSankeyVertical() ? 'Horizontal View' : 'Vertical View';
+        @let orientationIcon = isSankeyVertical() ? 'swap_horiz' : 'swap_vert';
+        @if (compact()) {
+          <button mat-icon-button type="button" class="sm:hidden!" [attr.aria-label]="orientationLabel"
+                  (click)="isSankeyVertical.set(!isSankeyVertical())">
+            <mat-icon fontSet="material-symbols-outlined">{{ orientationIcon }}</mat-icon>
+          </button>
+        }
+        <button mat-button [class.max-sm:hidden!]="compact()" (click)="isSankeyVertical.set(!isSankeyVertical())">
+          <mat-icon fontSet="material-symbols-outlined">{{ orientationIcon }}</mat-icon>
+          {{ orientationLabel }}
+        </button>
+        <button mat-button (click)="showInsights.set(!showInsights())">
+          <mat-icon fontSet="material-symbols-outlined">{{ showInsights() ? 'hide_source' : 'show_chart' }}</mat-icon>
+          {{ showInsights() ? 'Hide Trends' : 'Show Trends' }}
+        </button>
+        @if (compact()) {
+          <button mat-button type="button" class="shrink-0" (click)="showOverview()">Overview</button>
+        }
+      </div>
+      <app-sankey-chart
+        [compact]="compact()"
+        [sankeyData]="chartData().sankeyData"
+        [entries]="chartData().rawInput"
+        (entryClicked)="entryClicked.emit($event)"
+        [remainingBalance]="chartData().remainingBalance"
+        [savings]="chartData().savings"
+        [surplusAfterBudgets]="chartData().surplusAfterBudgets"
+        [surplusAtBudgetLimits]="chartData().surplusAtBudgetLimits"
+        [totalBudgetOverspending]="chartData().totalBudgetOverspending"
+        [showResizeHandle]="!compact()"
+        [orientation]="isSankeyVertical() ? 'vertical' : 'horizontal'"
+        [showInsights]="showInsights()"
+        [monthInsights]="monthInsights()"
+        [highlightedEntryName]="highlightedEntryName()"
+        [highlightedCategoryId]="highlightedCategoryId()"
+        [highlightedExpenseNames]="highlightedExpenseNames()"
+        (highlightDismissed)="highlightDismissed.emit()"
+      ></app-sankey-chart>
     </section>
-
-    @if (showGrossIncomePieChart) {
-        <mat-divider [ngClass]="colorService.isDarkMode() ? 'border-gray-700!' : 'border-gray-300!'"></mat-divider>
-        <!-- BRUTTO CHART -->
-        <app-income-distribution-chart [treeMapData]="treeMapData" [pieChartData]="pieChartDataBrutto" [chartTitle]="'Total Income Distribution'"
-            [totalIncome]="totalGrossIncome"
-        ></app-income-distribution-chart>
-    }
+  }
+  @if (compact()) {
+    <mat-divider class="my-4!" [ngClass]="colorService.isDarkMode() ? 'border-gray-700!' : 'border-gray-300!'"></mat-divider>
+    <ng-container [ngTemplateOutlet]="netIncomeDistribution" />
+    <mat-divider [ngClass]="colorService.isDarkMode() ? 'border-gray-700!' : 'border-gray-300!'"></mat-divider>
+  }
+  <ng-container [ngTemplateOutlet]="monthlyBudgets" />
+  @if (!compact()) {
+    <mat-divider [ngClass]="colorService.isDarkMode() ? 'border-gray-700!' : 'border-gray-300!'"></mat-divider>
+    <ng-container [ngTemplateOutlet]="netIncomeDistribution" />
+  }
+  @if (chartData().totalTax !== 0) {
+    <mat-divider [class.my-4!]="compact()" [ngClass]="colorService.isDarkMode() ? 'border-gray-700!' : 'border-gray-300!'"></mat-divider>
+    <section>
+      <!-- BRUTTO CHART -->
+      <app-income-distribution-chart [compact]="compact()" [treeMapData]="chartData().treeMapData" [pieChartData]="grossDistribution()" [month]="chartData()" (entryClicked)="entryClicked.emit($event)" [chartTitle]="'Total Gross Income Distribution'"
+        [totalIncome]="chartData().totalGrossIncome"
+      ></app-income-distribution-chart>
+    </section>
+  }
 </div>
+
+<ng-template #netIncomeDistribution>
+  <section>
+    <app-income-distribution-chart [compact]="compact()" [month]="chartData()" (entryClicked)="entryClicked.emit($event)" [treeMapData]="chartData().treeMapData" [showBreakdown]="true" [regularExpenseTree]="chartData().regularExpenseTree" [pieChartData]="chartData().pieData" [chartTitle]="'Net Income Distribution'"
+      [totalIncome]="chartData().totalUsableIncome" [totalExpenses]="chartData().totalExpenses" [savings]="chartData().savings"
+    >
+      <button distribution-action mat-icon-button type="button" class="sm:hidden!"
+        aria-label="Did You Know?" (click)="dialogs.openDidYouKnowDialog()">
+        <mat-icon fontSet="material-symbols-outlined">lightbulb_2</mat-icon>
+      </button>
+      <button distribution-action mat-button type="button" (click)="dialogs.openDidYouKnowDialog()" class="max-sm:hidden!">
+        <mat-icon class="mr-1" fontSet="material-symbols-outlined">lightbulb_2</mat-icon>
+        <span>Did You Know?</span>
+      </button>
+
+    </app-income-distribution-chart>
+  </section>
+</ng-template>
+
+<ng-template #monthlyBudgets>
+  <h2 class="text-2xl font-bold text-center mt-4">Budgets</h2>
+  <button mat-button class="self-center" (click)="dialogs.openBudgets(chartData(), compact())">Manage budgets</button>
+  <app-monthly-budgets [month]="chartData()" [items]="budgets()" [compact]="compact()" />
+</ng-template>

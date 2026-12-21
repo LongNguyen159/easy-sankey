@@ -1,46 +1,45 @@
 
-<div class="flex flex-col w-full items-center justify-center gap-2" [class.py-4]="!chartType || actionsPosition === 'top'">
-    @if (!chartType) {
-        <mat-button-toggle-group appGlassSwitchBar
-            aria-label="Tree Map & Sunburst toggle" hideSingleSelectionIndicator (change)="toggleChartType()" [value]="currentChartType">
-            <mat-button-toggle disableRipple value="treemap">Tree Map</mat-button-toggle>
-            <mat-button-toggle disableRipple value="sunburst">Sunburst</mat-button-toggle>
-        </mat-button-toggle-group>
-    }
-    @if (actionsPosition == 'top') {
-        <div class="flex w-full justify-center">
-            <button mat-icon-button matTooltip="Scroll up" [matTooltipShowDelay]="300" (click)="uiService.scrollUpBy70vh()">
-                <mat-icon fontSet="material-symbols-outlined">arrow_upward</mat-icon>
-            </button>
-        
-            <button mat-icon-button matTooltip="Scroll down" [matTooltipShowDelay]="300" (click)="uiService.scrollDownBy70vh()">
-                <mat-icon fontSet="material-symbols-outlined">arrow_downward</mat-icon>
-            </button>
-            <button mat-button (click)="resetZoom(_chartInstance)">Reset Zoom</button>
-        </div>
-    }
-</div>
+<ng-template #modeSwitch>
+    <app-chart-view-menu [views]="breakdownViews" [value]="currentChartType" [compact]="compact()"
+        (viewSelected)="selectChartType($event)" />
+</ng-template>
+@if (!compact()) {
+    <div class="flex w-full flex-col items-center gap-2 pb-2">
+        @if (!chartType) {
+            <ng-container [ngTemplateOutlet]="modeSwitch"></ng-container>
+        }
+        <button mat-icon-button class="scroll-button" aria-label="Scroll down"
+            matTooltip="Scroll down" [matTooltipShowDelay]="300" (click)="uiService.scrollDownBy70vh()">
+            <mat-icon fontSet="material-symbols-outlined">arrow_downward</mat-icon>
+        </button>
+    </div>
+}
 
 <div
     echarts [initOpts]="chartInitOptions"
     [options]="chartOptions"
+    [class.treemap-roam]="currentChartType === 'treemap'"
+    [class.app-chart-touch-preview]="compactTouch && currentChartType === 'sunburst'"
     [merge]="mergeOptions"
-    style="height: 65vh; width: 100%; min-height: 350px;"
+    class="w-full"
+    [class]="plotHeight ? '' : compact() ? 'h-[55dvh] min-h-64' : 'h-[65dvh] min-h-[350px]'"
+    [style.height]="plotHeight"
     (chartInit)="onChartInit($event)"
     (chartFinished)="onChartFinished()"
 >
 </div>
 
-<!-- ACTIONS -->
-@if (actionsPosition == 'bottom') {
-    <div class="flex w-full justify-center">
-        <button mat-icon-button matTooltip="Scroll up" [matTooltipShowDelay]="300" (click)="uiService.scrollUpBy70vh()">
+<div class="flex w-full flex-col items-center justify-center gap-2" [class]="compact() || plotHeight ? 'h-[44px]' : 'pt-2'">
+    @if (!compact()) {
+        <button mat-icon-button class="scroll-button" aria-label="Scroll up"
+            matTooltip="Scroll up" [matTooltipShowDelay]="300" (click)="uiService.scrollUpBy70vh()">
             <mat-icon fontSet="material-symbols-outlined">arrow_upward</mat-icon>
         </button>
-    
-        <button mat-icon-button matTooltip="Scroll down" [matTooltipShowDelay]="300" (click)="uiService.scrollDownBy70vh()">
-            <mat-icon fontSet="material-symbols-outlined">arrow_downward</mat-icon>
-        </button>
-        <button mat-button (click)="resetZoom(_chartInstance)">Reset Zoom</button>
+    }
+    <button mat-button (click)="resetZoom(_chartInstance)">Reset Zoom</button>
+</div>
+@if (compact() && !chartType) {
+    <div class="mt-4 flex flex-wrap items-center justify-center gap-x-4 gap-y-1">
+        <ng-container [ngTemplateOutlet]="modeSwitch"></ng-container>
     </div>
 }

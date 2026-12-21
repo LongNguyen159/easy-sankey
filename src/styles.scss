@@ -4,18 +4,20 @@
 @use 'app/components/navbar/navbar.component';
 @use 'app/components/navbar/navbar-macos';
 @use 'glass-controls';
-@import 'material-symbols/outlined.css';
+@use 'touch-controls';
 
-/* Glass opacity and blur */
+/* Glass surface settings */
 :root {
+  --app-field-surface: light-dark(rgba(35, 35, 35, 0.15), rgba(230, 230, 230, 0.22));
+  --app-field-blur: 8px;
   --app-overlay-opacity: 70%;
   --app-overlay-blur: 12px;
   --app-snackbar-blur: 6px;
   --app-navbar-opacity: 70%;
   --app-navbar-blur: 0.2rem;
-  --app-glass-pill-opacity-light: 24%;
-  --app-glass-pill-opacity-dark: 24%;
+  --app-glass-pill-opacity: 24%;
   --app-glass-pill-blur: 6px;
+  --app-glass-pill-saturation: 220%;
 }
 
 /* Material Theme Definitions */
@@ -30,8 +32,8 @@ $dark-theme: mat.define-theme((
     tertiary: mat.$blue-palette,
   ),
   typography: (
-    plain-family: 'inherit',
-    brand-family: 'inherit',
+    plain-family: Roboto,
+    brand-family: Roboto,
   ),
 ));
 
@@ -41,9 +43,34 @@ $light-theme: mat.define-theme((
     primary: mat.$azure-palette,
     tertiary: mat.$blue-palette,
   ),
+  typography: (
+    plain-family: Roboto,
+    brand-family: Roboto,
+  ),
 ));
 
 /* Global Styles */
+.text-highlight {
+  border-radius: 8px;
+  padding: 4px 8px;
+  font-weight: 500;
+}
+
+.app-mobile-layout .app-compact-page-padding {
+  --compact-page-gutter: clamp(
+    var(--compact-page-min-gutter, 1rem),
+    calc(var(--compact-page-min-gutter, 1rem) + (100% - 40rem) / 8),
+    4rem
+  );
+  padding-left: max(var(--compact-page-gutter), env(safe-area-inset-left));
+  padding-right: max(var(--compact-page-gutter), env(safe-area-inset-right));
+}
+
+// Apply to nested scroll containers as well as the page viewport.
+:where(*) {
+  touch-action: pan-x pan-y;
+}
+
 html, body {
   height: 100%;
   margin: 0;
@@ -52,16 +79,52 @@ html, body {
   transition: background-color 0.5s ease, color 0.3s ease;
 }
 
-// Keep the entry editor opaque while Material animates its scale.
-.app-entry-editor-panel .mdc-dialog--opening .mat-mdc-dialog-inner-container {
-  transition: none;
+/* Shared content colors */
+:root {
+  --text-muted: light-dark(#686868, #aaa);
+  --app-list-divider: color-mix(in srgb, CanvasText 12%, transparent);
+  // Keep the compact budget palette across all layouts.
+  --app-budget-under: color-mix(in srgb, light-dark(#34c759, #30d158) 76%, color-mix(in srgb, CanvasText 5%, Canvas));
+  --app-budget-at-limit: color-mix(in srgb, light-dark(#ffcc00, #ffd600) 76%, color-mix(in srgb, CanvasText 5%, Canvas));
+  --app-budget-over: color-mix(in srgb, light-dark(#ff383c, #ff4245) 76%, color-mix(in srgb, CanvasText 5%, Canvas));
+  --app-budget-over-text: light-dark(#b8152b, #ff8191);
+  --app-budget-track: color-mix(in srgb, CanvasText 12%, Canvas);
+
+  @media (prefers-contrast: more) {
+    --app-budget-under: light-dark(#008932, #4ad968);
+    --app-budget-at-limit: light-dark(#a16a00, #fedf43);
+    --app-budget-over: light-dark(#e9152d, #ff6165);
+  }
 }
 
 /* Typography */
-html, body, h1, h2, h3, h4, h5, h6, p, span, button, input, textarea, select, a, blockquote, figcaption {
-  font-family: "Roboto", sans-serif;
+:root {
+  --app-font-family: "Roboto", sans-serif;
+  font-variant-numeric: tabular-nums;
 }
 
+html, body, h1, h2, h3, h4, h5, h6, p, span, button, input, textarea, select, a, blockquote, figcaption {
+  font-family: var(--app-font-family);
+}
+
+
+// Keep the ripple neutral over both glass and filled controls.
+html :is(.mat-ripple, .mat-mdc-button-base) .mat-ripple-element {
+  background-color: rgb(128 128 128 / 22%);
+}
+
+html.dark-theme :is(.mat-ripple, .mat-mdc-button-base) .mat-ripple-element {
+  background-color: rgba(219, 218, 218, 0.22);
+}
+
+.mat-mdc-button-base > :is(.mat-mdc-button-ripple, .mat-mdc-button-persistent-ripple) {
+  border-radius: inherit;
+  overflow: hidden;
+}
+
+html .mat-mdc-button-base:active > .mat-mdc-button-persistent-ripple::before {
+  background-color: gray;
+}
 
 // Apply the selected theme role to each Material button appearance.
 .app-button-primary,
@@ -69,13 +132,10 @@ html, body, h1, h2, h3, h4, h5, h6, p, span, button, input, textarea, select, a,
 .app-button-warn {
   $ink: var(--app-button-color);
   $on-fill: var(--app-button-on-color);
-  $ink-ripple: color-mix(in srgb, #{$ink} 12%, transparent);
-  $fill-ripple: color-mix(in srgb, #{$on-fill} 12%, transparent);
 
   @each $appearance in text, outlined, protected {
     --mat-button-#{$appearance}-label-text-color: #{$ink};
     --mat-button-#{$appearance}-state-layer-color: #{$ink};
-    --mat-button-#{$appearance}-ripple-color: #{$ink-ripple};
   }
   --mat-button-outlined-outline-color: #{$ink};
 
@@ -83,18 +143,15 @@ html, body, h1, h2, h3, h4, h5, h6, p, span, button, input, textarea, select, a,
     --mat-button-#{$appearance}-container-color: #{$ink};
     --mat-button-#{$appearance}-label-text-color: #{$on-fill};
     --mat-button-#{$appearance}-state-layer-color: #{$on-fill};
-    --mat-button-#{$appearance}-ripple-color: #{$fill-ripple};
   }
 
   --mat-icon-button-icon-color: #{$ink};
   --mat-icon-button-state-layer-color: #{$ink};
-  --mat-icon-button-ripple-color: #{$ink-ripple};
 
   @each $appearance in fab, fab-small {
     --mat-#{$appearance}-container-color: #{$ink};
     --mat-#{$appearance}-foreground-color: #{$on-fill};
     --mat-#{$appearance}-state-layer-color: #{$on-fill};
-    --mat-#{$appearance}-ripple-color: #{$fill-ripple};
   }
 
 
@@ -116,16 +173,9 @@ html, body, h1, h2, h3, h4, h5, h6, p, span, button, input, textarea, select, a,
   --app-surface-container: #{mat.get-theme-color($theme, surface-container)};
   $selection-tone: if(sass(mat.get-theme-type($theme) == dark): 40; else: 80);
   --app-menu-selection-background: #{mat.get-theme-color($theme, secondary, $selection-tone)};
-  // The strongest container background tone, suitable for filled inputs and inset controls.
   --app-surface-container-highest: #{mat.get-theme-color($theme, surface-container-highest)};
-  // Muted foreground for secondary text and icons on a surface.
-  --app-on-surface-variant: #{mat.get-theme-color($theme, on-surface-variant)};
 
-  --app-summary-card-background: #{if(sass(mat.get-theme-type($theme) == dark): #353535; else: mat.get-theme-color($theme, surface-container))};
-  --app-budget-progress-fill: #{if(sass(mat.get-theme-type($theme) == light): #749bc7; else: mat.get-theme-color($theme, primary))};
-  --app-budget-progress-under: #{if(sass(mat.get-theme-type($theme) == dark): #b0ebc5; else: #67ad5b)};
-  --app-budget-progress-green-pill-strength: #{if(sass(mat.get-theme-type($theme) == dark): 38%; else: 22%)};
-  --app-budget-progress-over-fill: #{if(sass(mat.get-theme-type($theme) == light): rgb(198, 115, 120); else: mat.get-theme-color($theme, error))};
+  --app-card-background: #{if(sass(mat.get-theme-type($theme) == dark): #353535; else: mat.get-theme-color($theme, surface-container))};
 
   @include mat.menu-overrides((
     container-color: var(--app-overlay-background),
@@ -152,7 +202,11 @@ html, body, h1, h2, h3, h4, h5, h6, p, span, button, input, textarea, select, a,
     calendar-container-touch-shape: var(--app-radius-large),
   ));
   @include mat.dialog-overrides((container-shape: var(--app-radius-large)));
+  @include mat.divider-overrides((color: var(--app-list-divider)));
   @include mat.card-overrides((
+    elevated-container-color: var(--app-card-background),
+    filled-container-color: var(--app-card-background),
+    outlined-container-color: var(--app-card-background),
     elevated-container-shape: var(--app-radius),
     filled-container-shape: var(--app-radius),
     outlined-container-shape: var(--app-radius),
@@ -160,6 +214,7 @@ html, body, h1, h2, h3, h4, h5, h6, p, span, button, input, textarea, select, a,
   @include mat.form-field-overrides((
     outlined-outline-width: 0px,
     outlined-container-shape: var(--app-radius-compact),
+    filled-container-color: var(--app-field-surface),
     filled-container-shape: var(--app-radius-compact),
   ));
 
@@ -204,36 +259,75 @@ html.dark-theme {
   scrollbar-color: rgb(70, 70, 70) rgb(34, 34, 34);
 }
 
+html:has(.app-mobile-layout) {
+  --app-dialog-height-limit: 85dvh;
+  // Large dialogs are centered, so reserve the larger safe-area inset on both sides.
+  --app-compact-dialog-inset: calc(max(env(safe-area-inset-top, 0px), env(safe-area-inset-bottom, 0px)) + 0.75rem);
+}
+
+@media (display-mode: standalone) {
+  html {
+    background-color: var(--app-page-background);
+  }
+
+  // Keep the document geometry stable until the last Material dialog closes.
+  html:has(.cdk-overlay-pane > mat-dialog-container) {
+    overflow: hidden;
+
+    .cdk-overlay-backdrop {
+      touch-action: none;
+    }
+  }
+
+  .cdk-overlay-pane mat-dialog-content {
+    overscroll-behavior-y: contain;
+  }
+
+  body {
+    padding-block-start: env(safe-area-inset-top);
+  }
+
+  // Keep the theme color behind the system icons while the page scrolls.
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0 0 auto;
+    block-size: env(safe-area-inset-top);
+    z-index: 999;
+    background-color: inherit;
+    pointer-events: none;
+  }
+}
+
 .cdk-drag-preview {
   background-color: var(--app-surface-container);
   border-radius: var(--app-radius-compact);
   box-shadow: var(--mat-sys-level2);
 }
 
-@media (prefers-reduced-motion: no-preference) {
-  .cdk-drag-preview {
-    scale: 1.015;
-    transition: scale 120ms ease-out, box-shadow 120ms ease-out;
+.cdk-drag-preview {
+  scale: 1.015;
+  transition: scale 120ms ease-out, box-shadow 120ms ease-out;
 
-    @starting-style {
-      scale: 1;
-      box-shadow: none;
-    }
-  }
-
-  .cdk-drag-preview.cdk-drag-animating {
+  @starting-style {
     scale: 1;
     box-shadow: none;
-    transition: transform 120ms ease-out, scale 120ms ease-out, box-shadow 120ms ease-out;
   }
+}
 
-  .cdk-drop-list-dragging > .cdk-drag:not(.cdk-drag-placeholder) {
-    transition: transform 120ms ease-out, background-color 200ms ease-out, box-shadow 200ms ease-out;
-  }
+.cdk-drag-preview.cdk-drag-animating {
+  scale: 1;
+  box-shadow: none;
+  transition: transform 120ms ease-out, scale 120ms ease-out, box-shadow 120ms ease-out;
+}
+
+.cdk-drop-list-dragging > .cdk-drag:not(.cdk-drag-placeholder) {
+  transition: transform 120ms ease-out, background-color 200ms ease-out, box-shadow 200ms ease-out;
 }
 
 /* Surface shapes */
 :root {
+  --mobile-motion-ease: cubic-bezier(0.22, 1, 0.36, 1);
   --app-radius-compact: 12px;
   --app-radius: 16px;
   --app-radius-large: 24px;
@@ -310,22 +404,202 @@ html :is(.mat-mdc-select-panel, .mat-mdc-autocomplete-panel)
   .mat-mdc-autocomplete-panel,
   .mat-datepicker-content:not(.mat-datepicker-content-touch),
   .mat-timepicker-panel,
-  .mat-bottom-sheet-container,
   .app-chart-tooltip
 ) {
+  -webkit-backdrop-filter: blur(var(--app-overlay-blur));
   backdrop-filter: blur(var(--app-overlay-blur));
+}
+
+:is(.mat-mdc-dialog-container .mat-mdc-dialog-surface, .mat-bottom-sheet-container) {
+  --app-card-background: color-mix(in srgb, CanvasText 5%, transparent);
+  --app-surface-container: color-mix(in srgb, CanvasText 8%, transparent);
+  @include mat.card-overrides((
+    elevated-container-color: var(--app-card-background),
+    filled-container-color: var(--app-card-background),
+    outlined-container-color: var(--app-card-background),
+  ));
+  background-color: Canvas;
+
+  @supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+    background-color: color-mix(in srgb, Canvas 88%, transparent);
+    -webkit-backdrop-filter: blur(24px) saturate(150%);
+    backdrop-filter: blur(24px) saturate(150%);
+  }
+
+  @media (prefers-reduced-transparency: reduce) {
+    background-color: Canvas;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+
+.app-opaque-dialog .mat-mdc-dialog-surface {
+  --app-opaque-dialog-background: Canvas;
+  --app-sticky-backdrop-filter: none;
+  background-color: var(--app-opaque-dialog-background);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+.cdk-overlay-pane:not(.app-touch-sheet) > .mat-mdc-dialog-container {
+  // Fade the surface itself so the wrapper does not isolate it from the backdrop.
+  .mat-mdc-dialog-inner-container {
+    opacity: 1;
+    transition: none;
+  }
+
+  &:not(._mat-animation-noopable) .mat-mdc-dialog-surface {
+    opacity: 0;
+    transition:
+      opacity var(--mat-dialog-transition-duration, 0ms) linear,
+      transform var(--mat-dialog-transition-duration, 0ms) cubic-bezier(0, 0, 0.2, 1);
+  }
+
+  &.mdc-dialog--open:not(._mat-animation-noopable) .mat-mdc-dialog-surface {
+    opacity: 1;
+  }
+}
+
+[echarts],
+[cdkDragHandle],
+app-navbar :is(button, a) {
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.app-chart-touch-preview {
+  touch-action: pan-y;
+}
+
+// ECharts sizes the plot inside the host's padding. Keep the tooltip in that
+// reserved space so showing or updating it never moves the plot.
+[echarts]:has(> .app-chart-tooltip-pinned) {
+  --app-chart-tooltip-space: 2.5rem;
+  box-sizing: content-box;
+  padding-block-start: var(--app-chart-tooltip-space);
+
+  > .app-chart-tooltip-pinned {
+    inset: 0 0 auto !important;
+    transform: none !important;
+    box-sizing: border-box;
+    max-height: calc(var(--app-chart-tooltip-space) - 0.5rem);
+    overflow: auto;
+    overscroll-behavior: contain;
+    white-space: normal !important;
+    overflow-wrap: anywhere;
+  }
+}
+
+// ECharts renders these axis and grid colors as SVG stroke attributes.
+html.dark-theme [echarts] svg {
+  :is([stroke='#dbdee4' i], [stroke='#e0e6f1' i]) {
+    stroke: #42434a;
+  }
+
+  [stroke='#b0b0b0' i] {
+    stroke: #686970;
+  }
+}
+
+.app-chart-tooltip-action {
+  display: block;
+  width: 100%;
+  min-height: 44px;
+  margin-top: 0.5rem;
+  padding-inline: 0.75rem;
+  border: 0;
+  border-radius: 999px;
+  background: color-mix(in srgb, currentColor 12%, transparent);
+  color: inherit;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.app-chart-axis-readout {
+  box-shadow: none !important;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  font-variant-numeric: tabular-nums;
+
+  .app-chart-readout-heading {
+    display: flex;
+    align-items: center;
+    gap: 0.375rem;
+  }
+
+  .app-chart-readout-values {
+    max-height: calc(16px * var(--app-chart-readout-rows, 2));
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    line-height: 16px;
+
+    > div {
+      display: flex;
+      align-items: center;
+      gap: 0.25rem;
+    }
+
+    strong {
+      margin-inline-start: auto;
+    }
+  }
+
+  .app-chart-readout-more {
+    line-height: 16px;
+    opacity: 0.75;
+  }
+
+  .app-chart-tooltip-action {
+    width: auto;
+    min-height: 28px;
+    margin: 0;
+    padding-inline: 0.375rem;
+  }
 }
 
 // Material animates the tooltip wrapper, which bounds blur on its surface.
 .mat-mdc-tooltip {
   border-radius: var(--app-radius-compact);
+  -webkit-backdrop-filter: blur(var(--app-overlay-blur));
   backdrop-filter: blur(var(--app-overlay-blur));
 }
 
 // Material animates opacity on the container, which bounds blur on its children.
 .mat-mdc-snack-bar-container {
   border-radius: var(--app-radius);
+  -webkit-backdrop-filter: blur(var(--app-snackbar-blur));
   backdrop-filter: blur(var(--app-snackbar-blur));
+}
+
+html:has(.app-mobile-layout) .cdk-global-overlay-wrapper:has(> .cdk-overlay-pane > .mat-mdc-snack-bar-container) {
+  box-sizing: border-box;
+  padding-block-start: env(safe-area-inset-top, 0px);
+  padding-block-end: calc(var(--mobile-tab-bar-bottom, env(safe-area-inset-bottom, 0px)) + var(--mobile-tab-bar-height, 0px));
+  padding-left: env(safe-area-inset-left, 0px);
+  padding-right: env(safe-area-inset-right, 0px);
+
+  @media (display-mode: standalone) {
+    inset: 0 0 auto;
+    height: var(--mobile-page-height, 100lvh);
+  }
+
+  > .cdk-overlay-pane {
+    min-width: 0;
+  }
+
+  .mat-mdc-snack-bar-container {
+    min-width: 0;
+    max-width: calc(100% - 16px);
+  }
+
+  .mat-mdc-snackbar-surface {
+    min-width: min(344px, 100%);
+  }
+
+  .mat-mdc-snack-bar-label {
+    overflow-wrap: anywhere;
+  }
 }
 
 /* Navbar Styling */
@@ -383,8 +657,17 @@ html :is(.mat-mdc-select-panel, .mat-mdc-autocomplete-panel)
 
 
 .mat-mdc-form-field .mat-mdc-text-field-wrapper {
-  background-color: var(--app-surface-container-highest);
   border-radius: var(--app-radius-compact);
+
+  &.mdc-text-field--outlined {
+    background-color: var(--app-field-surface);
+  }
+}
+
+.mat-mdc-form-field .mat-mdc-text-field-wrapper,
+.app-touch-sheet .app-sheet-field {
+  -webkit-backdrop-filter: blur(var(--app-field-blur));
+  backdrop-filter: blur(var(--app-field-blur));
 }
 
 // Keep sensitive values in their form controls while masking their displayed value.
@@ -392,4 +675,46 @@ html :is(.mat-mdc-select-panel, .mat-mdc-autocomplete-panel)
   :is(input, textarea)[data-sensitive-data] {
     -webkit-text-security: disc;
   }
+}
+
+.web-sync-notice a,
+.web-sync-notice button {
+  text-decoration: underline;
+  margin-inline-end: 1rem;
+}
+
+.web-sync-notice {
+  position: fixed;
+  inset: auto 1rem 1rem;
+  z-index: 1100;
+  max-width: 46rem;
+  margin-inline: auto;
+  padding: .8rem 1rem;
+  border-radius: .75rem;
+  background: light-dark(#eef3ff, #293447);
+  color: light-dark(#172648, #eff4ff);
+  box-shadow: 0 2px 12px #0003;
+}
+
+.app-mobile-layout {
+  .web-sync-notice {
+    position: relative;
+    inset: auto;
+    margin: max(0.5rem, env(safe-area-inset-top)) 0.75rem 0.5rem;
+  }
+}
+
+.app-mobile-entry-panel .entry-types > mat-button-toggle > .mat-button-toggle-button {
+  inline-size: 100%;
+}
+
+.app-card {
+  background: var(--app-card-background);
+  border-radius: var(--app-radius);
+}
+
+.app-list-group {
+  --app-mobile-entry-row-radius: 0px;
+  border-radius: var(--app-radius);
+  overflow: clip;
 }

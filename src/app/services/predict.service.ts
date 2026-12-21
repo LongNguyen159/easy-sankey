@@ -1,3 +1,4 @@
+import { webRuntime } from '../data/web-runtime';
 import { HttpClient } from '@angular/common/http';
 import { Injectable } from '@angular/core';
 import { ForecastData } from '../components/models';
@@ -26,6 +27,9 @@ export class PredictService {
         return result;
       }));
     }
+
+    const web = webRuntime();
+    if (web) return defer(() => web.forecast(payload));
 
     return this.http.post<ForecastData>(this.backendUrl, payload);
   }

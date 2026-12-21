@@ -14,6 +14,14 @@ export interface StoredMonth {
     envelopes?: BudgetEnvelope[];
     revision: number;
 }
+export interface PasteCategoryReceipt {
+    owner: string;
+    ids: string[];
+}
+export interface MonthSaveResult extends StoredMonth {
+    createdCategories?: PasteCategoryReceipt;
+    removedCategories?: string[];
+}
 export interface DatabaseSnapshot {
     revision: number;
     initialized?: boolean;
@@ -57,13 +65,14 @@ export interface MonthSave {
     revision?: number;
     mode?: 'create' | 'update';
     categories?: ExpenseCategoryDetails[];
+    undoCategories?: PasteCategoryReceipt;
     clearHistory?: boolean;
     history?: Record<string, HistoryItem>;
 }
 
-import type {ClientOf} from '../../../electron/api';
-import type {operations} from '../../../electron/api';
-export type DatabaseApi=ClientOf<typeof operations>;
+import type { DatabaseApi } from '../../../features/database/operations';
+import type { ElectronDatabaseApi } from '../../../electron/api';
+export type { DatabaseApi } from '../../../features/database/operations';
 declare global {
     interface Window {
         electronAPI?: {
@@ -72,9 +81,9 @@ declare global {
             onUpdateDownloaded?: (callback: () => void) => void;
             onDrivePreparePull?: (callback: (id: string) => void) => () => void;
             onDriveNeedsAttention?: (callback: (phase: string) => void) => () => void;
-            onDriveRestored?: (callback: () => void) => () => void;
+            onDriveRestored?: (callback: (id: string) => void) => () => void;
             restartApp?: () => Promise<void>;
-            database: DatabaseApi;
+            database: ElectronDatabaseApi;
             calculateForecast?: (payload: { data: number[]; monthsToPredict: number }) =>
                 Promise<{ forecast: number[][] } | { error: string }>;
             readMonthClipboard?: () => Promise<string>;
@@ -87,7 +96,7 @@ declare global {
 let client: DatabaseClient | undefined;
 export function getDatabaseClient(): DatabaseClient {
     if (!client)
-        throw new Error('Desktop database is not initialized.');
+        throw new Error('The database is not initialized.');
     return client;
 }
 /** Coordinates commands, without retaining financial data or silently retrying conflicts. */
@@ -103,23 +112,29 @@ export class DatabaseClient {
     restore(text: string) { return this.command(async () => this.api.state.restore({ text, revision: (await this.api.status()).revision })); }
     reset() { return this.command(async () => this.api.state.reset((await this.api.status()).revision)); }
 }
-/** Connect to the database created by the desktop process. */
-export async function initializeSqlite(): Promise<void> {
-    const api = window.electronAPI?.database;
+/** Connect to the selected runtime database and load the initial configuration. */
+export async function initializeSqlite(webApi?: DatabaseApi): Promise<void> {
+    const desktopApi = webApi ? undefined : window.electronAPI?.database;
+    const api = webApi ?? desktopApi;
     if (!api)
         throw new Error('Open Easy Sankey in the desktop application to use its local database.');
-    const status=await api.status();
-    if(!status.initialized&&!status.recoveryRequired) {
-        const legacy:Record<string,string>={};
-        for(let index=0;index<localStorage.length;index++) {
-            const key=localStorage.key(index)!;legacy[key]=localStorage.getItem(key)!;
+    if (desktopApi) {
+        const status = await desktopApi.status();
+        if (!status.initialized && !status.recoveryRequired) {
+            const legacy: Record<string, string> = {};
+            for (let index = 0; index < localStorage.length; index++) {
+                const key = localStorage.key(index)!;
+                legacy[key] = localStorage.getItem(key)!;
+            }
+            await desktopApi.state.initialize(legacy);
         }
-        await api.state.initialize(legacy);
+        if ((await desktopApi.status()).recoveryRequired) {
+            throw new Error('Database is missing. Restore a full backup to recover your data.');
+        }
     }
-    if((await api.status()).recoveryRequired)throw new Error('Database is missing. Restore a full backup to recover your data.');
     client = new DatabaseClient(api);
     await loadConfiguration(client);
-    await api.history.cleanup({});
+    if (desktopApi) await api.history.cleanup({});
 }
 
 export const DATABASE_CLIENT = new InjectionToken<DatabaseClient>('Desktop database',{providedIn:'root',factory:getDatabaseClient});

@@ -1,7 +1,15 @@
-import { Component, computed, DestroyRef, inject, Input, ChangeDetectionStrategy, OnDestroy, signal, ElementRef, viewChild, afterNextRender, Renderer2 } from '@angular/core';
+import { MatRipple } from '@angular/material/core';
+import { webRuntime } from '../../data/web-runtime';
+import { Component, computed, DestroyRef, effect, inject, Input, ChangeDetectionStrategy, OnDestroy, signal, ElementRef, viewChild, afterNextRender, afterRenderEffect, input, Renderer2, TemplateRef } from '@angular/core';
+import { Overlay } from '@angular/cdk/overlay';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
-import { MatMenuModule } from '@angular/material/menu';
+import { MobileLayoutService } from '../../services/mobile-layout.service';
+import { MobileEntryService } from '../../services/mobile-entry.service';
+import { MobileViewportService } from '../../services/mobile-viewport.service';
+import { EntrySearchResult } from '../../data/database';
+import { formatDateToYYYYMM } from '../../utils/utils';
+import { MatMenuModule, type MatMenu } from '@angular/material/menu';
 import { MatAutocompleteOrigin } from '@angular/material/autocomplete';
 import { Router, RouterModule } from '@angular/router';
 import { DataService } from '../../services/data.service';
@@ -12,73 +20,160 @@ import { UiService } from '../../services/ui.service';
 import { SensitiveDataVisibilityService } from '../../services/sensitive-data-visibility.service';
 import { RoutePath } from '../models';
 import { NavbarSearchComponent } from './navbar-search.component';
-import type { DriveStatus } from '../../../../electron/api';
-
-const syncWarnings: Readonly<Record<string, string | undefined>> = {
-  ignored: 'Syncing paused',
-  paused: 'Syncing paused',
-  missing: 'Syncing paused',
-  auth: 'Reconnect Drive',
-  setup: 'Review sync',
-  conflict: 'Sync conflict',
-  retry: 'Sync retrying',
-  config: 'Sync issue',
-  drive: 'Sync issue',
-  error: 'Sync issue',
-  invalid: 'Sync issue',
-};
+import { syncLabels, SyncStatusService } from '../../services/sync-status.service';
+import { GlassSwitchBarDirective } from '../../base-components/glass-switch-bar.directive';
 
 const collapseDistance = 64;
+const syncedChipDurationMs = 3000;
 
 @Component({
     selector: 'app-navbar',
     host: {
       class: 'navbar app-navbar-host',
       '[style.--navbar-collapse]': 'navbarCollapse()',
-      '[class.app-navbar-actions-hidden]': 'navbarCollapse() >= 0.5',
+      '[class.app-navbar-actions-hidden]': '!mobile() && navbarCollapse() >= 0.5',
+      '[class.app-navbar-mobile]': 'mobile()',
       '(window:scroll)': 'onScroll()',
+      '(window:resize)': 'updateMobileMonthVisibility()',
     },
-    imports: [MatMenuModule, MatIconModule, MatButtonModule, RouterModule,
-        CommonModule, MatAutocompleteOrigin, NavbarSearchComponent
+    imports: [MatRipple, MatMenuModule, MatIconModule, MatButtonModule, RouterModule,
+        CommonModule, MatAutocompleteOrigin, NavbarSearchComponent, GlassSwitchBarDirective
     ],
     templateUrl: './navbar.component.html',
     changeDetection: ChangeDetectionStrategy.Eager,
 })
 export class NavbarComponent implements OnDestroy {
+  private readonly destroyRef = inject(DestroyRef);
   private readonly navbarSurface = viewChild<ElementRef<HTMLElement>>('navbarSurface');
-  private readonly driveStatus = signal<DriveStatus | undefined>(undefined);
-  protected readonly syncWarning = computed(() => {
-    const status = this.driveStatus();
-    if (!status) return undefined;
-    const label = syncWarnings[status.phase];
-    return label ? { label, message: status.message } : undefined;
-  });
+  protected readonly web = webRuntime;
+  protected readonly mobile = inject(MobileLayoutService).active;
+  private readonly mobileViewport = inject(MobileViewportService);
+  private readonly searchScroll = inject(Overlay).scrollStrategies.block();
+  private readonly mobileSearchButton = viewChild<unknown, ElementRef<HTMLButtonElement>>('mobileSearchButton', { read: ElementRef });
+  private readonly mobileSearchDialog = viewChild<ElementRef<HTMLDialogElement>>('mobileSearchDialog');
+  private readonly mobileSearch = viewChild<NavbarSearchComponent>('mobileSearch');
+  private stopWatchingSearchViewport?: () => void;
+  private closingMobileSearch = false;
+  private restoreMobileSearchTrigger = false;
+  protected navbarPointerInteraction = false;
+  protected readonly mobileEntries = inject(MobileEntryService);
+  protected readonly currentMonth = signal(formatDateToYYYYMM(new Date()));
+
+  protected get isWeb(): boolean {
+    return !this.document.defaultView?.electronAPI;
+  }
+
+  protected focusMenuPanel(menu: MatMenu, focusPanel: boolean): void {
+    if (!focusPanel) return;
+    // Keep Escape and arrow keys available without highlighting a menu item on a pointer open.
+    menu.resetActiveItem();
+    this.document.getElementById(menu.panelId)?.focus({ preventScroll: true });
+  }
+
+  protected preventNavbarPointerFocus(event: MouseEvent): void {
+    if (event.button !== 0 || !(event.target as Element).closest('button, a')) return;
+
+    this.navbarPointerInteraction = true;
+    event.preventDefault();
+    const focused = this.document.activeElement;
+    if (focused instanceof HTMLElement && (event.currentTarget as HTMLElement).contains(focused)) {
+      focused.blur();
+    }
+  }
+
+  protected openMobileSearch(restoreTrigger: boolean): void {
+    const dialog = this.mobileSearchDialog()?.nativeElement;
+    if (!dialog || dialog.open) return;
+
+    this.restoreMobileSearchTrigger = restoreTrigger;
+    this.mobileSearch()?.resetQuery();
+    this.currentMonth.set(formatDateToYYYYMM(new Date()));
+    this.stopWatchingSearchViewport = this.mobileViewport.watch(dialog, (height, bottom) => {
+      dialog.style.setProperty('--search-viewport-height', height);
+      dialog.style.setProperty('--search-viewport-bottom', `${bottom}px`);
+    });
+    this.searchScroll.enable();
+    // Let the dialog focus its close button first, then focus the input in the original tap.
+    dialog.showModal();
+    this.mobileSearch()?.focusInput();
+  }
+
+  protected async closeMobileSearch(restoreFocus = false): Promise<boolean> {
+    const dialog = this.mobileSearchDialog()?.nativeElement;
+    if (!dialog?.open || this.closingMobileSearch) return false;
+
+    this.closingMobileSearch = true;
+    try {
+      const surface = dialog.querySelector('app-navbar-search') ?? dialog;
+      await surface.animate({ opacity: [1, 0], scale: [getComputedStyle(surface).scale, '0.94'] }, {
+        duration: 150,
+        easing: 'ease-out',
+      }).finished;
+    } finally {
+      this.closingMobileSearch = false;
+      dialog.close();
+      this.releaseSearchViewport();
+    }
+    if (this.destroyRef.destroyed) return false;
+    const trigger = this.mobileSearchButton()?.nativeElement;
+    if (restoreFocus) trigger?.focus({ preventScroll: true });
+    else trigger?.blur();
+    return true;
+  }
+
+  private releaseSearchViewport(): void {
+    this.stopWatchingSearchViewport?.();
+    this.stopWatchingSearchViewport = undefined;
+    this.searchScroll.disable();
+  }
+
+  protected async selectMobileSearch(entry: EntrySearchResult): Promise<void> {
+    if (await this.closeMobileSearch(this.restoreMobileSearchTrigger)) void this.mobileEntries.edit(entry.month, entry.id);
+  }
+
+  protected activateSyncStatus(): void {
+    if (this.syncChip()?.opensSettings) this.dialogService.openSettingsDialog('drive');
+    else this.document.getElementById('web-sync-notice')?.focus();
+  }
+
+  private readonly syncIndicator = inject(SyncStatusService).indicator;
+  private readonly isSynced = computed(() => this.syncIndicator()?.label === syncLabels.synced);
+  private readonly syncedChipExpired = signal(false);
+  protected readonly syncLabels = syncLabels;
+  protected readonly syncChip = computed(() =>
+    this.isSynced() && this.syncedChipExpired() ? undefined : this.syncIndicator()
+  );
+
+  readonly mobileMonthTemplate = input<TemplateRef<unknown>>();
+  readonly mobileMonthPicker = input<HTMLElement>();
+  protected readonly mobileMonthVisible = signal(false);
 
   readonly visibleHeight = signal(0);
   private resizeObserver?: ResizeObserver;
 
   constructor() {
-    const destroyRef = inject(DestroyRef);
     const renderer = inject(Renderer2);
-    const drive = this.document.defaultView?.electronAPI?.database?.drive;
-    if (drive) {
-      const refresh = async () => {
-        const status = await drive.status().catch(() => undefined);
-        if (!destroyRef.destroyed) this.driveStatus.set(status);
-      };
-      void refresh();
-      const timer = setInterval(() => void refresh(), 1000);
-      destroyRef.onDestroy(() => clearInterval(timer));
-    }
-
+    effect((onCleanup) => {
+      this.syncedChipExpired.set(false);
+      if (this.isSynced()) {
+        const timer = setTimeout(() => this.syncedChipExpired.set(true), syncedChipDurationMs);
+        onCleanup(() => clearTimeout(timer));
+      }
+    });
+    effect(() => {
+      if (this.mobile()) return;
+      this.releaseSearchViewport();
+    });
+    afterRenderEffect({ read: () => this.updateMobileMonthVisibility() });
     afterNextRender(() => {
       const surface = this.navbarSurface()?.nativeElement;
       if (!surface) return;
       // Some Material controls stop click propagation after handling their own action.
-      destroyRef.onDestroy(renderer.listen(surface, 'click', () => this.expandNavbar(), { capture: true }));
+      this.destroyRef.onDestroy(renderer.listen(surface, 'click', () => this.expandNavbar(), { capture: true }));
       this.resizeObserver = new ResizeObserver(() => {
         this.visibleHeight.set(surface.offsetHeight);
         this.syncScrollRange();
+        this.updateMobileMonthVisibility();
       });
       this.resizeObserver.observe(surface);
       this.resizeObserver.observe(this.document.body);
@@ -113,11 +208,6 @@ export class NavbarComponent implements OnDestroy {
     const window = this.document.defaultView;
     if (!this.navbarCollapse() || this.expansionFrame !== undefined || !window) return;
 
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      this.navbarCollapse.set(0);
-      return;
-    }
-
     const start = window.performance.now();
     const initialCollapse = this.navbarCollapse();
     const animate = (now: number) => {
@@ -129,6 +219,7 @@ export class NavbarComponent implements OnDestroy {
   }
 
   ngOnDestroy(): void {
+    this.releaseSearchViewport();
     this.cancelExpansion();
     this.resizeObserver?.disconnect();
   }
@@ -139,7 +230,19 @@ export class NavbarComponent implements OnDestroy {
     this.expansionFrame = undefined;
   }
 
+  protected updateMobileMonthVisibility(): void {
+    const picker = this.mobile() ? this.mobileMonthPicker() : undefined;
+    const surface = this.navbarSurface()?.nativeElement;
+    if (this.document.documentElement.classList.contains('cdk-global-scrollblock')) return;
+    this.mobileMonthVisible.set(!!picker && !!surface &&
+      picker.getBoundingClientRect().bottom <= surface.getBoundingClientRect().bottom);
+  }
+
   protected onScroll(): void {
+    if (this.mobile()) {
+      this.updateMobileMonthVisibility();
+      return;
+    }
     const root = this.document.documentElement;
     // CDK temporarily fixes the document in place while a modal locks scrolling.
     if (root.classList.contains('cdk-global-scrollblock')) return;
@@ -166,9 +269,9 @@ export class NavbarComponent implements OnDestroy {
   @Input() showOpenDocs: boolean = true;
   @Input() showLogo: boolean = true;
   @Input() showUpdates: boolean = true;
-  @Input() showStorage: boolean = true;
   @Input() showHighlights: boolean = true;
   @Input() searchPreferredMonth?: string;
+  @Input() showMobileCenter = true;
 
   @Input() backLink: string = '';
   @Input() backLabel: string = 'Back';

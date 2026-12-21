@@ -8,7 +8,7 @@ import { NavbarComponent } from '../../components/navbar/navbar.component';
   imports: [NavbarComponent, CategoryManagerComponent],
   template: `
     <app-navbar [backLink]="mainPage" backLabel="Main" [showLogo]="false"></app-navbar>
-    <div class="mx-auto max-w-5xl p-4">
+    <div class="mx-auto max-w-5xl p-4 app-compact-page-padding">
       <app-category-manager></app-category-manager>
     </div>
   `,

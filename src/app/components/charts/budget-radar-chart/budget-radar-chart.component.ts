@@ -14,7 +14,7 @@ import { CurrencyService } from '../../../services/currency.service';
       role="img" aria-label="Radar chart comparing budget and actual spending. Exact amounts are listed below.">
     </div>
   `,
-  styles: '.budget-radar { height: clamp(320px, 50vw, 460px); width: 100%; }',
+  styles: '.budget-radar { height: clamp(320px, 50dvw, 460px); width: 100%; }',
 })
 export class BudgetRadarChartComponent extends BaseChartComponent {
   readonly budgets = input.required<ReadonlyArray<{name: string; budget: number; spent: number}>>();
@@ -61,7 +61,7 @@ export class BudgetRadarChartComponent extends BaseChartComponent {
         confine: true,
         enterable: true,
         formatter: () => `
-          <div style="max-width: min(26rem, 80vw); max-height: min(18rem, 50vh); overflow: auto;">
+          <div style="max-width: min(26rem, 80dvw); max-height: min(18rem, 50dvh); overflow: auto;">
             <strong>Spent / budget</strong>
             <table aria-label="Budget spending breakdown" style="width: 100%; margin-top: 4px; border-collapse: collapse;">
               ${tooltipRows}

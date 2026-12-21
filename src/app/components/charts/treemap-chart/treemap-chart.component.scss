@@ -1,0 +1,11 @@
+.treemap-roam {
+  // Give ECharts both drag and pinch gestures that start inside the treemap.
+  touch-action: none;
+  -webkit-touch-callout: none;
+  user-select: none;
+}
+
+.scroll-button {
+  border-radius: 50%;
+  background-color: color-mix(in srgb, currentColor 8%, transparent);
+}

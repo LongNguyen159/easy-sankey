@@ -24,6 +24,7 @@ export class MonthCalendarComponent {
   protected readonly activeDate = linkedSignal(() =>
     this.dateAdapter.clampDate(this.selected(), this.minDate()),
   );
+  protected readonly year = () => this.dateAdapter.getYearName(this.activeDate());
 
   protected moveYear(offset: number) {
     const date = this.dateAdapter.addCalendarYears(this.activeDate(), offset);

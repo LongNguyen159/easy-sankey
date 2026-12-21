@@ -1,9 +1,14 @@
 # Database API
 
-The live typed contract is `electron/api.ts`. Calls are asynchronous and available
+The shared typed contract is `features/database/operations.ts`. Electron adds desktop commands in `electron/api.ts`. Calls are asynchronous and available
 as `window.electronAPI.database`, or through `DATABASE_CLIENT` in Angular. The
 Electron build bundles the contract into the main/preload code automatically.
 No generated client registry or manually duplicated method interface is needed.
+
+A shared command opts into `POST /api/operation/:name` with `web: 'read'` or
+`web: 'write'` on its definition. The web server uses that classification to
+authorize and validate requests, and Angular uses it to queue writes. Commands
+without a web classification are unavailable over HTTP.
 
 | API | Operations |
 | --- | --- |

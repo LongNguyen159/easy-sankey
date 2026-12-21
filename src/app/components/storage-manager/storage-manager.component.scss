@@ -1,3 +1,22 @@
+@use '@angular/material' as mat;
+
+.finance-timeframe {
+    inline-size: 13rem;
+    font-size: 0.875rem;
+
+    @include mat.form-field-overrides((
+        container-height: 2.75rem,
+        container-vertical-padding: 0.625rem,
+    ));
+    @include mat.select-overrides((trigger-text-size: 0.875rem));
+
+    mat-icon {
+        font-size: 1.125rem;
+        inline-size: 1.125rem;
+        block-size: 1.125rem;
+    }
+}
+
 .finance-summary-position {
     container-type: scroll-state;
 }
@@ -7,10 +26,8 @@
     visibility: hidden;
 }
 
-@media (prefers-reduced-motion: no-preference) {
-    .finance-summary-bar {
-        transition: opacity 180ms ease-out, visibility 180ms;
-    }
+.finance-summary-bar {
+    transition: opacity 180ms ease-out, visibility 180ms;
 }
 
 @container scroll-state(stuck: top) {
@@ -26,4 +43,34 @@
 
 .mat-mdc-select {
     display: flex !important;
+}
+app-storage-manager .finance-compact {
+    --compact-page-min-gutter: 0.625rem;
+    padding-block: 1rem;
+
+    .finance-trend-mode mat-button-toggle-group {
+        max-width: 100%;
+
+        .mat-button-toggle-label-content {
+            padding-inline: clamp(0.35rem, 2vw, 0.75rem);
+            line-height: 2.75rem;
+            font-size: 0.8125rem;
+        }
+    }
+
+    .finance-category-change {
+        color: inherit;
+
+        &[aria-pressed='true'] {
+            background: color-mix(in srgb, currentColor 9%, transparent);
+        }
+
+        .mdc-button__label {
+            width: 100%;
+        }
+    }
+}
+
+.app-navbar-mobile.app-navbar-inline-center .finance-timeframe {
+    inline-size: clamp(9rem, 49vw, 11.5rem);
 }

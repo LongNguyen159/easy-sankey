@@ -1,0 +1,16 @@
+services:
+  web:
+    build: .
+    image: easy-sankey-web
+    env_file: .env
+    ports:
+      - "${WEB_BIND_ADDRESS:-127.0.0.1}:8080:8080"
+    volumes:
+      - writer-state:/writer-state
+    tmpfs:
+      - /tmp:rw,nosuid,nodev,mode=1777,size=256m
+    restart: unless-stopped
+
+volumes:
+  writer-state:
+    name: easy-sankey-writer

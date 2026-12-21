@@ -1,0 +1,19 @@
+@let model = flow();
+<div class="flex flex-wrap justify-end">
+  @if (model.groups.length) {
+    <button mat-button type="button" aria-haspopup="dialog" (click)="openBreakdown()">Browse groups</button>
+  }
+  <button mat-button type="button" (click)="fullChartRequested.emit()">Full Sankey</button>
+</div>
+
+<app-mobile-month-summary [balance]="model.balance" [savings]="month().savings" />
+
+@if (model.links.length) {
+  <div echarts class="overview-flow app-chart-touch-preview" aria-hidden="true"
+       [initOpts]="chartInitOptions" [options]="options()" (chartClick)="selectNode($event)"></div>
+}
+
+@if (!month().rawInput.length) {
+  <p>No entries this month.</p>
+  <button mat-button type="button" (click)="createEntry.emit()">Create entry</button>
+}

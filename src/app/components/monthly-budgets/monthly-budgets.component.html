@@ -1,0 +1,54 @@
+@let budgets = items();
+@let overspending = month().totalBudgetOverspending;
+@let mobileBudgetView = dedicatedView();
+@if (budgets.length) {
+  @let currency = currencyService.getSelectedCurrency();
+  <section aria-label="Budgets" class="monthly-budgets">
+    @if (overspending !== undefined &&
+         (!mobileBudgetView || overspending > 0)) {
+      <p class="budget-overspending text-center text-sm">
+        <span class="opacity-70">Total overspent</span>
+        <strong class="ml-2" data-sensitive-data>{{ overspending | currency: currency }}</strong>
+      </p>
+    }
+    @if (budgets.length >= 3 && !mobileBudgetView) {
+      <app-budget-radar-chart [budgets]="budgets"></app-budget-radar-chart>
+    }
+    <ul class="budget-progress-list">
+      @for (envelope of budgets; track envelope.id) {
+        @let spent = envelope.spent | currency: currency;
+        @let limit = envelope.budget | currency: currency;
+        @let remaining = envelope.budget - envelope.spent;
+        <li class="app-card" [class.budget-under-limit]="remaining > 0" [class.budget-over-limit]="remaining < 0">
+          <div class="budget-progress-header">
+            <span class="budget-progress-name">
+              <span data-sensitive-data>{{ envelope.name }}</span>
+              @if (!envelope.isGlobal) {
+                <small>
+                  @if (!mobileBudgetView) { • }
+                  This month
+                </small>
+              }
+            </span>
+          </div>
+          <div class="budget-progress-detail">
+            <span class="budget-progress-status">
+              @if (remaining < 0) {
+                <span data-sensitive-data>{{ -remaining | currency: currency }}</span> over
+              } @else if (remaining > 0) {
+                <span data-sensitive-data>{{ remaining | currency: currency }}</span> left
+              } @else {
+                On budget
+              }
+            </span>
+            <progress max="1" [value]="remaining <= 0 ? 1 : envelope.spent / envelope.budget"
+              [attr.aria-label]="envelope.name" [attr.aria-valuetext]="spent + ' spent of ' + limit"></progress>
+            <span class="budget-progress-amount text-muted" data-sensitive-data>{{ spent }} / {{ limit }}</span>
+          </div>
+        </li>
+      }
+    </ul>
+  </section>
+} @else {
+  <p class="budget-empty text-center">{{ compact() || month().envelopes?.length ? 'No budget spending this month.' : 'No budgets set for this month.' }}</p>
+}

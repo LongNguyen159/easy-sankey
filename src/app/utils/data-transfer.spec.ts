@@ -18,3 +18,15 @@ describe('envelopes in month clipboard transfers', () => {
     expect(()=>readMonth(exportMonth([{...entries[0],envelopeId:'missing'}],[]))).toThrowError(/Missing envelope/);
   });
 });
+
+describe('duplicate names in month clipboard transfers', () => {
+  it('keeps distinct rows and their exact details for resolution', () => {
+    const entries = [
+      { id: 'food', type: EntryType.Expense, target: 'Food', value: 10.001 },
+      { id: 'copy', type: EntryType.Expense, target: ' food ', value: 10.002, isFixCost: true },
+    ];
+    expect(readMonth(exportMonth(entries, [])).entries).toEqual(entries);
+    expect(() => readMonth(exportMonth([entries[0], { ...entries[1], id: 'food' }], [])))
+      .toThrowError(/Duplicate entry identity/);
+  });
+});

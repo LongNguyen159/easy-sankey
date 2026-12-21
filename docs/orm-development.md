@@ -81,12 +81,12 @@ and destructive changes need an explicit data-preserving SQL migration. Do not u
 `db push`, `migrate reset`, or `migrate dev` against an installed user's database.
 Do not edit a distributed migration; add a new one. The runner rejects checksum
 changes and rolls back a failed migration. The migration runner is
-`electron/migrations.js`; normal CRUD does not use raw SQL.
+`features/database/migrations.js`; normal CRUD does not use raw SQL.
 
 ## Add a CRUD API operation
 
 For the example Group model, add a named service to the `crud` object inside
-`openDatabase` in `electron/database.js`:
+`openDatabase` in `features/database/database.js`:
 
 ```js
 groups: {
@@ -102,7 +102,7 @@ groups: {
 },
 ```
 
-Add `import type { Group } from '../generated/prisma/client'` to `electron/api.ts`, then
+Add `import type { Group } from '../../generated/prisma/client'` to `features/database/operations.ts`, then
 add the API bindings to its `operations` object:
 
 ```ts

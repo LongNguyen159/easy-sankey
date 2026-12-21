@@ -1,4 +1,5 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, computed, CUSTOM_ELEMENTS_SCHEMA, inject, signal } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MAT_DIALOG_DATA, MatDialogConfig, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
@@ -7,16 +8,19 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
 import { MatTooltipModule } from '@angular/material/tooltip';
-import { CATEGORY_COLORS, CATEGORY_ICON_GROUPS, CategoryService } from '../../../services/category.service';
+import { map } from 'rxjs';
+import { CATEGORY_COLORS, CategoryService } from '../../../services/category.service';
 import { ColorService } from '../../../services/color.service';
 import { ExpenseCategoryDetails } from '../../models';
 import { createCategoryIconSearch } from './category-icon-search';
+import { CATEGORY_ICON_GROUPS } from './category-icon-groups';
 
 // cspell:words fastfood horiz icecream
 
 export const CATEGORY_EDITOR_DIALOG_SIZE = {
+  panelClass: 'app-opaque-dialog',
   width: '850px',
-  maxWidth: 'calc(100vw - 24px)',
+  maxWidth: 'calc(100dvw - 24px)',
   maxHeight: '85dvh',
 } satisfies MatDialogConfig;
 
@@ -138,8 +142,12 @@ const findIcons = createCategoryIconSearch(CATEGORY_ICON_GROUPS, iconLabels, ico
 @Component({
   selector: 'app-category-editor-dialog',
   imports: [FormsModule, MatButtonModule, MatDialogModule, MatFormFieldModule, MatIconModule, MatInputModule, MatSelectModule, MatTooltipModule],
+  schemas: [CUSTOM_ELEMENTS_SCHEMA],
   templateUrl: './category-editor-dialog.component.html',
-  styleUrl: './category-editor-dialog.component.scss',
+  styleUrls: [
+    './category-editor-dialog.component.scss',
+    './category-editor-dialog-skeleton.scss',
+  ],
 })
 export class CategoryEditorDialogComponent {
   protected readonly category = inject<ExpenseCategoryDetails | null>(MAT_DIALOG_DATA);
@@ -147,6 +155,7 @@ export class CategoryEditorDialogComponent {
   private readonly categories = inject(CategoryService);
   private readonly theme = inject(ColorService);
 
+  protected readonly iconPickerReady = toSignal(this.dialogRef.afterOpened().pipe(map(() => true)), { initialValue: false });
   protected readonly iconSearch = signal('');
   protected searchIcons(query: string, content: HTMLElement, browser: HTMLElement): void {
     this.iconSearch.set(query);

@@ -18,6 +18,7 @@ describe('recurring budgets', () => {
     TestBed.configureTestingModule({imports:[GlobalEnvelopeManagerComponent], providers:[
       ...fake.providers, DatePipe, {provide:UiService,useValue:{}},
     ]}).overrideProvider(MatDialog, {useValue:{open}});
+    await TestBed.inject(DataService).ready;
     const fixture = TestBed.createComponent(GlobalEnvelopeManagerComponent);
     fixture.detectChanges();
     await fixture.whenStable();

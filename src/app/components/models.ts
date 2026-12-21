@@ -1,4 +1,4 @@
-import categoryDefinitions from '../../../electron/default-categories.json';
+import categoryDefinitions from '../../../features/database/default-categories.json';
 //#region Raw Input
 export interface UserDefinedLink {
     id: string;       // Unique identifier

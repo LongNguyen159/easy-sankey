@@ -5,7 +5,9 @@ import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { testDatabase } from '../../../testing/database';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { DataService } from '../../../services/data.service';
+import { InputListComponent } from '../../input-list/input-list.component';
 import { EntryType } from '../../models';
+import { By } from '@angular/platform-browser';
 
 import { InputListDialogComponent } from './input-list-dialog.component';
 
@@ -31,27 +33,91 @@ describe('InputListDialogComponent', () => {
     expect(component).toBeTruthy();
   });
 
-  it('renders the requested entry highlighted on the first frame and focuses its name', async () => {
+  it('scrolls to the new row only when it is outside the visible editor area', async () => {
     const data = TestBed.inject(DataService);
     await data.ready;
     const month = '2026-03';
     fake.months.set(month, {
       month, lastUpdated: '2026-03-01T00:00:00.000Z', revision: 1,
-      entries: [{ id: 'coffee', type: EntryType.Expense, target: 'Coffee', value: 5 }],
+      entries: Array.from({ length: 16 }, (_, index) => ({
+        id: `expense-${index}`, type: EntryType.Expense, target: `Expense ${index}`, value: 10,
+      })),
+    });
+    await data.selectMonth(month);
+
+    fixture.destroy();
+    fixture = TestBed.createComponent(InputListDialogComponent);
+    const dialog: HTMLElement = fixture.nativeElement;
+    dialog.style.cssText = 'display:block;height:480px;width:1000px';
+    fixture.detectChanges();
+    const editor = fixture.debugElement.query(By.directive(InputListComponent)).componentInstance as InputListComponent;
+    const selectedDate = data.selectedActiveDate;
+    await editor.onMonthChanges({ previousMonth: selectedDate, currentMonth: selectedDate });
+    fixture.detectChanges();
+    const viewport = dialog.querySelector<HTMLElement>('.entry-sections-scroll')!;
+    viewport.scrollTop = viewport.scrollHeight;
+    const previousScrollTop = viewport.scrollTop;
+    expect(previousScrollTop).toBeGreaterThan(0);
+
+    const addEntry = dialog.querySelector<HTMLButtonElement>('.entry-toolbar-container button.app-button-primary')!;
+    addEntry.click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    await new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
+
+    const name = Array.from(viewport.querySelectorAll<HTMLInputElement>('input[data-entry-id]'))
+      .find(input => input.value === '')!;
+    const row = name.closest<HTMLElement>('.entry-editor-row')!;
+    expect(viewport.scrollTop).toBeLessThan(previousScrollTop);
+    expect(row.getBoundingClientRect().top).toBeGreaterThanOrEqual(viewport.getBoundingClientRect().top - 1);
+    expect(row.getBoundingClientRect().top).toBeLessThan(viewport.getBoundingClientRect().bottom);
+    expect(document.activeElement).toBe(name);
+
+    viewport.scrollTop = 0;
+    const scrollBy = spyOn(viewport, 'scrollBy').and.callThrough();
+    addEntry.click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    await new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
+
+    expect(scrollBy).not.toHaveBeenCalled();
+    expect(viewport.scrollTop).toBe(0);
+  });
+
+  it('highlights the requested entry on the first render, then scrolls its row into view without focusing a field', async () => {
+    const data = TestBed.inject(DataService);
+    await data.ready;
+    const month = '2026-03';
+    fake.months.set(month, {
+      month, lastUpdated: '2026-03-01T00:00:00.000Z', revision: 1,
+      entries: [
+        ...Array.from({ length: 16 }, (_, index) => ({
+          id: `expense-${index}`, type: EntryType.Expense, target: `Expense ${index}`, value: 10,
+        })),
+        { id: 'coffee', type: EntryType.Expense, target: 'Coffee', value: 5 },
+      ],
     });
     await data.selectMonth(month);
 
     fixture.destroy();
     TestBed.inject(MAT_DIALOG_DATA).initialEntryId = 'coffee';
     fixture = TestBed.createComponent(InputListDialogComponent);
+    fixture.nativeElement.style.cssText = 'display:block;height:480px;width:1000px';
     fixture.detectChanges();
 
+    const viewport = fixture.nativeElement.querySelector('.entry-sections-scroll') as HTMLElement;
     const input = fixture.nativeElement.querySelector('[data-entry-id="coffee"]') as HTMLInputElement;
     const row = input.closest<HTMLElement>('.entry-editor-row')!;
     expect(row.style.backgroundColor).toContain('color-mix');
+    expect(getComputedStyle(row).borderRadius).toBe('16px');
 
     await fixture.whenStable();
-    expect(document.activeElement).toBe(input);
+    await new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
+    expect(viewport.scrollTop).toBeGreaterThan(0);
+    expect(row.getBoundingClientRect().top).toBeGreaterThanOrEqual(viewport.getBoundingClientRect().top - 1);
+    expect(row.getBoundingClientRect().bottom).toBeLessThanOrEqual(viewport.getBoundingClientRect().bottom + 1);
+    expect(document.activeElement).toBe(row);
+    expect(row.querySelector('.mat-focused')).toBeNull();
   });
 
   it('focuses search with Command+F and consumes Escape only in the search field', async () => {

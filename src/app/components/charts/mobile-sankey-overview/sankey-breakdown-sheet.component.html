@@ -1,0 +1,81 @@
+@let group = sortedGroup();
+@let groups = sortedGroups();
+@let unit = currency.getSelectedCurrency();
+<header class="app-sheet-toolbar">
+  @if (groups && group) {
+    <button mat-icon-button class="app-sheet-dismiss" type="button" (click)="data.selectGroup?.(null)"
+            aria-label="Back to groups">
+      <mat-icon fontSet="material-symbols-outlined">arrow_back</mat-icon>
+    </button>
+  } @else {
+    <button mat-icon-button class="app-sheet-dismiss" type="button" mat-dialog-close aria-label="Close breakdown">
+      <mat-icon fontSet="material-symbols-outlined">close</mat-icon>
+    </button>
+  }
+  <h2 mat-dialog-title><span data-sensitive-data>{{ data.month ? (data.month | date: 'MMMM yyyy') : (group?.label ?? 'Browse groups') }}</span></h2>
+</header>
+<mat-dialog-content class="flow-breakdown">
+  @if (group) {
+    <p class="group-amount" data-sensitive-data>{{ group.amount | currency: unit }}</p>
+    @if (group.description) {
+      <p>{{ group.description }}</p>
+    }
+    @if (group.entries; as rows) {
+      <ng-container *ngTemplateOutlet="entries; context: { $implicit: rows }" />
+    }
+    @let categoryRows = data.month || group.id === 'other-spending';
+    <div [class.category-rows]="categoryRows">
+      @for (child of group.groups; track child.id) {
+        <mat-expansion-panel [class]="categoryRows ? 'category-section' : 'flow-section'" hideToggle>
+          <mat-expansion-panel-header [class]="categoryRows ? 'category-row' : 'flow-row'"
+                                      collapsedHeight="auto" expandedHeight="auto">
+            <span class="row-label" data-sensitive-data>{{ child.label }}</span>
+            <strong data-sensitive-data>{{ child.amount | currency: unit }}</strong>
+          </mat-expansion-panel-header>
+          <ng-container *ngTemplateOutlet="entries; context: {
+            $implicit: child.entries, nested: true, categoryRows
+          }" />
+        </mat-expansion-panel>
+      }
+    </div>
+  } @else if (groups) {
+    <ul class="flow-entries">
+      @for (item of groups; track item.id) {
+        <li>
+          <button matRipple type="button" class="flow-row" (click)="data.selectGroup?.(item.id)">
+            <span data-sensitive-data>{{ item.label }}</span>
+            <strong data-sensitive-data>{{ item.amount | currency: unit }}</strong>
+          </button>
+        </li>
+      }
+    </ul>
+  }
+</mat-dialog-content>
+
+<ng-template #entries let-rows let-nested="nested" let-categoryRows="categoryRows">
+  <ul [class]="categoryRows ? 'category-entries' : 'flow-entries'">
+    @for (row of rows; track row.id) {
+      <li>
+        @let rowClass = categoryRows ? 'category-row' : 'flow-row';
+        @if (data.editEntry; as editEntry) {
+          <button matRipple type="button" [class]="rowClass" (click)="editEntry(row.id)">
+            <ng-container *ngTemplateOutlet="entryContent" />
+          </button>
+        } @else {
+          <div [class]="rowClass">
+            <ng-container *ngTemplateOutlet="entryContent" />
+          </div>
+        }
+        <ng-template #entryContent>
+          <span class="row-label" data-sensitive-data>{{ row.label }}</span>
+          <span class="entry-amount" [class.text-sm]="!categoryRows" [class.font-normal]="nested" [class.font-bold]="!nested"
+                data-sensitive-data>{{ row.amount | currency: unit }}</span>
+        </ng-template>
+      </li>
+    } @empty {
+      @if (data.emptyEntriesMessage) {
+        <li class="category-row">{{ data.emptyEntriesMessage }}</li>
+      }
+    }
+  </ul>
+</ng-template>

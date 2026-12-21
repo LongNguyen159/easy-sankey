@@ -2,6 +2,7 @@ import { Component, effect, inject, Input, OnChanges, SimpleChanges, ChangeDetec
 import { EChartsOption, EChartsType, format, LineSeriesOption } from 'echarts';
 import { NgxEchartsDirective } from 'ngx-echarts';
 import { provideAppEcharts } from '../../../base-components/base-chart/echarts.provider';
+import { ScrollableChartLegendComponent } from '../../../base-components/base-chart/scrollable-chart-legend.component';
 import { BaseChartComponent } from '../../../base-components/base-chart/base-chart.component';
 import { MonthlyTrendChartData } from '../../models';
 import { MONTHS_TO_PREDICT } from '../../../utils/utils';
@@ -10,7 +11,7 @@ import { CurrencyService } from '../../../services/currency.service';
 
 @Component({
     selector: 'app-income-spending-trend',
-    imports: [NgxEchartsDirective],
+    imports: [NgxEchartsDirective, ScrollableChartLegendComponent],
     providers: [
         provideAppEcharts(),
         CurrencyPipe
@@ -34,7 +35,7 @@ export class IncomeSpendingTrendComponent extends BaseChartComponent implements 
   constructor() {
     super()
     effect(() => {
-      this.updateChart();
+      this.updateChart(false);
     })
   }
 
@@ -55,12 +56,12 @@ export class IncomeSpendingTrendComponent extends BaseChartComponent implements 
 
   ngOnChanges(changes: SimpleChanges): void {
     if (changes) {
-      this.updateChart();
+      this.updateChart(!!changes['chartData']);
     }
   }
 
 
-  updateChart() {
+  updateChart(resetSeries = true) {
     const months = this.chartData.map(data => data.month);
     this.xAxisData = months;
     // Extract financial trends
@@ -70,23 +71,26 @@ export class IncomeSpendingTrendComponent extends BaseChartComponent implements 
     /** Clear Series before changing chart type to avoid conflicts.
      *
     */
-    this._clearSeries()
+    if (resetSeries) this._clearSeries();
 
     const finalOptions: EChartsOption = {
       color: this.colorService.isDarkMode() ? this.colorService.chartColorPaletteDark : this.colorService.chartColorPaletteLight,
       tooltip: {
-        ...this.getTooltipStyle(),
+        ...this.getAxisTooltipStyle(),
         trigger: 'axis',
+        confine: this.compact(),
+        enterable: this.compact(),
         axisPointer: {
           type: 'line',
         },
         formatter: (params: any) => {
           if (!params.length) return "";
-          return this.getCustomTooltip(params);
+          return this.withMonthTooltipAction(this.getCustomTooltip(params), params[0].dataIndex);
         },
       },
       legend: {
         type: 'scroll',
+        show: !this.compact(),
         itemGap: 22, // Space between legend items
         width: '80%',
         padding: 12,
@@ -113,6 +117,7 @@ export class IncomeSpendingTrendComponent extends BaseChartComponent implements 
           fontSize: 12,
         },
         formatter: (name: string) => this.categoryService.label(name),
+        ...this.financeLegendPosition(),
         data: [
           {
             name: 'Net Income',
@@ -162,11 +167,7 @@ export class IncomeSpendingTrendComponent extends BaseChartComponent implements 
           },
         },
       },
-      dataZoom: [
-        {
-          type: 'inside',
-        }
-      ],
+      ...this.financePlotOptions(65, false, true),
       series: this._getIncomeGrowthAndExpenseSeries(totalExpenses, totalNetIncome),
     };
 
@@ -174,6 +175,16 @@ export class IncomeSpendingTrendComponent extends BaseChartComponent implements 
   }
 
   getCustomTooltip(params: any): string {
+    if (this.compact()) {
+      const currency = this.currencyService.getSelectedCurrency();
+      const rows = params.filter((item: any) => item.value?.[1] != null).map((item: any) => ({
+        label: this.categoryService.label(item.seriesName),
+        value: this.currencyPipe.transform(item.value[1], currency),
+        marker: item.marker,
+      }));
+      return this.formatAxisReadout(params[0].axisValueLabel, rows);
+    }
+
     // Filter out items with value 0
     const visibleParams = params.filter((item: any) => item.value[1] !== 0);
 

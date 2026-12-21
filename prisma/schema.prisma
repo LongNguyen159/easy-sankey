@@ -25,6 +25,7 @@ model Category {
   colorDark      String? @map("color_dark")
   position       Int
   isEssential    Boolean @default(false) @map("is_essential")
+  pasteOwner     String? @map("paste_owner")
   entries        Entry[]
   templates      FixedCostTemplate[]
   trackingTarget TrackingTarget?

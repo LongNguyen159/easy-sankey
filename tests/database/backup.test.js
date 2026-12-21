@@ -3,7 +3,7 @@ const assert = require("node:assert/strict");
 const { mkdtempSync, rmSync, readdirSync } = require("node:fs");
 const { tmpdir } = require("node:os");
 const { join } = require("node:path");
-const { openDatabase } = require("../../electron/database");
+const { openDatabase } = require("../../features/database/database");
 test("development database starts directly, round-trips backups, and creates no recovery sidecars", async () => {
   const dir = mkdtempSync(join(tmpdir(), "dev-db-"));
   let store;

@@ -1,0 +1,276 @@
+@use '@angular/material' as mat;
+
+// Apply the same control tokens to the touch layout and its detached CDK overlays.
+:is(.app-mobile-layout, .app-touch-sheet, body:has(.app-mobile-layout) .cdk-overlay-container) {
+  --app-touch-target: 2.75rem;
+  --app-mobile-list-row-height: 3.5rem;
+  --app-mobile-list-row-padding-block: 0.875rem;
+
+  :is(button, input, textarea, select, .mat-mdc-select, .mat-mdc-option span, .mat-mdc-menu-item span) {
+    font-family: var(--app-font-family);
+  }
+
+  .mat-mdc-icon-button:not(.app-compact-dialog-dismiss-source) {
+    display: flex !important;
+    flex-direction: row;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .mat-mdc-button-base:not(.mat-mdc-icon-button) {
+    min-block-size: var(--app-touch-target);
+  }
+
+  :is(.mat-mdc-menu-item, .mat-mdc-option) {
+    min-block-size: var(--app-touch-target);
+  }
+
+  :is(.mat-mdc-button-base, .mat-mdc-select):focus-visible {
+    outline: 2px solid var(--mat-sys-primary);
+    outline-offset: -2px;
+  }
+
+  :is(button, a[href], .mat-mdc-select, .mat-mdc-option, mat-expansion-panel-header) {
+    -webkit-tap-highlight-color: transparent;
+  }
+}
+
+@media (display-mode: standalone) {
+  .cdk-global-overlay-wrapper:has(> .app-touch-sheet) {
+    position: fixed;
+    inset: 0;
+    width: auto;
+    height: auto;
+  }
+
+  .cdk-global-overlay-wrapper:has(> .app-touch-sheet) > .cdk-overlay-backdrop,
+  .cdk-overlay-backdrop:has(+ .cdk-global-overlay-wrapper > .app-touch-sheet) {
+    touch-action: none;
+  }
+}
+
+.app-touch-sheet {
+  --app-sheet-bottom-padding: max(1rem, env(safe-area-inset-bottom));
+
+  @include mat.form-field-overrides((
+    filled-container-shape: var(--app-radius-compact),
+    filled-active-indicator-height: 0px,
+    filled-focus-active-indicator-height: 0px,
+    container-height: 3rem,
+    container-vertical-padding: 0.75rem,
+  ));
+  @include mat.icon-button-overrides((
+    state-layer-size: var(--app-touch-target),
+  ));
+
+  // The pane is marked before Material removes its open class.
+  &.app-touch-sheet-closing .mat-mdc-dialog-container:not(.mdc-dialog--open, ._mat-animation-noopable) .mat-mdc-dialog-inner-container {
+    opacity: 1;
+    transition: none;
+
+    @media (prefers-reduced-motion: no-preference) {
+      transform: translateY(100%);
+      transition: transform var(--mat-dialog-transition-duration, 240ms) ease-out;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    &.app-touch-sheet-closing .mat-mdc-dialog-container:not(.mdc-dialog--open, ._mat-animation-noopable) .mat-mdc-dialog-surface {
+      opacity: 0;
+      transition: opacity var(--mat-dialog-transition-duration, 240ms) ease-out;
+    }
+  }
+
+  // An opacity animation on the inner container isolates the surface from the page behind it.
+  .mdc-dialog--open .mat-mdc-dialog-inner-container {
+    transition: none;
+  }
+
+  .mat-mdc-dialog-surface {
+    border-radius: var(--app-radius-large) var(--app-radius-large) 0 0;
+    transform: none;
+  }
+
+  // Keep the focus target at its resting position until Material starts the entrance.
+  .mdc-dialog--open .mat-mdc-dialog-surface {
+    animation: mobile-sheet-fade-in 280ms cubic-bezier(0.2, 0.75, 0.2, 1) backwards;
+
+    @media (prefers-reduced-motion: no-preference) {
+      animation: mobile-sheet-slide-in 300ms var(--mobile-motion-ease) backwards;
+    }
+  }
+
+  mat-dialog-content.app-sheet-keyboard-open {
+    flex: 0 1 var(--app-sheet-scroll-height);
+
+    &::after {
+      content: '';
+      display: block;
+      block-size: var(--app-sheet-keyboard-space, 0px);
+    }
+  }
+
+  .app-sheet-field {
+    background-color: var(--app-field-surface);
+    border-radius: var(--app-radius-compact);
+  }
+
+  .mat-mdc-form-field-focus-overlay {
+    display: none;
+  }
+
+  :is(.mat-mdc-form-field .mat-mdc-text-field-wrapper, .app-sheet-field):focus-within {
+    outline: 2px solid var(--mat-sys-primary);
+    outline-offset: -2px;
+  }
+
+  .mat-mdc-input-element {
+    font-size: 1rem;
+  }
+}
+
+@keyframes mobile-sheet-fade-in {
+  from { opacity: 0; }
+}
+
+@keyframes mobile-sheet-slide-in {
+  from { transform: translateY(100%); }
+}
+
+.app-sheet-toolbar {
+  --app-sheet-toolbar-side: var(--app-touch-target, 2.75rem);
+  display: grid;
+  grid-template-columns: var(--app-sheet-toolbar-side) minmax(0, 1fr) var(--app-sheet-toolbar-side);
+  flex-shrink: 0;
+  gap: 0.375rem;
+  align-items: center;
+  padding: 0.75rem 1rem 0.5rem;
+  text-align: center;
+
+  &:has(> .mat-mdc-unelevated-button) {
+    --app-sheet-toolbar-side: 5.25rem;
+  }
+
+  .mat-mdc-dialog-title {
+    margin: 0;
+    padding: 0;
+    font: 650 1.0625rem/1.3 var(--app-font-family);
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
+
+    &::before {
+      display: none;
+    }
+  }
+
+  .app-sheet-dismiss {
+    justify-self: start;
+    // background: light-dark(rgb(0 0 0 / 8%), rgb(255 255 255 / 24%));
+  }
+
+  > .mat-mdc-unelevated-button {
+    justify-self: end;
+    padding-inline: 0.875rem;
+  }
+}
+
+.app-mobile-entry-list {
+  display: grid;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.app-mobile-list-item {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  grid-template-rows: 1fr;
+  overflow: clip;
+
+  &:not(:last-child)::after {
+    content: '';
+    position: absolute;
+    inset-inline: var(--app-mobile-list-inset, 0.875rem);
+    inset-block-end: 0;
+    block-size: 1px;
+    background: var(--app-list-divider);
+    pointer-events: none;
+    z-index: 3;
+  }
+}
+
+.app-mobile-list-content {
+  min-block-size: 0;
+  min-inline-size: 0;
+}
+
+:is(app-mobile-entry-row, .category-row) :is(.entry-edit, .category-edit) .mdc-button__label {
+  inline-size: 100%;
+}
+
+.cdk-overlay-pane:has(> mat-dialog-container > .app-floating-dialog-close) {
+  --app-dialog-height-limit: 90dvh;
+  --app-floating-dialog-close-size: 3.8rem;
+  --app-floating-dialog-close-gap: 0.625rem;
+  --app-floating-dialog-close-space: calc(var(--app-floating-dialog-close-size) + var(--app-floating-dialog-close-gap));
+  --app-floating-dialog-top-inset: max(var(--app-dialog-vertical-inset, 0px), calc(env(safe-area-inset-top, 0px) + 0.75rem));
+  --app-floating-dialog-bottom-inset: max(var(--app-dialog-vertical-inset, 0px), calc(env(safe-area-inset-bottom, 0px) + 0.75rem));
+  --app-floating-dialog-max-height: calc(
+    100dvh - var(--app-floating-dialog-top-inset) - var(--app-floating-dialog-bottom-inset)
+  );
+  margin-block: var(--app-floating-dialog-top-inset) var(--app-floating-dialog-bottom-inset);
+  max-height: var(--app-floating-dialog-max-height);
+  pointer-events: none;
+
+  > mat-dialog-container {
+    position: relative;
+    pointer-events: auto;
+  }
+
+  .app-compact-dialog-dismiss-source,
+  mat-dialog-actions:has(> .app-compact-dialog-dismiss-source):not(:has(> :not(.app-compact-dialog-dismiss-source))) {
+    display: none;
+  }
+
+  // Give the last item enough room to scroll clear of the floating button.
+  :is(.mat-mdc-dialog-content:not(:has(.entry-sections-scroll)), .entry-sections-scroll) {
+    padding-block-end: calc(var(--app-floating-dialog-close-space) + var(--app-floating-dialog-close-gap));
+    scroll-padding-block-end: calc(var(--app-floating-dialog-close-space) + var(--app-floating-dialog-close-gap));
+  }
+
+  > mat-dialog-container > .app-floating-dialog-close {
+    position: absolute;
+    inset-block-end: var(--app-floating-dialog-close-gap);
+    left: 50%;
+    z-index: 1;
+    transform: translateX(-50%);
+
+    > button.app-glass {
+      --app-glass-pill-opacity: 60%;
+      --app-glass-pill-blur: 10px;
+
+      @include mat.icon-button-overrides((
+        state-layer-size: var(--app-floating-dialog-close-size),
+      ));
+
+      html:not(.dark-theme) & {
+        --app-glass-tint: rgb(255 255 255 / var(--app-glass-pill-opacity));
+        --app-glass-shadow: 0 0 0 1px rgb(0 0 0 / 8%), 0 2px 6px rgb(0 0 0 / 18%);
+      }
+    }
+  }
+
+  > mat-dialog-container:not(._mat-animation-noopable) > .app-floating-dialog-close > button {
+    opacity: 0;
+    transition: opacity var(--mat-dialog-transition-duration, 150ms) ease;
+  }
+
+  > mat-dialog-container.mdc-dialog--open:not(._mat-animation-noopable) > .app-floating-dialog-close > button {
+    opacity: 1;
+
+    @starting-style {
+      opacity: 0;
+    }
+  }
+}

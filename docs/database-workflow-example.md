@@ -12,7 +12,7 @@ prisma/schema.prisma → migration SQL + generated Prisma client
 Angular component/service
   → DATABASE_CLIENT.api.groups.create(...)
   → Electron API validation and IPC
-  → electron/database.js CRUD function
+  → features/database/database.js CRUD function
   → Prisma → SQLite columns and foreign keys
 ```
 
@@ -75,11 +75,11 @@ npx prisma generate
 
 Commit both the schema and migration SQL. Generation updates types and CRUD methods;
 it does not update the running app's database. On its next launch,
-`electron/migrations.js` applies pending committed SQL before Prisma opens that DB.
+`features/database/migrations.js` applies pending committed SQL before Prisma opens that DB.
 
 ## 4. Add database CRUD functions
 
-In `electron/database.js`, inside `openDatabase`, define `groups` before the
+In `features/database/database.js`, inside `openDatabase`, define `groups` before the
 existing `const crud = ...`, then add `groups` to that returned `crud` object:
 
 ```js
@@ -123,10 +123,10 @@ raise a Prisma error; `get` returns `null` when absent.
 
 ## 5. Expose typed operations to the UI
 
-In `electron/api.ts`, add a type-only import:
+In `features/database/operations.ts`, add a type-only import:
 
 ```ts
-import type { Group } from '../generated/prisma/client';
+import type { Group } from '../../generated/prisma/client';
 ```
 
 Add this property to the exported `operations` object, using its existing
@@ -134,21 +134,21 @@ Add this property to the exported `operations` object, using its existing
 
 ```ts
 groups: {
-  list: operation<void, Group[]>(
+  list: databaseOperation<void, Group[]>(
     'groups:list', 'List groups.', none,
     ({state}) => state.crud.groups.list(),
   ),
-  get: operation<{id: string}, Group | null>(
+  get: databaseOperation<{id: string}, Group | null>(
     'groups:get', 'Read a group.', id,
     ({state}, input) => state.crud.groups.get(input),
   ),
-  create: operation<{name: string}, CommandResult<Group>>(
+  create: databaseOperation<{name: string}, CommandResult<Group>>(
     'groups:create', 'Create a group.',
     input => record(input) && typeof input['name'] === 'string'
       && !!input['name'].trim(),
     ({state}, input) => state.crud.groups.create(input),
   ),
-  update: operation<
+  update: databaseOperation<
     {id: string; changes: {name: string}}, CommandResult<Group>
   >(
     'groups:update', 'Rename a group.',
@@ -157,7 +157,7 @@ groups: {
       && !!input['changes']['name'].trim(),
     ({state}, input) => state.crud.groups.update(input),
   ),
-  delete: operation<{id: string}, CommandResult<null>>(
+  delete: databaseOperation<{id: string}, CommandResult<null>>(
     'groups:delete', 'Delete a group.', id,
     ({state}, input) => state.crud.groups.delete(input),
   ),
@@ -169,7 +169,7 @@ Do not add another operation registry or import the Prisma runtime into Angular.
 
 To assign categories to groups, also expose `groupId?: string | null` through the
 existing category DTO in `src/app/components/models.ts`, its input validation and
-the category read/create/update mapping in `electron/database.js`. An update should
+the category read/create/update mapping in `features/database/database.js`. An update should
 write `groupId` only when supplied; explicit `null` clears membership. Prisma checks
 that a non-null group ID exists. Adding a schema field alone does not update these
 existing UI mappings.
@@ -181,7 +181,7 @@ For example, in a component under `src/app/components/group-editor/`:
 ```ts
 import { Component, inject, signal } from '@angular/core';
 import { DATABASE_CLIENT } from '../../data/database';
-import type { Group } from '../../../../generated/prisma/client';
+import type { Group } from '../../../../../generated/prisma/client';
 
 @Component({
   selector: 'app-group-editor',
@@ -225,8 +225,8 @@ error presentation. `database.command` sequences frontend writes; the backend
 
 ## 7. Include the new data in lifecycle operations
 
-Update `electron/database.js` export, restore, initialization and reset behavior,
-and the shared backup validators in `electron/import-export.js`. Add groups and
+Update `features/database/database.js` export, restore, initialization and reset behavior,
+and the shared backup validators in `features/backup/import-export.js`. Add groups and
 category group IDs to the backup format, with compatibility handling for older
 backups. Create groups before category references during restore; clear references
 or delete dependent rows before deleting groups during reset.

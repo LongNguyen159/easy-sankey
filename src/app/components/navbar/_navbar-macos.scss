@@ -22,7 +22,8 @@
         app-region: drag;
     }
 
-    .app-navbar-start {
+    .app-navbar-start,
+    .app-navbar-mobile-start {
         margin-inline-start: var(--navbar-native-controls-width);
     }
 

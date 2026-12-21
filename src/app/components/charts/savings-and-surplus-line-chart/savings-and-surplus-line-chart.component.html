@@ -4,5 +4,19 @@
     [options]="chartOptions"
     [merge]="mergeOptions"
     (chartInit)="onChartInit($event)"
-    style="height: 400px; width: 100%;"
+    [class.app-chart-touch-preview]="compactTouch"
+    (chartLegendSelectChanged)="legendSelection.set($event.selected)"
+    [style.height.px]="compact() ? 356 : 400"
+    class="w-full"
 ></div>
+@if (compact()) {
+    <app-scrollable-chart-legend
+        [options]="mergeOptions"
+        [selection]="legendSelection()"
+        (itemToggled)="toggleLegendItem($event)"
+    />
+}
+
+@if (savingsRateUnavailable) {
+    <p class="text-center text-sm opacity-75" role="status">Savings rate is unavailable for this period.</p>
+}

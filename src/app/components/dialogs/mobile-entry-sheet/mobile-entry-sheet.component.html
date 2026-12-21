@@ -1,0 +1,245 @@
+<form class="entry-form" (ngSubmit)="save()" novalidate>
+  <header class="app-sheet-toolbar">
+    <button mat-icon-button class="app-sheet-dismiss" type="button" [attr.aria-label]="recurring ? 'Close recurring entry' : 'Close entry'"
+      (click)="dismiss()" [disabled]="saving()">
+      <mat-icon fontSet="material-symbols-outlined">close</mat-icon>
+    </button>
+    <div class="entry-heading-size" appAnimateContentHeight>
+      <div class="entry-heading" [class.entry-heading-editable]="original && !editingName()">
+        @if (editingName()) {
+          <div class="entry-name-editor" animate.enter="entry-feedback-enter">
+            <ng-container [ngTemplateOutlet]="nameField" />
+          </div>
+          <button mat-icon-button class="ml-1" type="button" aria-label="Cancel name edit"
+            (click)="cancelNameEdit()" [disabled]="saving()">
+            <mat-icon fontSet="material-symbols-outlined">undo</mat-icon>
+          </button>
+        } @else if (original) {
+          <h2 mat-dialog-title data-sensitive-data animate.enter="entry-feedback-enter">{{ name() || 'Edit entry' }}</h2>
+          <button mat-icon-button type="button" aria-label="Edit entry name" #editNameButton
+            (click)="editName()" [disabled]="saving()">
+            <mat-icon fontSet="material-symbols-outlined">edit</mat-icon>
+          </button>
+        } @else {
+          <div>
+            <h2 mat-dialog-title>{{ recurring ? 'New recurring entry' : 'New entry' }}</h2>
+            @if (!recurring) {
+              <p>{{ monthLabel(month) }}</p>
+            }
+          </div>
+        }
+      </div>
+    </div>
+    <button mat-flat-button class="app-button-primary" type="submit" [disabled]="saving()">
+      {{ saving() ? 'Saving…' : 'Save' }}
+    </button>
+  </header>
+
+  <mat-dialog-content>
+    <fieldset class="entry-fields" [disabled]="saving()">
+      <mat-form-field appearance="fill" subscriptSizing="fixed">
+        <mat-label>Amount</mat-label>
+        <input matInput #amountInput data-mobile-amount data-sensitive-data name="amount" type="text"
+          inputmode="decimal" [attr.enterkeyhint]="original ? 'done' : 'next'" autocomplete="off" required placeholder="0.00"
+          [disabled]="saving()" [ngModel]="amount()" (ngModelChange)="amount.set($event)"
+          (keydown.enter)="advanceFromAmount($event)">
+        <div matSuffix class="flex items-center" role="group" aria-label="Calculator operators">
+          @for (operator of amountOperators; track operator.value) {
+            <button mat-icon-button type="button"
+              [attr.aria-label]="operator.label" [disabled]="saving()"
+              (pointerdown)="$event.preventDefault()" (click)="insertAmountOperator(amountInput, operator.value)">
+              <mat-icon fontSet="material-symbols-outlined">{{ operator.icon }}</mat-icon>
+            </button>
+          }
+        </div>
+        @if (showAmountTotal()) {
+          <mat-hint align="end" data-sensitive-data>= {{ calculatedAmount() | currency: currency.getSelectedCurrency() }}</mat-hint>
+        }
+      </mat-form-field>
+
+      @if (!original) {
+        <ng-container [ngTemplateOutlet]="nameField" />
+        <ng-container [ngTemplateOutlet]="entryTypeField" />
+        <ng-container [ngTemplateOutlet]="categoryField" />
+        <ng-container [ngTemplateOutlet]="budgetField" />
+      } @else {
+        <mat-expansion-panel class="entry-more" [disabled]="saving()">
+          <mat-expansion-panel-header>
+            <mat-panel-title>More details</mat-panel-title>
+          </mat-expansion-panel-header>
+          <div class="entry-details">
+            <ng-container [ngTemplateOutlet]="entryTypeField" />
+            <ng-container [ngTemplateOutlet]="categoryField" />
+            <ng-container [ngTemplateOutlet]="budgetField" />
+          </div>
+        </mat-expansion-panel>
+      }
+      @if (original && !recurring) {
+        <mat-expansion-panel class="entry-more" [disabled]="saving()">
+          <mat-expansion-panel-header>
+            <mat-panel-title>Amount history</mat-panel-title>
+          </mat-expansion-panel-header>
+          <ng-template matExpansionPanelContent>
+            @let history = logs.getLogs(month, original.id) | async;
+            @switch (history?.status) {
+              @case ('loading') {
+                <p class="m-0" role="status">Loading…</p>
+              }
+              @case ('error') {
+                <p class="m-0" role="status">Could not load recent changes.</p>
+                <button mat-button type="button" (click)="logs.retryLogs(month, original.id)">Retry</button>
+              }
+              @case ('loaded') {
+                <ul class="entry-history">
+                  @for (log of history.items; track $index) {
+                    <li>
+                      <span class="entry-history-date" data-sensitive-data>{{ log.timestamp }}</span>
+                      <span data-sensitive-data>{{ log.value }}</span>
+                    </li>
+                  }
+                </ul>
+                @if (!history.items.length) {
+                  <p class="m-0">No changes in the past 30 days.</p>
+                }
+              }
+            }
+          </ng-template>
+        </mat-expansion-panel>
+      }
+    </fieldset>
+    @if (original && !recurring) {
+      <div class="flex flex-row w-full justify-center-safe">
+        <button mat-button type="button" (click)="dismiss('reveal-in-list')" [disabled]="saving()">
+          <mat-icon fontSet="material-symbols-outlined">format_list_bulleted</mat-icon>
+          Reveal in list
+        </button>
+      </div>
+    }
+  </mat-dialog-content>
+  <div class="entry-feedback-size" appAnimateContentHeight>
+    <div class="entry-feedback">
+      @if (error()) {
+        <p role="alert" class="entry-error" animate.enter="entry-feedback-enter">{{ error() }}</p>
+      }
+      @if (error() && (web()?.reviewRequired() || web()?.status()?.conflictSnapshot)) {
+        <button mat-button type="button" (click)="reviewDrive()">Review Drive changes</button>
+      }
+    </div>
+  </div>
+</form>
+
+<ng-template #nameField>
+  <mat-form-field appearance="fill" subscriptSizing="dynamic">
+    <mat-label>Name</mat-label>
+    <input matInput #nameInput data-mobile-name data-sensitive-data name="name" type="text" enterkeyhint="done"
+      autocomplete="off" required [disabled]="saving()" [ngModelOptions]="{ standalone: true }"
+      [ngModel]="name()" (ngModelChange)="name.set($event)" [matAutocomplete]="nameOptions"
+      (input)="suggestNames(nameInput, $event)">
+    <mat-autocomplete #nameOptions="matAutocomplete" (optionSelected)="selectName($event.option.value)">
+      @for (suggestion of nameSuggestions(); track suggestion) {
+        <mat-option [value]="suggestion"><span data-sensitive-data>{{ suggestion }}</span></mat-option>
+      }
+    </mat-autocomplete>
+  </mat-form-field>
+</ng-template>
+
+<ng-template #entryTypeField>
+  @if (typeOptions.length === 1) {
+    <p>Type <strong class="capitalize">{{ type() }}</strong></p>
+  } @else {
+    <div class="entry-choice">
+      <span id="mobile-entry-type">Type</span>
+      <div class="flex items-center gap-2">
+        <mat-button-toggle-group appGlassSwitchBar hideSingleSelectionIndicator class="entry-types"
+          aria-labelledby="mobile-entry-type" [value]="selectedTypeSegment()" [disabled]="saving()"
+          (change)="selectTypeSegment($event.value)">
+          @for (option of primaryTypes; track option) {
+            <mat-button-toggle disableRipple [value]="option">{{ option | titlecase }}</mat-button-toggle>
+          }
+          @if (additionalType(); as option) {
+            <mat-button-toggle disableRipple value="additional">{{ option | titlecase }}</mat-button-toggle>
+          }
+        </mat-button-toggle-group>
+        @if (additionalTypes.length) {
+          <button mat-icon-button type="button" class="shrink-0" aria-label="Entry options"
+            [matMenuTriggerFor]="entryTypeMenu" [disabled]="saving()">
+            <mat-icon fontSet="material-symbols-outlined">more_horiz</mat-icon>
+          </button>
+          <mat-menu #entryTypeMenu="matMenu">
+            @for (option of additionalTypes; track option) {
+              <button mat-menu-item type="button" role="menuitemradio" [attr.aria-checked]="type() === option"
+                (click)="selectType(option)">{{ option | titlecase }}</button>
+            }
+          </mat-menu>
+        }
+      </div>
+    </div>
+  }
+</ng-template>
+
+<ng-template #categoryField>
+  <div class="entry-choice">
+    <span id="mobile-entry-category">Category</span>
+    <mat-select class="entry-select app-sheet-field" aria-labelledby="mobile-entry-category" [disabled]="saving() || !eligible()"
+      [value]="eligible() ? category() : ''" (selectionChange)="category.set($event.value)">
+      <mat-select-trigger>
+        @if (!eligible()) {
+          Unavailable for {{ type() }}
+        } @else if (selectedCategory(); as option) {
+          <span class="entry-category-value">
+            <mat-icon fontSet="material-symbols-outlined" [style.color]="theme.isDarkMode() ? option.colorDark : option.colorLight">{{ option.icon }}</mat-icon>
+            <span data-sensitive-data>{{ option.label }}</span>
+          </span>
+        } @else if (category() && category() === legacyParent()) {
+          {{ category() }} (parent entry)
+        } @else {
+          Uncategorized
+        }
+      </mat-select-trigger>
+      <mat-option value="">{{ eligible() ? 'Uncategorized' : 'Unavailable for ' + type() }}</mat-option>
+      @if (legacyParent(); as parent) {
+        <mat-option [value]="parent">{{ parent }} (parent entry)</mat-option>
+      }
+      @for (option of categories.categories(); track option.value) {
+        <mat-option [value]="option.value">
+          <mat-icon fontSet="material-symbols-outlined" [style.color]="theme.isDarkMode() ? option.colorDark : option.colorLight">{{ option.icon }}</mat-icon>
+          <span data-sensitive-data>{{ option.label }}</span>
+        </mat-option>
+      }
+    </mat-select>
+  </div>
+</ng-template>
+
+<ng-template #budgetField>
+  <div class="entry-choice">
+    <span id="mobile-entry-budget">Budget</span>
+    <mat-select class="entry-select app-sheet-field" #budgetSelect aria-labelledby="mobile-entry-budget" [disabled]="saving() || !eligible()"
+      [value]="eligible() ? budget() : ''" (selectionChange)="selectBudget($event.value, budgetSelect)">
+      <mat-select-trigger>
+        @if (!eligible()) {
+          Unavailable for {{ type() }}
+        } @else if (selectedBudgetName(); as budgetName) {
+          <span data-sensitive-data>{{ budgetName }}</span>
+        } @else {
+          No budget
+        }
+      </mat-select-trigger>
+      <mat-option value="">{{ eligible() ? 'No budget' : 'Unavailable for ' + type() }}</mat-option>
+      @for (section of budgetSections(); track section.label) {
+        <mat-optgroup [label]="section.label">
+          @for (option of section.budgets; track option.id) {
+            <mat-option [value]="option.id">
+              <span class="entry-budget-name" data-sensitive-data>{{ option.name }}</span>
+              <small class="entry-budget-limit" data-sensitive-data>{{ option.budget | currency: currency.getSelectedCurrency() }}</small>
+            </mat-option>
+          }
+        </mat-optgroup>
+      }
+      <mat-divider class="entry-budget-divider" />
+      <mat-option [value]="null">
+        <mat-icon fontSet="material-symbols-outlined">savings</mat-icon>
+        Manage budgets
+      </mat-option>
+    </mat-select>
+  </div>
+</ng-template>

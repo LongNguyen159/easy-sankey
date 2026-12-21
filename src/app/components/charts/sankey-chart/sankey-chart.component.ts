@@ -1,7 +1,8 @@
+import { IonicToggleComponent } from '../../../base-components/ionic-toggle.component';
+import { MatRipple } from '@angular/material/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { fromEvent } from 'rxjs';
-import { MatSlideToggleModule } from '@angular/material/slide-toggle';
-import { Component, DOCUMENT, effect, inject, Input, output, OnChanges, SimpleChanges, ChangeDetectionStrategy } from '@angular/core';
+import { Component, DOCUMENT, effect, inject, input, output, OnChanges, SimpleChanges, ChangeDetectionStrategy, ChangeDetectorRef } from '@angular/core';
 import { EChartsOption, EChartsType, format } from 'echarts';
 import { NgxEchartsDirective } from 'ngx-echarts';
 import { provideAppEcharts } from '../../../base-components/base-chart/echarts.provider';
@@ -17,14 +18,15 @@ import { CurrencyService } from '../../../services/currency.service';
 import { BaseChartComponent } from '../../../base-components/base-chart/base-chart.component';
 import { UiService } from '../../../services/ui.service';
 import { MatIconModule } from '@angular/material/icon';
+import { ScrollableRowComponent } from '../../../base-components/scrollable-row.component';
 import { MatTooltipModule } from '@angular/material/tooltip';
 
 
 @Component({
     selector: 'app-sankey-chart',
-    imports: [MatSlideToggleModule, NgxEchartsDirective, CommonModule, MatChipsModule, MatButtonModule,
+    imports: [MatRipple, IonicToggleComponent, NgxEchartsDirective, CommonModule, MatChipsModule, MatButtonModule,
         MatIconModule,
-        MatTooltipModule
+        MatTooltipModule, ScrollableRowComponent
     ],
     providers: [
         provideAppEcharts(),
@@ -37,25 +39,26 @@ import { MatTooltipModule } from '@angular/material/tooltip';
 export class SankeyChartComponent extends BaseChartComponent implements OnChanges {
 
   /** Chart data input */
-  @Input() sankeyData: SankeyData
-  @Input() entries: readonly UserDefinedLink[] = [];
-  @Input() remainingBalance: string = '-'
-  @Input() savings?: SavingsMetrics;
-  @Input() surplusAfterBudgets?: number;
-  @Input() surplusAtBudgetLimits?: number;
-  @Input() totalBudgetOverspending?: number;
-  @Input() monthInsights: DifferenceItem[] = []
+  readonly sankeyData = input<SankeyData>();
+  readonly entries = input<readonly UserDefinedLink[]>([]);
+  readonly remainingBalance = input<string>('-');
+  readonly savings = input<SavingsMetrics>();
+  readonly surplusAfterBudgets = input<number>();
+  readonly surplusAtBudgetLimits = input<number>();
+  readonly totalBudgetOverspending = input<number>();
+  readonly monthInsights = input<DifferenceItem[]>([]);
 
 
   /** Chart Configs input */
-  @Input() chartHeight: string = '75vh'
-  @Input() orientation: 'horizontal' | 'vertical' = 'horizontal'
-  @Input() showTooltip: boolean = true
-  @Input() allowInteractiveEdit: boolean = true
-  @Input() showInsights: boolean = true
-  @Input() highlightedCategoryId?: string;
-  @Input() highlightedExpenseNames: readonly string[] = [];
-  @Input() highlightedEntryName?: string;
+  readonly showResizeHandle = input(true);
+  readonly chartHeight = input<string>('75dvh');
+  readonly orientation = input<'horizontal' | 'vertical'>('horizontal');
+  readonly showTooltip = input<boolean>(true);
+  readonly allowInteractiveEdit = input<boolean>(true);
+  readonly showInsights = input<boolean>(true);
+  readonly highlightedCategoryId = input<string>();
+  readonly highlightedExpenseNames = input<readonly string[]>([]);
+  readonly highlightedEntryName = input<string>();
   readonly entryClicked = output<string>();
   readonly highlightDismissed = output<void>();
   private focusedNodeNames = new Set<string>();
@@ -70,6 +73,8 @@ export class SankeyChartComponent extends BaseChartComponent implements OnChange
   currencyService = inject(CurrencyService)
   uiService = inject(UiService)
 
+  private readonly changeDetector = inject(ChangeDetectorRef);
+
   sankeyOption: EChartsOption = this.getBaseChartOptions()
   sankeyMerge: EChartsOption = {}
   fitChartHeight = 0;
@@ -79,9 +84,9 @@ export class SankeyChartComponent extends BaseChartComponent implements OnChange
   private readonly nodeGap = 28;
   showEnvelopes = true;
   get displayedData(): SankeyData {
-    const budgetData = this.sankeyData;
-    const entryMissingFromBudget = this.highlightedEntryName
-      && !budgetData?.nodes.some(node => (node.entryName ?? node.name) === this.highlightedEntryName);
+    const budgetData = this.sankeyData();
+    const entryMissingFromBudget = this.highlightedEntryName()
+      && !budgetData?.nodes.some(node => (node.entryName ?? node.name) === this.highlightedEntryName());
     return (!this.showEnvelopes || entryMissingFromBudget ? budgetData?.categoryView : undefined)
       ?? budgetData ?? {nodes: [], links: []};
   }
@@ -161,7 +166,7 @@ export class SankeyChartComponent extends BaseChartComponent implements OnChange
   }
 
   private dismissHighlight(): void {
-    if (this.highlightedEntryName || this.highlightedCategoryId || this.highlightedExpenseNames.length) {
+    if (this.highlightedEntryName() || this.highlightedCategoryId() || this.highlightedExpenseNames().length) {
       this.highlightDismissed.emit();
     }
   }
@@ -193,11 +198,11 @@ export class SankeyChartComponent extends BaseChartComponent implements OnChange
       this.clicksOnHighlightedNodes.add(event);
     }
 
-    if (!this.allowInteractiveEdit) return;
+    if (!this.allowInteractiveEdit()) return;
     const entryName = node.entryName ?? node.name;
     const entry = node.envelopeId || node.categoryId || this.dataService.nonAllowedNames.includes(entryName)
       ? undefined
-      : this.entries.find(item => item.target === entryName);
+      : this.entries().find(item => item.target === entryName);
     if (entry) {
       this.entryClicked.emit(entry.id);
     } else {
@@ -208,6 +213,7 @@ export class SankeyChartComponent extends BaseChartComponent implements OnChange
   getBaseChartOptions(): EChartsOption {
     return {
       animation: true,
+      textStyle: { fontFamily: 'Roboto, sans-serif' },
       tooltip: {
         ...this.getTooltipStyle(),
         trigger: 'item',
@@ -249,7 +255,7 @@ export class SankeyChartComponent extends BaseChartComponent implements OnChange
 
   ngOnChanges(changes: SimpleChanges): void {
     const analysisFocusChanged = changes['highlightedCategoryId'] || changes['highlightedExpenseNames'];
-    if (analysisFocusChanged && (this.highlightedCategoryId || this.highlightedExpenseNames.length)) {
+    if (analysisFocusChanged && (this.highlightedCategoryId() || this.highlightedExpenseNames().length)) {
       this.showEnvelopes = false;
     }
 
@@ -259,6 +265,7 @@ export class SankeyChartComponent extends BaseChartComponent implements OnChange
   }
 
   updateSankeyChart() {
+    this.changeDetector.markForCheck();
     const isDarkMode = this.colorService.isDarkMode();
     const textColor = isDarkMode ? this.colorService.darkTextPrimary : this.colorService.lightTextPrimary;
     const { nodes: displayedNodes, links } = this.displayedData;
@@ -269,7 +276,7 @@ export class SankeyChartComponent extends BaseChartComponent implements OnChange
       targetsBySource.set(source, targets);
     }
 
-    this.fitChartHeight = this.orientation === 'horizontal'
+    this.fitChartHeight = this.orientation() === 'horizontal'
       ? this.getFitChartHeight(displayedNodes, links, targetsBySource)
       : 0;
 
@@ -286,9 +293,9 @@ export class SankeyChartComponent extends BaseChartComponent implements OnChange
       }
     }
 
-    const expenseNames = new Set(this.highlightedExpenseNames);
+    const expenseNames = new Set(this.highlightedExpenseNames());
     const focusedBranches = new Set(displayedNodes
-      .filter(node => (node.categoryId ?? node.name) === this.highlightedCategoryId
+      .filter(node => (node.categoryId ?? node.name) === this.highlightedCategoryId()
         || expenseNames.has(node.entryName ?? node.name))
       .map(node => node.name));
     for (const name of focusedBranches) {
@@ -297,7 +304,7 @@ export class SankeyChartComponent extends BaseChartComponent implements OnChange
       }
     }
     const selectedNodes = new Set(displayedNodes
-      .filter(node => (node.entryName ?? node.name) === this.highlightedEntryName)
+      .filter(node => (node.entryName ?? node.name) === this.highlightedEntryName())
       .map(node => node.name));
     const focusedNodes = new Set(selectedNodes.size ? selectedNodes : focusedBranches);
     const hasFocusedEntries = focusedNodes.size > 0;
@@ -322,6 +329,13 @@ export class SankeyChartComponent extends BaseChartComponent implements OnChange
       return color ? { ...node, itemStyle: { color } } : node;
     });
 
+    const hasLinks = links.length > 0;
+    // ECharts divides by the maximum depth, which is zero for a graph without links.
+    // Use one explicit column and leave room for its labels.
+    const chartNodes = hasLinks ? nodes
+      : nodes.some(node => node.value > 0) ? nodes.map(node => ({ ...node, depth: 1 }))
+      : [];
+
     this.sankeyMerge = {
       ...this.getBaseChartOptions(),
       series: [
@@ -330,15 +344,17 @@ export class SankeyChartComponent extends BaseChartComponent implements OnChange
           type: 'sankey',
           // animationEasing: 'cubicOut',
           animationDuration: 650,
-          data: nodes,
+          data: chartNodes,
+          right: !hasLinks && this.orientation() === 'horizontal' ? '50%' : '20%',
+          bottom: !hasLinks && this.orientation() === 'vertical' ? '50%' : '5%',
           links: hasFocusedEntries
             ? links.map(link => isFocusedLink(link) ? link : { ...link, lineStyle: { opacity: 0.06 } })
             : links,
-          silent: !this.allowInteractiveEdit && hasFocusedEntries,
+          silent: !this.allowInteractiveEdit() && hasFocusedEntries,
           emphasis: { focus: 'adjacency', disabled: hasFocusedEntries },
-          orient: this.orientation,
+          orient: this.orientation(),
           label: {
-            position: this.orientation === 'horizontal' ? 'right' : 'top',
+            position: this.orientation() === 'horizontal' ? 'right' : 'top',
             fontSize: 12,
             color: textColor,
             // Use rich text for formatting

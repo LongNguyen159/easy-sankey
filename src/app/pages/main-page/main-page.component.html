@@ -1,135 +1,104 @@
 <div class="flex flex-col">
-  <app-navbar [showBackButton]="false" [searchPreferredMonth]="entriesOfOneMonth?.month">
-    <app-month-picker (monthSelected)="onMonthChanges($event)" [highlightedMonths]="highlightMonths()"></app-month-picker>
+  <app-navbar [showBackButton]="mobile() && (showSankey() || showBudgets())" backLink="/" backLabel="Back to Home"
+              [searchPreferredMonth]="(!mobile() || (!showSankey() && !showBudgets())) ? entriesOfOneMonth?.month : undefined"
+              [showMobileCenter]="false"
+              [mobileMonthTemplate]="navbarMonthPicker"
+              [mobileMonthPicker]="mobileMonthPickerElement()?.nativeElement">
+    @if (!mobile()) {
+      <app-month-picker (monthSelected)="onMonthChanges($event)" [highlightedMonths]="highlightMonths()"></app-month-picker>
+    }
   </app-navbar>
-  <div class="p-4 pt-0">
-    <div [ngClass]="isVerticalLayout ? 'flex flex-col p-4' : 'grid grid-cols-2 gap-8 p-4'">
-      <!-- CHART SECTION -->
-      <div class="flex flex-col gap-8">
-        <!-- SANKEY CHART -->
-        <section #sankeySection class="scroll-mt-24">
-          <div class="flex flex-row w-full items-center justify-end gap-2">
-            <div class="flex flex-row items-center gap-1">
-              <!-- <div class="text-sm">Vertical View</div>
-              <div>
-                <mat-slide-toggle disableRipple hideIcon [(ngModel)]="isSankeyVertical" color="primary" labelPosition="before"></mat-slide-toggle>
-              </div> -->
-              <button mat-button (click)="isSankeyVertical = !isSankeyVertical">
-                <mat-icon fontSet="material-symbols-outlined">{{ isSankeyVertical ? 'swap_horiz' : 'swap_vert' }}</mat-icon>
-                {{ isSankeyVertical ? 'Horizontal View' : 'Vertical View' }}
-              </button>
-            </div>
-
-            <div class="flex flex-row items-center gap-1">
-              <!-- <div class="text-sm">Show Trends</div>
-              <div>
-                <mat-slide-toggle disableRipple hideIcon matTooltip="Show trends compared to last month" [matTooltipShowDelay]="800" [(ngModel)]="isShowInsights" color="primary" labelPosition="before"></mat-slide-toggle>
-              </div> -->
-
-              <button mat-button (click)="isShowInsights = !isShowInsights">
-                <mat-icon fontSet="material-symbols-outlined">{{ isShowInsights ? 'hide_source' : 'show_chart' }}</mat-icon>
-                {{ isShowInsights ? 'Hide Trends' : 'Show Trends' }}
-              </button>
-            </div>
+  <ng-template #navbarMonthPicker>
+    <app-month-picker (monthSelected)="onMonthChanges($event)" [highlightedMonths]="highlightMonths()" />
+  </ng-template>
+  @if (mobile() && showBudgets()) {
+    <main class="mobile-home mobile-budget-view app-compact-page-padding" animate.enter="mobile-home-enter" (animate.leave)="hideLeavingMobileView($event)">
+      <app-month-picker #mobilePicker class="mobile-month-picker" (monthSelected)="onMonthChanges($event)" [highlightedMonths]="highlightMonths()" />
+      @if (entriesOfOneMonth?.month) {
+        <ng-container [ngTemplateOutlet]="monthlyBudgets" />
+      }
+    </main>
+  } @else if (mobile() && !showSankey()) {
+    <main class="mobile-home mobile-overview app-compact-page-padding" animate.enter="mobile-home-enter" (animate.leave)="hideLeavingMobileView($event)">
+      <app-month-picker #mobilePicker class="mobile-month-picker" (monthSelected)="onMonthChanges($event)" [highlightedMonths]="highlightMonths()" />
+      @if (entriesOfOneMonth?.month ? entriesOfOneMonth : undefined; as month) {
+        @let currency = currencyService.getSelectedCurrency();
+        <app-mobile-month-summary
+          [balance]="dataService.isDemo() ? 0 : (parseCashSurplus(month.remainingBalance) || 0)"
+          [savings]="dataService.isDemo() ? undefined : month.savings" />
+        <section class="mobile-home-section" aria-labelledby="mobile-budget-title">
+          <div class="mobile-section-heading">
+            <h2 id="mobile-budget-title">Budgets</h2>
+            <a mat-icon-button routerLink="/" [queryParams]="{ view: 'budgets' }" aria-label="View budgets">
+              <mat-icon>chevron_right</mat-icon>
+            </a>
           </div>
-          <app-sankey-chart
-            [sankeyData]="entriesOfOneMonth.sankeyData"
-            [entries]="entriesOfOneMonth.rawInput"
-            (entryClicked)="dialogService.openInputListDialog($event)"
-            [remainingBalance]="entriesOfOneMonth.remainingBalance"
-            [savings]="entriesOfOneMonth.savings"
-            [surplusAfterBudgets]="entriesOfOneMonth.surplusAfterBudgets"
-            [surplusAtBudgetLimits]="entriesOfOneMonth.surplusAtBudgetLimits"
-            [totalBudgetOverspending]="entriesOfOneMonth.totalBudgetOverspending"
-            [orientation]="isSankeyVertical ? 'vertical' : 'horizontal'"
-            [showInsights]="isShowInsights"
-            [monthInsights]="monthInsights"
-            [highlightedEntryName]="revealedEntryName()"
-            (highlightDismissed)="dataService.chartEntryReveal.set(null)"
-          ></app-sankey-chart>
-        </section>
-
-        <h2 class="text-2xl font-bold text-center mt-4">Budgets</h2>
-        <button mat-button class="self-center" (click)="manageBudgets()">Manage budgets</button>
-        @let budgets = envelopeBudgets();
-        @if (budgets.length) {
-          @let currency = currencyService.getSelectedCurrency();
-          <section aria-label="Budgets" class="monthly-budgets">
-            @if (entriesOfOneMonth.totalBudgetOverspending !== undefined) {
-              <p class="text-center text-sm">
-                <span class="opacity-70">Total overspent</span>
-                <strong class="ml-2" data-sensitive-data>{{ entriesOfOneMonth.totalBudgetOverspending | currency: currency }}</strong>
-              </p>
-            }
-            @if (budgets.length >= 3) {
-              <app-budget-radar-chart [budgets]="budgets"></app-budget-radar-chart>
-            }
-            <ul class="budget-progress-list">
-              @for (envelope of budgets; track envelope.id) {
-                @let spent = envelope.spent | currency: currency;
-                @let limit = envelope.budget | currency: currency;
-                @let remaining = envelope.budget - envelope.spent;
-                <li [class.budget-under-limit]="remaining > 0" [class.budget-over-limit]="remaining < 0">
-                  <div class="budget-progress-header">
-                    <span class="budget-progress-name">
-                      <span data-sensitive-data>{{ envelope.name }}</span>
-                      @if (!envelope.isGlobal) {
-                        <small>• This month</small>
-                      }
-                    </span>
-                  </div>
-                  <div class="budget-progress-detail">
-                    <span class="budget-progress-status">
-                      @if (remaining < 0) {
-                        <span data-sensitive-data>{{ -remaining | currency: currency }}</span> over
-                      } @else if (remaining > 0) {
-                        <span data-sensitive-data>{{ remaining | currency: currency }}</span> left
-                      } @else {
-                        On budget
-                      }
-                    </span>
-                    <progress max="1" [value]="remaining <= 0 ? 1 : envelope.spent / envelope.budget"
-                      [attr.aria-label]="envelope.name" [attr.aria-valuetext]="spent + ' spent of ' + limit"></progress>
-                    <span class="budget-progress-amount text-neutral-400" data-sensitive-data>{{ spent }} / {{ limit }}</span>
-                  </div>
+          @let budgets = envelopeBudgets();
+          @if (budgets.length) {
+            <ul class="mobile-budget-balances app-card app-list-group">
+              @for (budget of budgets; track budget.id) {
+                @let remaining = budget.budget - budget.spent;
+                <li>
+                  <span data-sensitive-data>{{ budget.name }}</span>
+                  <strong [class.mobile-budget-over]="remaining < 0">
+                    <span data-sensitive-data>{{ (remaining < 0 ? -remaining : remaining) | currency: currency }}</span>&nbsp;<span [class.mobile-budget-unit]="remaining >= 0">{{ remaining < 0 ? 'over' : 'left' }}</span>
+                  </strong>
                 </li>
               }
             </ul>
-          </section>
-        } @else {
-          <p class="text-center">{{ entriesOfOneMonth.envelopes?.length ? 'No budget spending this month.' : 'No budgets set for this month.' }}</p>
-        }
-
-        <mat-divider [ngClass]="colorService.isDarkMode() ? 'border-gray-700!' : 'border-gray-300!'"></mat-divider>
-
-
-        <!-- NETTO CHART -->
-        <section>
-          <app-income-distribution-chart [treeMapData]="treeMapData" [showBreakdown]="true" [regularExpenseTree]="entriesOfOneMonth.regularExpenseTree" [pieChartData]="pieChartDataNetto" [chartTitle]="'Net Income Distribution'"
-            [totalIncome]="totalNetIncome" [totalExpenses]="totalExpenses" [savings]="entriesOfOneMonth.savings"
-          >
-            <button distribution-action mat-button (click)="dialogService.openDidYouKnowDialog()" class="flex items-center">
-              <mat-icon class="mr-1" fontSet="material-symbols-outlined">lightbulb_2</mat-icon>
-              <span>Did You Know?</span>
-            </button>
-
-          </app-income-distribution-chart>
+          } @else {
+            <p class="mobile-budget-summary">No budget spending this month.</p>
+          }
         </section>
 
-
-
-        <mat-divider [ngClass]="colorService.isDarkMode() ? 'border-gray-700!' : 'border-gray-300!'"></mat-divider>
-
-        @if (showGrossIncomePieChart) {
-          <section>
-            <!-- BRUTTO CHART -->
-            <app-income-distribution-chart [treeMapData]="treeMapData" [pieChartData]="pieChartDataBrutto" [chartTitle]="'Total Gross Income Distribution'"
-              [totalIncome]="totalGrossIncome"
-            ></app-income-distribution-chart>
-          </section>
-        }
-
-      </div>
+        <section class="mobile-home-section" aria-labelledby="mobile-entries-title">
+          <div class="mobile-section-heading">
+            <h2 id="mobile-entries-title">Entries</h2>
+            @if (canExpandMobileEntries()) {
+              <button mat-button type="button" [attr.aria-expanded]="showAllMobileEntries()"
+                      (click)="toggleMobileEntries()">
+                {{ showAllMobileEntries() ? 'Show less' : 'See all' }}
+              </button>
+            }
+          </div>
+          @if (dataService.retrieveFixCostsLinks(month.month).length || month.rawInput.some(isRecurringEntry)) {
+            <button mat-button type="button" [disabled]="applyingRecurring()"
+                    (click)="applyMonthlyRecurring(month.month)">
+              <mat-icon fontSet="material-symbols-outlined">event_repeat</mat-icon>
+              {{ month.rawInput.some(isRecurringEntry) ? 'Update Monthly Recurring' : 'Apply Monthly Recurring' }}
+            </button>
+          }
+          <ul appMobileEntryList [entries]="visibleMobileEntries()" [month]="month.month" [currency]="currency"
+            [highlightedId]="mobileEntryHighlightId()" [revealing]="mobileListRevealIndex() !== null"></ul>
+        </section>
+      }
+    </main>
+  } @else if (entriesOfOneMonth) {
+  @if (mobile()) {
+    <div class="mobile-sankey-controls">
+      <app-month-picker #mobilePicker class="mobile-month-picker app-glass" (monthSelected)="onMonthChanges($event)" [highlightedMonths]="highlightMonths()" />
+    </div>
+  }
+  <div class="p-4 app-compact-page-padding">
+    <div [ngClass]="mobile() ? 'flex flex-col' : isVerticalLayout ? 'flex flex-col p-4' : 'grid grid-cols-2 gap-8 p-4'">
+      <app-main-page-single-month [chartData]="entriesOfOneMonth" [highlightedEntryName]="revealedEntryName()"
+        (highlightDismissed)="dataService.chartEntryReveal.set(null)" (entryClicked)="openChartEntry($event)"
+        (createEntry)="mobileEntries.add()" />
     </div>
   </div>
+  }
 </div>
+
+<ng-template #monthlyBudgets>
+  <div class="mobile-budget-heading">
+    <h1>Budgets</h1>
+    <div class="mobile-budget-actions">
+      <button mat-button type="button" aria-label="Manage budgets" (click)="manageBudgets()">Manage</button>
+      <button mat-icon-button type="button" aria-label="Add budget" (click)="manageBudgets(true)">
+        <mat-icon fontSet="material-symbols-outlined">add</mat-icon>
+      </button>
+    </div>
+  </div>
+  <app-monthly-budgets [month]="entriesOfOneMonth" [items]="envelopeBudgets()"
+    [compact]="mobile()" [dedicatedView]="true" />
+</ng-template>

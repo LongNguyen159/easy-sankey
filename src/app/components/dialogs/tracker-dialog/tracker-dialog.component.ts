@@ -1,3 +1,4 @@
+import { CompactDialogCloseDirective } from '../shared/compact-dialog-close.directive';
 
 import { Component, inject, OnInit, ChangeDetectionStrategy } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
@@ -9,7 +10,7 @@ import { takeUntil } from 'rxjs';
 
 @Component({
     selector: 'app-tracker-dialog',
-    imports: [MatDialogModule, MatButtonModule, ProgressCardComponent],
+    imports: [CompactDialogCloseDirective, MatDialogModule, MatButtonModule, ProgressCardComponent],
     templateUrl: './tracker-dialog.component.html',
     changeDetection: ChangeDetectionStrategy.Eager,
     styleUrl: './tracker-dialog.component.scss'

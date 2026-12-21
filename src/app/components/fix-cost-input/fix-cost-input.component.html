@@ -11,180 +11,290 @@
   </div>
 }
 
-<div [formGroup]="linkForm" class="link-form-container" #bottomContent id="bottom-content">
-  <!-- LINKS CONTAINER -->
-  <div>
+<div [formGroup]="linkForm" class="link-form-container" [class.recurring-mobile]="mobile()"
+    #bottomContent id="bottom-content">
+  @if (mobile()) {
+    <header class="recurring-mobile-header">
+      <h1>Monthly Recurring</h1>
+      <button mat-icon-button type="button" class="app-glass recurring-mobile-icon"
+          aria-label="Monthly Recurring options" [matMenuTriggerFor]="menu">
+        <mat-icon fontSet="material-symbols-outlined">more_horiz</mat-icon>
+      </button>
+    </header>
 
-    <div class="app-toolbar sticky top-[var(--recurring-toolbar-top,0px)] z-40 flex flex-wrap items-center gap-2 w-full mb-4 py-2">
-      <h1 class="m-0! text-2xl font-bold">Monthly Recurring</h1>
-      <button mat-icon-button class="flex! flex-row items-center" [matTooltip]="fixCostsInfoTooltip">
-        <mat-icon fontSet="material-symbols-outlined">info</mat-icon>
-      </button>
-      <span class="text-xs text-(--mat-sys-on-surface-variant) ml-2" role="status">{{ saveStatus() }}</span>
-      <app-amount-sort class="ml-auto" [value]="sortOrder" (valueChange)="setSort($event)"></app-amount-sort>
-      <button mat-icon-button type="button" class="shrink-0" aria-label="Monthly Recurring options" [matMenuTriggerFor]="menu">
-        <mat-icon fontSet="material-symbols-outlined">more_vert</mat-icon>
-      </button>
-      <mat-menu #menu="matMenu" xPosition="before">
-        <button mat-menu-item type="button" (click)="toggleCategoryView()">
-          <mat-icon fontSet="material-symbols-outlined">{{ entryView === 'category' ? 'view_list' : 'category' }}</mat-icon>
-          <span>{{ entryView === 'category' ? 'Show as list' : 'Group by category' }}</span>
+    <div class="recurring-mobile-controls">
+      <mat-button-toggle-group appGlassSwitchBar hideSingleSelectionIndicator class="recurring-mobile-segments app-glass-switch-bar-fill"
+          aria-label="Recurring entry type" [value]="section()" (change)="selectMobileSection($event.value)">
+        <mat-button-toggle disableRipple value="fixed">Income &amp; Costs</mat-button-toggle>
+        <mat-button-toggle disableRipple value="investments">Investments</mat-button-toggle>
+      </mat-button-toggle-group>
+
+      @if (reordering()) {
+        <button mat-icon-button type="button" class="app-glass recurring-mobile-icon"
+            aria-label="Done reordering" (click)="reordering.set(false)">
+          <mat-icon fontSet="material-symbols-outlined">done</mat-icon>
         </button>
-      </mat-menu>
-      <button mat-flat-button type="button" class="app-button-primary" (click)="addLink()">
-        <mat-icon fontSet="material-symbols-outlined">add</mat-icon>
-        {{ section() === 'investments' ? 'Add investment' : 'Add income or cost' }}
-      </button>
-    </div>
-    <nav mat-tab-nav-bar [tabPanel]="recurringPanel" aria-label="Monthly Recurring" class="mb-4">
-      <button mat-tab-link type="button" [active]="section() === 'fixed'" (click)="section.set('fixed')">Income &amp; Costs</button>
-      <button mat-tab-link type="button" [active]="section() === 'investments'" (click)="section.set('investments')">Investments</button>
-    </nav>
-    <mat-tab-nav-panel #recurringPanel>
-      @let rows = visibleEntries();
-      @if (section() === 'investments') {
-        <p class="mb-4">Planned monthly contributions <strong class="ml-2 tabular-nums"><span data-sensitive-data>{{ investmentTotal(rows) | currency: currencyService.getSelectedCurrency() }}</span></strong></p>
-      }
-      @if (!rows.length) {
-        <p class="py-12 text-center">
-          @if (section() === 'fixed') {
-            No recurring income or costs yet.
-          } @else {
-            No recurring investments yet.
-          }
-        </p>
-      }
-      @if (entryView === 'category') {
-        @let drafts = draftEntries;
-        @if (drafts.length) {
-          <ng-container *ngTemplateOutlet="entryList; context: { $implicit: drafts }"></ng-container>
-        }
-        @for (group of entryGroups; track group.id) {
-          <section class="entry-category-section">
-            <h3 class="category-section-title">
-              <button type="button" class="category-section-heading" (click)="toggleGroup(group.id)"
-                [attr.aria-expanded]="!collapsedGroups.has(group.id)">
-                @if (group.category; as category) {
-                  <mat-icon fontSet="material-symbols-outlined" [style.color]="colorService.isDarkMode() ? category.colorDark : category.colorLight">{{ category.icon }}</mat-icon>
-                } @else {
-                  <mat-icon fontSet="material-symbols-outlined">label_off</mat-icon>
-                }
-                <span class="category-section-label"><span data-sensitive-data>{{ group.label }}</span></span>
-                <mat-icon class="category-section-chevron" fontSet="material-symbols-outlined">{{ collapsedGroups.has(group.id) ? 'keyboard_arrow_down' : 'keyboard_arrow_up' }}</mat-icon>
-              </button>
-            </h3>
-            @if (!collapsedGroups.has(group.id)) {
-              <ng-container *ngTemplateOutlet="entryList; context: { $implicit: group.rows }"></ng-container>
-            }
-          </section>
-          <mat-divider></mat-divider>
-        }
       } @else {
-        <ng-container *ngTemplateOutlet="entryList; context: { $implicit: rows }"></ng-container>
+        <button mat-icon-button type="button" class="app-glass recurring-mobile-icon recurring-mobile-add"
+            [attr.aria-label]="section() === 'investments' ? 'Add investment' : 'Add income or cost'"
+            aria-haspopup="dialog" [disabled]="saveStatus() === 'Saving…'" (click)="openMobileTemplate()">
+          <mat-icon fontSet="material-symbols-outlined">add</mat-icon>
+        </button>
       }
-    </mat-tab-nav-panel>
-  </div>
+    </div>
 
+    @if (mobileHelpOpen()) {
+      <div class="recurring-mobile-help">
+        <p>Use Apply Monthly Recurring or Update Monthly Recurring under Entries on Home to apply these templates to the selected month.</p>
+        <button mat-icon-button type="button" aria-label="Dismiss help" (click)="mobileHelpOpen.set(false)">
+          <mat-icon fontSet="material-symbols-outlined">close</mat-icon>
+        </button>
+      </div>
+    }
+    @if (reordering()) {
+      <p class="recurring-mobile-reorder-hint">Drag the handles to reorder entries.</p>
+    }
+
+    <ng-container [ngTemplateOutlet]="recurringContent" />
+    <p class="recurring-mobile-status" role="status">{{ templateEditorStatus() }}</p>
+  } @else {
+    <div>
+      <div class="app-toolbar sticky top-[var(--recurring-toolbar-top,0px)] z-40 flex flex-wrap items-center gap-2 w-full mb-4 py-2">
+        <h1 class="m-0! text-2xl font-bold">Monthly Recurring</h1>
+        <button mat-icon-button class="flex! flex-row items-center" [matTooltip]="fixCostsInfoTooltip">
+          <mat-icon fontSet="material-symbols-outlined">info</mat-icon>
+        </button>
+        <span class="text-xs text-(--mat-sys-on-surface-variant) ml-2" role="status">{{ templateEditorStatus() }}</span>
+        <app-amount-sort class="ml-auto" [value]="sortOrder" (valueChange)="setSort($event)"></app-amount-sort>
+        <button mat-icon-button type="button" class="shrink-0" aria-label="Monthly Recurring options" [matMenuTriggerFor]="menu">
+          <mat-icon fontSet="material-symbols-outlined">more_vert</mat-icon>
+        </button>
+        <button mat-flat-button type="button" class="app-button-primary" (click)="addLink()">
+          <mat-icon fontSet="material-symbols-outlined">add</mat-icon>
+          {{ section() === 'investments' ? 'Add investment' : 'Add income or cost' }}
+        </button>
+      </div>
+      <nav mat-tab-nav-bar [tabPanel]="recurringPanel" aria-label="Monthly Recurring" class="mb-4">
+        <button mat-tab-link type="button" [active]="section() === 'fixed'" (click)="section.set('fixed')">Income &amp; Costs</button>
+        <button mat-tab-link type="button" [active]="section() === 'investments'" (click)="section.set('investments')">Investments</button>
+      </nav>
+      <mat-tab-nav-panel #recurringPanel>
+        <ng-container [ngTemplateOutlet]="recurringContent" />
+      </mat-tab-nav-panel>
+    </div>
+  }
 </div>
+
+<mat-menu #menu="matMenu" xPosition="before">
+  <button mat-menu-item type="button" (click)="toggleCategoryView()">
+    <mat-icon fontSet="material-symbols-outlined">{{ entryView === 'category' ? 'view_list' : 'category' }}</mat-icon>
+    <span>{{ entryView === 'category' ? 'Show as list' : 'Group by category' }}</span>
+  </button>
+  @if (mobile()) {
+    <button mat-menu-item type="button" [matMenuTriggerFor]="sortMenu">
+      <mat-icon fontSet="material-symbols-outlined">sort</mat-icon>
+      <span>Sort by amount</span>
+    </button>
+    @if (sortOrder === 'manual' && (reordering() || canReorderMobileSection())) {
+      <button mat-menu-item type="button" (click)="reordering.set(!reordering())">
+        <mat-icon fontSet="material-symbols-outlined">{{ reordering() ? 'done' : 'drag_indicator' }}</mat-icon>
+        <span>{{ reordering() ? 'Done reordering' : 'Reorder entries' }}</span>
+      </button>
+    }
+    <button mat-menu-item type="button" (click)="mobileHelpOpen.set(!mobileHelpOpen())">
+      <mat-icon fontSet="material-symbols-outlined">info</mat-icon>
+      <span>{{ mobileHelpOpen() ? 'Hide help' : 'How to apply recurring entries' }}</span>
+    </button>
+  }
+</mat-menu>
+
+<mat-menu #sortMenu="matMenu">
+  @for (option of sortOptions; track option) {
+    <button mat-menu-item type="button" role="menuitemradio" [attr.aria-checked]="sortOrder === option"
+        (click)="setSort(option)">
+      {{ sortLabels[option] }}
+    </button>
+  }
+</mat-menu>
+
+<ng-template #recurringContent>
+  @let rows = visibleEntries();
+  @if (section() === 'investments') {
+    @let total = investmentTotal(rows) | currency: currencyService.getSelectedCurrency();
+    @if (mobile()) {
+      @if (rows.length) {
+        <dl class="recurring-mobile-total">
+          <dt>Planned monthly contributions</dt>
+          <dd data-sensitive-data>{{ total }}</dd>
+        </dl>
+      }
+    } @else {
+      <p class="mb-4">Planned monthly contributions <strong class="ml-2 tabular-nums"><span data-sensitive-data>{{ total }}</span></strong></p>
+    }
+  }
+  @if (!rows.length) {
+    <p [class]="mobile() ? 'recurring-mobile-empty' : 'py-12 text-center'">
+      @if (section() === 'fixed') {
+        No recurring income or costs yet.
+      } @else {
+        No recurring investments yet.
+      }
+    </p>
+  }
+  @if (entryView === 'category') {
+    @let drafts = draftEntries;
+    @if (drafts.length) {
+      <ng-container *ngTemplateOutlet="entryList; context: { $implicit: drafts }"></ng-container>
+    }
+    @for (group of entryGroups; track group.id) {
+      <section class="entry-category-section">
+        <h3 class="category-section-title">
+          <button matRipple type="button" class="category-section-heading" (click)="toggleGroup(group.id)"
+            [attr.aria-expanded]="!collapsedGroups.has(group.id)">
+            @if (group.category; as category) {
+              <mat-icon fontSet="material-symbols-outlined" [style.color]="colorService.isDarkMode() ? category.colorDark : category.colorLight">{{ category.icon }}</mat-icon>
+            } @else {
+              <mat-icon fontSet="material-symbols-outlined">label_off</mat-icon>
+            }
+            <span class="category-section-label"><span data-sensitive-data>{{ group.label }}</span></span>
+            <mat-icon class="category-section-chevron" fontSet="material-symbols-outlined">{{ collapsedGroups.has(group.id) ? 'keyboard_arrow_down' : 'keyboard_arrow_up' }}</mat-icon>
+          </button>
+        </h3>
+        @if (!collapsedGroups.has(group.id)) {
+          <ng-container *ngTemplateOutlet="entryList; context: { $implicit: group.rows }"></ng-container>
+        }
+      </section>
+      @if (!mobile()) {
+        <mat-divider></mat-divider>
+      }
+    }
+  } @else {
+    <ng-container *ngTemplateOutlet="entryList; context: { $implicit: rows }"></ng-container>
+  }
+</ng-template>
 
 <ng-template #entryList let-rows>
   @let canReorder = sortOrder === 'manual' && rows.length > 1;
-  <div cdkDropList [cdkDropListData]="rows" (cdkDropListDropped)="dropEntries($event)">
-    @for (linkGroup of rows; track linkGroup; let index = $index) {
-      <div [formGroup]="linkGroup" class="link-row entry-editor-row" cdkDrag cdkDragLockAxis="y" [cdkDragDisabled]="!canReorder">
-        <button mat-icon-button type="button" class="entry-reorder-handle" cdkDragHandle
-          [disabled]="!canReorder"
-          [attr.aria-label]="'Reorder ' + (linkGroup.get('target')?.value || 'new amount')"
-          aria-description="Use Up and Down arrow keys to move this entry"
-          (keydown.arrowup)="moveEntryWithKeyboard($event, rows, index, index - 1)"
-          (keydown.arrowdown)="moveEntryWithKeyboard($event, rows, index, index + 1)">
-          <mat-icon fontSet="material-symbols-outlined">drag_indicator</mat-icon>
-        </button>
-        <!-- Target -->
-        <mat-form-field appearance="outline">
-          <mat-label>Name</mat-label>
-          <input #entryName matInput [attr.data-entry-id]="linkGroup.get('id')?.value" formControlName="target" placeholder="Entry name" />
-          @if (linkGroup.get('target')?.hasError('restrictedNodeName')) {
-            <mat-error>
-              This name is not allowed.
-            </mat-error>
-          }
-          @if (linkGroup.get('target')?.hasError('cycle')) {
-            <mat-error>
-              This creates a cycle!
-            </mat-error>
-          }
-          @if (linkGroup.get('target')?.hasError('duplicatedName')) {
-            <mat-error>
-              Duplicated name.
-            </mat-error>
-          }
-          @if (linkGroup.get('target')?.hasError('emptyOrWhitespace')) {
-            <mat-error>
-              Name cannot be empty.
-            </mat-error>
-          }
-        </mat-form-field>
-        <!-- Type (Income, Expense, Tax) -->
-        <mat-form-field appearance="outline">
-          <mat-label>Type</mat-label>
-          @if (section() === 'investments') {
-            <input matInput value="Investment" readonly />
-          } @else {
-            <mat-select formControlName="type" (selectionChange)="checkTaxNodeExists()">
-              @for (type of recurringTypes; track type) {
-                <mat-option [disabled]="type == entryTypes.Tax && taxNodeExists " [value]="type">{{ type | titlecase }}</mat-option>
-              }
-            </mat-select>
-          }
-        </mat-form-field>
-        <!-- Value -->
-        <mat-form-field appearance="outline">
-          <mat-label>Amount</mat-label>
-          <input matInput data-sensitive-data formControlName="value" type="number" placeholder="Value"
-            (focus)="startAmountEdit(linkGroup)" (blur)="finishAmountEdit()" />
-          @if (linkGroup.get('value')?.hasError('min')) {
-            <mat-error>
-              Amount must be greater than or equal 0.
-            </mat-error>
-          }
-        </mat-form-field>
-        <!-- Select with search -->
-        <app-category-select [control]="categoryControl(linkGroup)"
-          (categoryChange)="updateInput()"></app-category-select>
-        @let canAssignBudget = isCashOutflow(linkGroup.get('type')?.value);
-        @let budgetId = linkGroup.get('envelopeId')?.value;
-        @let assignedBudget = budgetName(budgetId);
-        <button mat-icon-button type="button" class="mt-2 shrink-0"
-          [attr.aria-label]="'Actions for ' + (linkGroup.get('target')?.value || 'new amount')"
-          [matTooltip]="assignedBudget || 'Actions'" [matMenuTriggerFor]="entryMenu">
-          <mat-icon fontSet="material-symbols-outlined">{{ assignedBudget ? 'savings' : 'more_vert' }}</mat-icon>
-        </button>
-        <mat-menu #entryMenu="matMenu">
-          <button mat-menu-item type="button" [disabled]="!canAssignBudget" [matMenuTriggerFor]="budgetMenu">
-            <mat-icon fontSet="material-symbols-outlined">savings</mat-icon><span data-sensitive-data>{{ assignedBudget || 'Add to budget' }}</span>
-          </button>
-          @if (canAssignBudget && assignedBudget) {
-            <button mat-menu-item type="button" (click)="setBudget(linkGroup, null)">
-              <mat-icon fontSet="material-symbols-outlined">remove_circle_outline</mat-icon>Remove from budget
+  @if (mobile()) {
+    <ul class="app-mobile-entry-list app-card app-list-group" cdkDropList [cdkDropListData]="rows"
+        [cdkDropListDisabled]="!reordering() || !canReorder || saveStatus() === 'Saving…'" (cdkDropListDropped)="dropEntries($event)">
+      @for (row of rows; track row.get('id')?.value; let index = $index) {
+        @let name = row.get('target')?.value || 'New recurring entry';
+        <li class="app-mobile-list-item" [class.recurring-reorder]="reordering()" cdkDrag cdkDragLockAxis="y"
+            [cdkDragDisabled]="!reordering() || !canReorder || saveStatus() === 'Saving…'">
+          @if (reordering()) {
+            <button mat-icon-button type="button" class="entry-reorder-handle" cdkDragHandle [disabled]="!canReorder"
+                [attr.aria-label]="'Reorder ' + name"
+                aria-description="Use Up and Down arrow keys to move this entry"
+                (keydown.arrowup)="moveEntryWithKeyboard($event, rows, index, index - 1)"
+                (keydown.arrowdown)="moveEntryWithKeyboard($event, rows, index, index + 1)">
+              <mat-icon fontSet="material-symbols-outlined">drag_indicator</mat-icon>
             </button>
           }
-          <button mat-menu-item type="button" class="app-button-warn" (click)="removeEntry(linkGroup)">
-            <mat-icon fontSet="material-symbols-outlined">delete</mat-icon>Delete
+          <app-mobile-entry-row [name]="name" [type]="row.get('type')?.value" [amount]="row.get('value')?.value ?? 0"
+              [currency]="currencyService.getSelectedCurrency()" [disabled]="reordering() || saveStatus() === 'Saving…'"
+              (editRequested)="openMobileTemplate(row)" (deleteRequested)="removeEntry(row)" />
+        </li>
+      }
+    </ul>
+  } @else {
+    <div cdkDropList [cdkDropListData]="rows" (cdkDropListDropped)="dropEntries($event)">
+      @for (linkGroup of rows; track linkGroup; let index = $index) {
+        <div [formGroup]="linkGroup" class="link-row entry-editor-row" cdkDrag cdkDragLockAxis="y" [cdkDragDisabled]="!canReorder">
+          <button mat-icon-button type="button" class="entry-reorder-handle" cdkDragHandle
+            [disabled]="!canReorder"
+            [attr.aria-label]="'Reorder ' + (linkGroup.get('target')?.value || 'new amount')"
+            aria-description="Use Up and Down arrow keys to move this entry"
+            (keydown.arrowup)="moveEntryWithKeyboard($event, rows, index, index - 1)"
+            (keydown.arrowdown)="moveEntryWithKeyboard($event, rows, index, index + 1)">
+            <mat-icon fontSet="material-symbols-outlined">drag_indicator</mat-icon>
           </button>
-        </mat-menu>
-        <mat-menu #budgetMenu="matMenu">
-          @for (budget of globalBudgets(); track budget.id) {
-            <button mat-menu-item type="button" (click)="setBudget(linkGroup, budget.id)"
-              [attr.aria-current]="budgetId === budget.id ? 'true' : null">
-              <mat-icon fontSet="material-symbols-outlined">savings</mat-icon>
-              <span data-sensitive-data>{{ budget.name }}</span>
+          <!-- Target -->
+          <mat-form-field appearance="outline">
+            <mat-label>Name</mat-label>
+            <input #entryName matInput [attr.data-entry-id]="linkGroup.get('id')?.value" formControlName="target" placeholder="Entry name" />
+            @if (linkGroup.get('target')?.hasError('restrictedNodeName')) {
+              <mat-error>
+                This name is not allowed.
+              </mat-error>
+            }
+            @if (linkGroup.get('target')?.hasError('cycle')) {
+              <mat-error>
+                This creates a cycle!
+              </mat-error>
+            }
+            @if (linkGroup.get('target')?.hasError('duplicatedName')) {
+              <mat-error>
+                Duplicated name.
+              </mat-error>
+            }
+            @if (linkGroup.get('target')?.hasError('emptyOrWhitespace')) {
+              <mat-error>
+                Name cannot be empty.
+              </mat-error>
+            }
+          </mat-form-field>
+          <!-- Type (Income, Expense, Tax) -->
+          <mat-form-field appearance="outline">
+            <mat-label>Type</mat-label>
+            @if (section() === 'investments') {
+              <input matInput value="Investment" readonly />
+            } @else {
+              <mat-select formControlName="type" (selectionChange)="checkTaxNodeExists()">
+                @for (type of recurringTypes; track type) {
+                  <mat-option [disabled]="type == entryTypes.Tax && taxNodeExists " [value]="type">{{ type | titlecase }}</mat-option>
+                }
+              </mat-select>
+            }
+          </mat-form-field>
+          <!-- Value -->
+          <mat-form-field appearance="outline">
+            <mat-label>Amount</mat-label>
+            <input matInput data-sensitive-data formControlName="value" type="number" placeholder="Value"
+              (focus)="startAmountEdit(linkGroup)" (blur)="finishAmountEdit()" />
+            @if (linkGroup.get('value')?.hasError('min')) {
+              <mat-error>
+                Amount must be greater than or equal 0.
+              </mat-error>
+            }
+          </mat-form-field>
+          <!-- Select with search -->
+          <app-category-select [control]="categoryControl(linkGroup)"
+            (categoryChange)="updateInput()"></app-category-select>
+          @let canAssignBudget = isCashOutflow(linkGroup.get('type')?.value);
+          @let budgetId = linkGroup.get('envelopeId')?.value;
+          @let assignedBudget = budgetName(budgetId);
+          <button mat-icon-button type="button" class="mt-2 shrink-0"
+            [attr.aria-label]="'Actions for ' + (linkGroup.get('target')?.value || 'new amount')"
+            [matTooltip]="assignedBudget || 'Actions'" [matMenuTriggerFor]="entryMenu">
+            <mat-icon fontSet="material-symbols-outlined">{{ assignedBudget ? 'savings' : 'more_vert' }}</mat-icon>
+          </button>
+          <mat-menu #entryMenu="matMenu">
+            <button mat-menu-item type="button" [disabled]="!canAssignBudget" [matMenuTriggerFor]="budgetMenu">
+              <mat-icon fontSet="material-symbols-outlined">savings</mat-icon><span data-sensitive-data>{{ assignedBudget || 'Add to budget' }}</span>
             </button>
-          } @empty {
-            <button mat-menu-item type="button" disabled>No global budgets</button>
-          }
-        </mat-menu>
-      </div>
-    }
-  </div>
+            @if (canAssignBudget && assignedBudget) {
+              <button mat-menu-item type="button" (click)="setBudget(linkGroup, null)">
+                <mat-icon fontSet="material-symbols-outlined">remove_circle_outline</mat-icon>Remove from budget
+              </button>
+            }
+            <button mat-menu-item type="button" class="app-button-warn" (click)="removeEntry(linkGroup)">
+              <mat-icon fontSet="material-symbols-outlined">delete</mat-icon>Delete
+            </button>
+          </mat-menu>
+          <mat-menu #budgetMenu="matMenu">
+            @for (budget of globalBudgets(); track budget.id) {
+              <button mat-menu-item type="button" (click)="setBudget(linkGroup, budget.id)"
+                [attr.aria-current]="budgetId === budget.id ? 'true' : null">
+                <mat-icon fontSet="material-symbols-outlined">savings</mat-icon>
+                <span data-sensitive-data>{{ budget.name }}</span>
+              </button>
+            } @empty {
+              <button mat-menu-item type="button" disabled>No global budgets</button>
+            }
+          </mat-menu>
+        </div>
+      }
+    </div>
+  }
 </ng-template>

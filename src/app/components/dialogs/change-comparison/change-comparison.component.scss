@@ -1,0 +1,194 @@
+:host {
+  display: block;
+  container-type: inline-size;
+}
+
+.changes-group {
+  border-radius: var(--app-radius);
+  background: var(--app-card-background);
+  overflow: clip;
+
+  summary {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 48px;
+    padding: 12px clamp(1rem, 3dvw, 1.5rem);
+    cursor: pointer;
+    font-weight: 600;
+    list-style: none;
+
+    &::-webkit-details-marker {
+      display: none;
+    }
+
+    &:hover {
+      background: var(--app-surface-container);
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--mat-sys-primary);
+      outline-offset: -2px;
+    }
+  }
+
+  .group-chevron {
+    color: var(--mat-sys-on-surface-variant);
+    transform: rotate(-90deg);
+  }
+
+  &[open] .group-chevron {
+    transform: none;
+  }
+}
+
+.group-count {
+  display: flex;
+  gap: 4px;
+  margin-inline-start: auto;
+  font-variant-numeric: tabular-nums;
+  font-size: 0.75rem;
+
+  span {
+    padding-inline: 6px;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--diff-tone), transparent 88%);
+  }
+}
+
+.comparison-table {
+  width: 100%;
+  min-width: 440px;
+  table-layout: fixed;
+  border-collapse: collapse;
+  text-align: start;
+  font-size: 0.875rem;
+
+  th,
+  td {
+    overflow-wrap: anywhere;
+    padding: 12px clamp(1rem, 3dvw, 1.5rem);
+    vertical-align: top;
+    text-align: start !important;
+    border-top: 1px solid color-mix(in srgb, var(--mat-sys-outline-variant), transparent 45%);
+  }
+
+  thead th {
+    color: var(--mat-sys-on-surface-variant);
+    background: var(--app-surface-container);
+    font-weight: 600;
+  }
+}
+
+.item-month,
+.field-label,
+.absent-copy {
+  color: var(--mat-sys-on-surface-variant);
+  font-weight: 400;
+}
+
+.field-label {
+  font-size: 0.75rem;
+}
+
+.field-value {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  font-weight: 600;
+}
+
+.changed,
+.added,
+.removed {
+  color: var(--diff-tone);
+}
+
+.copy-badge,
+.field-value :is(.changed, .added, .removed) {
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--diff-tone) 18%, transparent);
+}
+
+.copy-badge {
+  display: inline-block;
+  margin-bottom: 4px;
+  padding: 2px 6px;
+  border-radius: 6px;
+  font-weight: 600;
+}
+
+.changed { --diff-tone: light-dark(#155aac, #a5cbff); }
+.added { --diff-tone: light-dark(#17683b, #9be0b0); }
+.removed { --diff-tone: light-dark(#a32a38, #ffafb7); }
+
+.colour-swatch {
+  width: 12px;
+  height: 12px;
+  flex: none;
+  border: 1px solid var(--mat-sys-outline);
+  border-radius: 50%;
+}
+
+@container (width >= 28rem) {
+  :host(.compact) .comparison-table {
+    min-width: 0;
+
+    th,
+    td {
+      padding: 8px;
+    }
+  }
+}
+
+.stacked-copy-label {
+  display: none;
+}
+
+@container (width < 28rem) {
+  .comparison-table {
+    display: block;
+    min-width: 0;
+
+    thead {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+    }
+
+    tbody,
+    tbody tr {
+      display: block;
+    }
+
+    tbody tr {
+      padding: .875rem 1rem;
+      border-top: 1px solid color-mix(in srgb, var(--mat-sys-outline-variant), transparent 45%);
+    }
+
+    tbody tr > :is(th, td) {
+      display: block;
+      padding: 0;
+      border: 0;
+    }
+
+    tbody td {
+      margin-block-start: .75rem;
+    }
+
+    tbody tr > td.absent-addition {
+      display: none;
+    }
+  }
+
+  .stacked-copy-label {
+    display: block;
+    margin-block-end: .25rem;
+    color: var(--mat-sys-on-surface-variant);
+    font-size: .75rem;
+    font-weight: 600;
+  }
+}

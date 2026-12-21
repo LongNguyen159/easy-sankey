@@ -1,7 +1,7 @@
 @use '@angular/material' as mat;
 
 @mixin light-palette {
-    --app-glass-tint: rgb(222 222 222 / var(--app-glass-pill-opacity-light));
+    --app-glass-tint: rgb(222 222 222 / var(--app-glass-pill-opacity));
     --app-glass-sheen: rgb(255 255 255 / 14%);
     --app-glass-shadow:
         inset 0 1px 0 rgb(245 245 245 / 42%),
@@ -11,7 +11,7 @@
 }
 
 @mixin dark-palette {
-    --app-glass-tint: rgb(183 183 183 / var(--app-glass-pill-opacity-dark));
+    --app-glass-tint: rgb(183 183 183 / var(--app-glass-pill-opacity));
     --app-glass-sheen: rgb(255 255 255 / 3%);
     --app-glass-shadow:
         inset 0 1px 0 rgb(255 255 255 / 5%),
@@ -24,7 +24,8 @@
     border-radius: 9999px;
     background-color: $tint;
     background-image: linear-gradient(165deg, var(--app-glass-sheen), transparent 55%);
-    backdrop-filter: blur(var(--app-glass-pill-blur)) saturate(165%);
+    -webkit-backdrop-filter: blur(var(--app-glass-pill-blur)) saturate(var(--app-glass-pill-saturation));
+    backdrop-filter: blur(var(--app-glass-pill-blur)) saturate(var(--app-glass-pill-saturation));
     box-shadow: var(--app-glass-shadow);
 }
 
@@ -33,7 +34,16 @@
     box-shadow: inset 0 1px 0 var(--app-glass-sheen);
 }
 
+@mixin highlight-tint {
+    --app-glass-highlight-tint: rgb(195 195 195 / 32%);
+
+    .dark-theme & {
+        --app-glass-highlight-tint: var(--app-glass-tint);
+    }
+}
+
 .app-glass,
+.app-glass.mat-mdc-icon-button,
 .app-glass-switch-bar {
     @include light-palette;
 
@@ -46,13 +56,28 @@
     min-width: 0;
 }
 
-.mat-button-toggle-group.app-glass-switch-bar {
-    --app-glass-highlight-tint: rgb(195 195 195 / 32%);
+.app-glass-switch-bar {
+    @include highlight-tint;
 
-    .dark-theme & {
-        --app-glass-highlight-tint: var(--app-glass-tint);
+    &[data-glass-highlight]::before {
+        @include switch-highlight;
+
+        content: '';
+        position: absolute;
+        top: 0;
+        left: 0;
+        width: var(--app-glass-highlight-width);
+        height: var(--app-glass-highlight-height);
+        transform: translate(var(--app-glass-highlight-x), var(--app-glass-highlight-y));
+        pointer-events: none;
+
+        @media (prefers-reduced-motion: no-preference) {
+            transition: transform 220ms ease-out, width 220ms ease-out, height 220ms ease-out;
+        }
     }
+}
 
+.mat-button-toggle-group.app-glass-switch-bar {
     display: inline-flex;
     flex-wrap: wrap;
     justify-content: center;
@@ -72,26 +97,10 @@
         selected-state-text-color: var(--mat-sys-on-surface),
     ));
 
-    &[data-glass-highlight]::before {
-        @include switch-highlight;
-
-        content: '';
-        position: absolute;
-        top: 0;
-        left: 0;
-        width: var(--app-glass-highlight-width);
-        height: var(--app-glass-highlight-height);
-        transform: translate(var(--app-glass-highlight-x), var(--app-glass-highlight-y));
-        pointer-events: none;
-
-        @media (prefers-reduced-motion: no-preference) {
-            transition: transform 220ms ease-out, width 220ms ease-out, height 220ms ease-out;
-        }
-    }
-
     &[data-glass-highlight] > mat-button-toggle.mat-button-toggle-checked {
         background: transparent;
         box-shadow: none;
+        -webkit-backdrop-filter: none;
         backdrop-filter: none;
     }
 
@@ -120,66 +129,24 @@
             overflow: hidden;
         }
     }
-}
 
-.mat-mdc-slide-toggle {
-    @include light-palette;
+    &.app-glass-switch-bar-fill {
+        display: flex;
+        flex-wrap: nowrap;
+        inline-size: 100%;
 
-    --app-switch-off: #bfc0c5;
+        > mat-button-toggle {
+            flex: 1 1 0;
+            min-inline-size: 0;
+            inline-size: auto;
 
-    .dark-theme & {
-        @include dark-palette;
-        --app-switch-off: #454549;
-    }
+            .mat-button-toggle-button {
+                inline-size: 100%;
+            }
 
-    --app-switch-on: color-mix(in srgb, var(--mat-sys-primary) 78%, var(--mat-sys-surface));
-    --app-switch-thumb: color-mix(in srgb, white 90%, var(--mat-sys-surface));
-
-    @include mat.slide-toggle-overrides((
-        track-width: 44px,
-        track-height: 24px,
-        track-outline-width: 0,
-        selected-track-outline-width: 0,
-        disabled-unselected-track-outline-width: 0,
-        handle-width: 24px,
-        handle-height: 20px,
-        selected-handle-size: 20px,
-        unselected-handle-size: 20px,
-        pressed-handle-size: 20px,
-        selected-handle-horizontal-margin: 0 2px,
-        unselected-handle-horizontal-margin: 0 2px,
-        selected-pressed-handle-horizontal-margin: 0 2px,
-        unselected-pressed-handle-horizontal-margin: 0 2px,
-        selected-track-color: var(--app-switch-on),
-        selected-hover-track-color: var(--app-switch-on),
-        selected-focus-track-color: var(--app-switch-on),
-        selected-pressed-track-color: var(--app-switch-on),
-        unselected-track-color: var(--app-switch-off),
-        unselected-hover-track-color: var(--app-switch-off),
-        unselected-focus-track-color: var(--app-switch-off),
-        unselected-pressed-track-color: var(--app-switch-off),
-        selected-handle-color: var(--app-switch-thumb),
-        selected-hover-handle-color: var(--app-switch-thumb),
-        selected-focus-handle-color: var(--app-switch-thumb),
-        selected-pressed-handle-color: var(--app-switch-thumb),
-        unselected-handle-color: var(--app-switch-thumb),
-        unselected-hover-handle-color: var(--app-switch-thumb),
-        unselected-focus-handle-color: var(--app-switch-thumb),
-        unselected-pressed-handle-color: var(--app-switch-thumb),
-        handle-elevation-shadow: 0 1px 2px rgb(0 0 0 / 20%),
-    ));
-
-    .mdc-switch__track {
-        box-shadow: var(--app-glass-shadow);
-    }
-
-    .mdc-switch__ripple {
-        display: none;
-    }
-
-    .mdc-switch:focus-visible {
-        border-radius: 9999px;
-        outline: 2px solid var(--mat-sys-primary);
-        outline-offset: 3px;
+            .mat-button-toggle-label-content {
+                padding-inline: 0.375rem;
+            }
+        }
     }
 }

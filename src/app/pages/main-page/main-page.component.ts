@@ -1,40 +1,49 @@
-import { afterNextRender, ChangeDetectionStrategy, Component, computed, effect, ElementRef, inject, Injector, Input, OnChanges, OnInit, SimpleChanges, signal, viewChild, ViewEncapsulation } from '@angular/core';
+import { UiService } from '../../services/ui.service';
+import { afterRenderEffect, AnimationCallbackEvent, ChangeDetectionStrategy, Component, computed, ElementRef, inject, Input, OnChanges, OnInit, SimpleChanges, signal, viewChild, ViewEncapsulation } from '@angular/core';
+import { parseLocaleStringToNumber } from '../../utils/utils';
 import { MatMenuModule } from '@angular/material/menu';
+import { MobileMonthSummaryComponent } from '../../components/mobile-month-summary/mobile-month-summary.component';
 import { MatButtonModule } from '@angular/material/button';
 import { CommonModule } from '@angular/common';
 import { MatIconModule } from '@angular/material/icon';
 import {MatChipsModule} from '@angular/material/chips';
-import { MatDividerModule } from '@angular/material/divider';
 import { DataService } from '../../services/data.service';
-import { DifferenceItem, MonthlyData, SingleMonthData, TreeNode } from '../../components/models';
-import { takeUntil } from 'rxjs';
+import { EntryType, MonthlyData, SingleMonthData, UserDefinedLink } from '../../components/models';
+import { map, takeUntil } from 'rxjs';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { ActivatedRoute, RouterLink } from '@angular/router';
+import { MobileLayoutService } from '../../services/mobile-layout.service';
+import { MobileEntryService } from '../../services/mobile-entry.service';
 import { BasePageComponent } from '../../base-components/base-page/base-page.component';
 import { NavbarComponent } from "../../components/navbar/navbar.component";
-import { ColorService } from '../../services/color.service';
 import { MonthPickerComponent } from "../../components/month-picker/month-picker.component";
 import { onMonthChanges } from '../../utils/data-utils';
-import { IncomeDistributionChartComponent } from '../../components/charts/income-distribution-chart/income-distribution-chart.component';
-import { SankeyChartComponent } from '../../components/charts/sankey-chart/sankey-chart.component';
 import { DialogsService } from '../../services/dialogs.service';
 import { DateChanges } from '../../components/models';
-import { BudgetRadarChartComponent } from "../../components/charts/budget-radar-chart/budget-radar-chart.component";
+import { MonthlyBudgetsComponent, monthlyBudgetItems } from "../../components/monthly-budgets/monthly-budgets.component";
 import { CurrencyService } from "../../services/currency.service";
-import { MatSlideToggleModule } from '@angular/material/slide-toggle';
 import { FormsModule } from '@angular/forms';
-import { MatDialog } from '@angular/material/dialog';
-import { EnvelopeDialogComponent } from '../../components/dialogs/envelope-dialog/envelope-dialog.component';
-import { calculateDifferences, getLastMonth } from '../../utils/utils';
+import { MainPageSingleMonthComponent } from '../main-page-single-month/main-page-single-month.component';
 import { MatTooltipModule } from '@angular/material/tooltip';
+import { MobileEntryListComponent, mostRecentlyEditedEntries } from '../../components/mobile-entry-list/mobile-entry-list.component';
+
+const recentEntryLimit = 3;
+
 @Component({
     selector: 'app-main-page',
-    imports: [SankeyChartComponent, IncomeDistributionChartComponent,
-        MatButtonModule, CommonModule, MatIconModule, MatMenuModule, MatDividerModule,
-        NavbarComponent, MonthPickerComponent,
-        MatChipsModule, BudgetRadarChartComponent,
-        MatSlideToggleModule, FormsModule,
-        MatTooltipModule],
+    imports: [MainPageSingleMonthComponent,
+        MatButtonModule, MobileMonthSummaryComponent, CommonModule, MatIconModule, MatMenuModule,
+        NavbarComponent, MonthPickerComponent, RouterLink,
+        MatChipsModule, MonthlyBudgetsComponent,
+        FormsModule,
+        MatTooltipModule, MobileEntryListComponent],
     templateUrl: './main-page.component.html',
-    styleUrl: './main-page.component.scss',
+    styleUrls: [
+      './main-page.component.scss',
+      './main-page-mobile-overview.scss',
+      './main-page-mobile.scss',
+      './main-page-mobile-budgets.scss',
+    ],
     encapsulation: ViewEncapsulation.None,
     changeDetection: ChangeDetectionStrategy.Eager
 })
@@ -46,15 +55,74 @@ export class MainPageComponent extends BasePageComponent implements OnInit, OnCh
   isVerticalLayout = true;
 
   dataService = inject(DataService)
-  colorService = inject(ColorService)
   dialogService = inject(DialogsService)
 
-  private readonly dialog = inject(MatDialog);
 
+  protected readonly mobile = inject(MobileLayoutService).active;
+  protected readonly mobileMonthPickerElement = viewChild('mobilePicker', { read: ElementRef<HTMLElement> });
+  protected readonly mobileEntries = inject(MobileEntryService);
+  protected readonly selectedView = toSignal(inject(ActivatedRoute).queryParamMap.pipe(
+    map(params => params.get('view')),
+  ), { initialValue: null });
+  protected readonly showSankey = computed(() => this.selectedView() === 'sankey');
+  protected readonly showBudgets = computed(() => this.selectedView() === 'budgets');
+  protected readonly recentEntries = computed(() => {
+    const entries = this.monthData()?.rawInput ?? [];
+    return this.dataService.isDemo() ? [] : mostRecentlyEditedEntries(entries);
+  });
+
+  private readonly ui = inject(UiService);
+  protected readonly applyingRecurring = signal(false);
+  protected readonly isRecurringEntry = (entry: UserDefinedLink) => !!entry.isFixCost;
+
+  protected async applyMonthlyRecurring(month: string): Promise<void> {
+    if (this.applyingRecurring()) return;
+    this.applyingRecurring.set(true);
+    try {
+      await this.dataService.applyMonthlyRecurring(month);
+    } catch (error) {
+      this.ui.showSnackBar(error instanceof Error ? error.message : 'Could not apply recurring amounts', 'Dismiss');
+    } finally {
+      this.applyingRecurring.set(false);
+    }
+  }
+
+  private readonly mobileEntriesExpanded = signal(false);
+  private readonly mobileEntryList = viewChild(MobileEntryListComponent);
+  protected readonly mobileListRevealIndex = computed(() => {
+    const reveal = this.mobileEntries.listReveal();
+    if (!reveal || !this.mobile() || this.showSankey() || this.showBudgets()
+      || this.monthData()?.month !== reveal.month) return null;
+    return this.recentEntries().findIndex(entry => entry.id === reveal.id);
+  });
+  protected readonly showAllMobileEntries = computed(() =>
+    this.mobileEntriesExpanded() || (this.mobileListRevealIndex() ?? -1) >= recentEntryLimit
+  );
+  protected readonly canExpandMobileEntries = computed(() => this.recentEntries().length > recentEntryLimit);
+  protected readonly visibleMobileEntries = computed(() =>
+    this.showAllMobileEntries() ? this.recentEntries() : this.recentEntries().slice(0, recentEntryLimit)
+  );
+
+  protected toggleMobileEntries(): void {
+    this.mobileEntriesExpanded.set(!this.showAllMobileEntries());
+  }
+
+  private readonly highlightedMobileEntry = signal<{ month: string; id: string } | null>(null);
+  protected readonly mobileEntryHighlightId = computed(() => {
+    const highlight = this.highlightedMobileEntry();
+    return highlight?.month === this.monthData()?.month ? highlight?.id : undefined;
+  });
+  protected hideLeavingMobileView(event: AnimationCallbackEvent): void {
+    // Entry-row animations can keep the outgoing view in the DOM during navigation.
+    (event.target as HTMLElement).hidden = true;
+    event.animationComplete();
+  }
+
+  protected readonly entryType = EntryType;
+
+  protected readonly parseCashSurplus = parseLocaleStringToNumber;
   protected readonly currencyService = inject(CurrencyService);
   private readonly monthData = signal<SingleMonthData>(undefined!);
-  private readonly injector = inject(Injector);
-  private readonly sankeySection = viewChild<ElementRef<HTMLElement>>('sankeySection');
   protected readonly revealedEntryName = computed(() => {
     const reveal = this.dataService.chartEntryReveal();
     const data = this.monthData();
@@ -74,31 +142,38 @@ export class MainPageComponent extends BasePageComponent implements OnInit, OnCh
   readonly highlightMonths = signal<string[]>([]);
 
 
-  totalExpenses: number = -1
-  totalGrossIncome: number = -1
-  totalNetIncome: number = -1
-  showGrossIncomePieChart: boolean = false /** Only shown when tax is given and > 0 */
-
-  pieChartDataBrutto: {name: string, value: number}[] = []
-  pieChartDataNetto: {name: string, value: number}[] = []
-
-
-  monthInsights: DifferenceItem[] = []
-
-  treeMapData: TreeNode[] = []
-
-
-  isSankeyVertical: boolean = false
-  isShowInsights: boolean = true
-
-
   constructor() {
     super();
-    effect(() => {
-      if (!this.revealedEntryName()) return;
-      afterNextRender(() => {
-        if (this.revealedEntryName()) this.sankeySection()?.nativeElement.scrollIntoView();
-      }, { injector: this.injector });
+    afterRenderEffect({
+      read: onCleanup => {
+        const reveal = this.mobileEntries.listReveal();
+        const index = this.mobileListRevealIndex();
+        if (!reveal || index === null) return;
+        if (index < 0) {
+          this.mobileEntries.listReveal.set(null);
+          this.ui.showSnackBar('Entry no longer available');
+          return;
+        }
+
+        const element = this.mobileEntryList()?.findRow(reveal.id);
+        if (!element) return;
+
+        // Wait for the browser to lay out the expanded list, including its Ionic rows.
+        const observer = new ResizeObserver(([layout]) => {
+          if (!layout.contentRect.height || !element.isConnected || this.mobileEntries.listReveal() !== reveal) return;
+          observer.disconnect();
+
+          element.scrollIntoView({ behavior: 'instant', block: 'center', inline: 'nearest' });
+          if (index >= recentEntryLimit) this.mobileEntriesExpanded.set(true);
+          this.highlightedMobileEntry.set(reveal);
+          this.mobileEntries.listReveal.set(null);
+          setTimeout(() => {
+            if (this.highlightedMobileEntry() === reveal) this.highlightedMobileEntry.set(null);
+          }, 3000);
+        });
+        observer.observe(element);
+        onCleanup(() => observer.disconnect());
+      },
     });
   }
   ngOnInit(): void {
@@ -119,58 +194,25 @@ export class MainPageComponent extends BasePageComponent implements OnInit, OnCh
 
       this.monthlyData = filteredMonthlyData;
       this.highlightMonths.set(Object.keys(filteredMonthlyData));
-    })
+    });
 
-    this.dataService.getSingleMonthData().pipe(takeUntil(this.componentDestroyed$)).subscribe((data: SingleMonthData) => {
-      if (data && Object.keys(data).length > 0) {
-        this.entriesOfOneMonth = data
-        this.pieChartDataNetto = data.pieData
-        this.totalExpenses = data.totalExpenses
-        this.totalGrossIncome = data.totalGrossIncome
-        this.totalNetIncome = data.totalUsableIncome
-        this.treeMapData = data.treeMapData
-
-
-        this.getMonthInsights(data.month, getLastMonth(data.month))
-
-        if (this.entriesOfOneMonth.totalTax == 0) {
-          this.showGrossIncomePieChart = false
-
-          this.pieChartDataBrutto = this.pieChartDataNetto
-        } else {
-          this.showGrossIncomePieChart = true
-
-          this.pieChartDataBrutto = [
-            ...this.pieChartDataNetto,
-            {name: 'Taxes', value: this.entriesOfOneMonth.totalTax}
-          ]
-          this.totalGrossIncome = this.entriesOfOneMonth.totalGrossIncome
-        }
-      }
-    })
+    this.dataService.getSingleMonthData().pipe(takeUntil(this.componentDestroyed$)).subscribe(data => {
+      if (data && Object.keys(data).length > 0) this.entriesOfOneMonth = data;
+    });
   }
-
-  /** Get insights of current month compared to last month to show the differences in percentages in template */
-  getMonthInsights(currentMonth: string, previousMonth: string = '') {
-    if (!previousMonth || !currentMonth || !this.monthlyData[previousMonth] || !this.monthlyData[currentMonth]) {
-      this.monthInsights = calculateDifferences([], [])
-      return
-    }
-    this.monthInsights = calculateDifferences(this.monthlyData[currentMonth].pieData, this.monthlyData[previousMonth].pieData)
-  }
-
 
   readonly envelopeBudgets = computed(() => {
-    const month = this.monthData();
-    return (month?.envelopes ?? []).map(envelope => ({...envelope,
-      spent: month.sankeyData.nodes.find(node => node.envelopeId === envelope.id)?.spent ?? 0,
-    })).filter(envelope => envelope.spent > 0);
+    return monthlyBudgetItems(this.monthData(), this.mobile() && !this.showSankey());
   });
 
-  protected manageBudgets(): void {
-    const data = this.monthData();
-    if (!data?.month) return;
-    this.dialog.open(EnvelopeDialogComponent, {data, width: '44rem', maxWidth: '95vw'});
+  protected openChartEntry(id: string): void {
+    if (this.mobile()) void this.mobileEntries.edit(this.entriesOfOneMonth.month, id);
+    else this.dialogService.openInputListDialog(id);
+  }
+
+  protected manageBudgets(createEnvelope?: true): void {
+    const month = this.monthData();
+    if (month?.month) this.dialogService.openBudgets(month, this.mobile(), createEnvelope);
   }
 
 
@@ -183,6 +225,7 @@ export class MainPageComponent extends BasePageComponent implements OnInit, OnCh
 
 
   async onMonthChanges(selectedMonth: DateChanges) {
+    this.mobileEntriesExpanded.set(false);
     await onMonthChanges(selectedMonth.currentMonth, this.monthlyData, this.entriesOfOneMonth, this.dataService);
   }
 

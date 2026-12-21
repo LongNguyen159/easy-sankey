@@ -9,7 +9,7 @@ function checkCircularImports() {
   if (config.error) throw new Error(ts.flattenDiagnosticMessageText(config.error.messageText, '\n'));
   const {options} = ts.parseJsonConfigFileContent(config.config, ts.sys, process.cwd());
   const files = ts.sys.readDirectory(process.cwd(), ['.ts'],
-    ['node_modules', 'generated', 'dist', '.electron-tests'], ['src/**/*.ts', 'electron/**/*.ts'])
+    ['node_modules', 'generated', 'dist', '.electron-tests'], ['src/**/*.ts', 'electron/**/*.ts', 'features/**/*.ts'])
     .filter(file => !file.endsWith('.d.ts'));
   const known = new Set(files.map(file => path.resolve(file)));
   const graph = new Map();
@@ -79,6 +79,7 @@ if (!['test', 'check'].includes(mode)) {
 let passed = true;
 if (mode === 'test') {
   passed = run('Database and API tests', require.resolve('./test-database.cjs'));
+  passed = run('Web wrapper tests', require.resolve('./test-web.cjs')) && passed;
   const args = process.argv.slice(3);
   const browserPassed = run('Angular tests', require.resolve('@angular/cli/bin/ng.js'),
     ['test', ...(args.length ? args : ['--watch=false', '--browsers=ChromeHeadless'])]);

@@ -1,76 +1,78 @@
-import { Component, inject, Input, output, OnChanges, signal, SimpleChanges, ChangeDetectionStrategy } from '@angular/core';
-import { SankeyChartComponent } from "../../components/charts/sankey-chart/sankey-chart.component";
-import { IncomeDistributionChartComponent } from "../../components/charts/income-distribution-chart/income-distribution-chart.component";
-import { ColorService } from '../../services/color.service';
-import { MatDividerModule } from '@angular/material/divider';
-import { PieData, SingleMonthData, TreeNode } from '../../components/models';
-import { CommonModule } from '@angular/common';
-import { MatIconModule } from '@angular/material/icon';
+import { NgClass, NgTemplateOutlet } from '@angular/common';
+import { afterRenderEffect, ChangeDetectionStrategy, Component, computed, effect, ElementRef, inject, input, output, signal, viewChild } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
+import { MatDividerModule } from '@angular/material/divider';
+import { MatIconModule } from '@angular/material/icon';
+import { IncomeDistributionChartComponent } from '../../components/charts/income-distribution-chart/income-distribution-chart.component';
+import { MobileSankeyOverviewComponent } from '../../components/charts/mobile-sankey-overview/mobile-sankey-overview.component';
+import { SankeyChartComponent } from '../../components/charts/sankey-chart/sankey-chart.component';
+import type { SingleMonthData } from '../../components/models';
+import { MonthlyBudgetsComponent, monthlyBudgetItems } from '../../components/monthly-budgets/monthly-budgets.component';
+import { ColorService } from '../../services/color.service';
+import { DataService } from '../../services/data.service';
+import { DialogsService } from '../../services/dialogs.service';
+import { MobileLayoutService } from '../../services/mobile-layout.service';
+import { calculateDifferences, getLastMonth } from '../../utils/utils';
 
 @Component({
-    selector: 'app-main-page-single-month',
-    imports: [SankeyChartComponent, IncomeDistributionChartComponent,
-        MatDividerModule, CommonModule,
-        MatIconModule,
-        MatButtonModule
-    ],
-    templateUrl: './main-page-single-month.component.html',
-    changeDetection: ChangeDetectionStrategy.Eager,
-    styleUrl: './main-page-single-month.component.scss'
+  selector: 'app-main-page-single-month',
+  imports: [
+    SankeyChartComponent, MobileSankeyOverviewComponent, IncomeDistributionChartComponent,
+    MonthlyBudgetsComponent, MatDividerModule, MatIconModule, MatButtonModule, NgClass, NgTemplateOutlet,
+  ],
+  templateUrl: './main-page-single-month.component.html',
+  host: { class: 'block min-w-0' },
+  changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class MainPageSingleMonthComponent implements OnChanges {
-  @Input() chartData: SingleMonthData
-  @Input() highlightedCategoryId?: string;
-  @Input() highlightedEntryName?: string;
-  @Input() allowInteractiveEdit = false;
+export class MainPageSingleMonthComponent {
+  readonly chartData = input.required<SingleMonthData>();
+  readonly highlightedCategoryId = input<string>();
+  readonly highlightedEntryName = input<string>();
+  readonly highlightedExpenseNames = input<readonly string[]>([]);
   readonly highlightDismissed = output<void>();
   readonly entryClicked = output<string>();
-  @Input() highlightedExpenseNames: readonly string[] = [];
+  readonly createEntry = output<void>();
 
+  protected readonly compact = inject(MobileLayoutService).active;
+  protected readonly dialogs = inject(DialogsService);
+  protected readonly colorService = inject(ColorService);
   protected readonly isSankeyVertical = signal(false);
+  protected readonly showInsights = signal(true);
+  protected readonly fullSankey = signal(false);
+  protected readonly hasHighlight = computed(() => Boolean(
+    this.highlightedEntryName() || this.highlightedCategoryId() || this.highlightedExpenseNames().length,
+  ));
 
-  colorService = inject(ColorService)
+  private readonly sankeySection = viewChild<ElementRef<HTMLElement>>('sankeySection');
+  private readonly months = toSignal(inject(DataService).getAllMonthsData());
+  protected readonly budgets = computed(() => monthlyBudgetItems(this.chartData()));
+  protected readonly grossDistribution = computed(() => [
+    ...this.chartData().pieData,
+    { name: 'Taxes', value: this.chartData().totalTax },
+  ]);
+  protected readonly monthInsights = computed(() => {
+    const current = this.chartData();
+    const previousMonth = getLastMonth(current.month);
+    const previous = previousMonth ? this.months()?.[previousMonth] : undefined;
+    return current.pieData.length && previous?.pieData.length
+      ? calculateDifferences(current.pieData, previous.pieData)
+      : [];
+  });
 
-
-  totalExpenses: number = -1
-  totalGrossIncome: number = -1
-  totalNetIncome: number = -1
-  showGrossIncomePieChart: boolean = false /** Only shown when tax is given and > 0 */
-
-  pieChartDataBrutto: PieData[] = []
-  pieChartDataNetto: PieData[] = []
-
-  treeMapData: TreeNode[] = []
-
-
-  ngOnChanges(changes: SimpleChanges): void {
-    if (changes && changes['chartData']) {
-      this.populateChartData()
-    }
+  constructor() {
+    effect(() => {
+      if (this.compact() && this.hasHighlight()) this.fullSankey.set(true);
+    });
+    afterRenderEffect({
+      read: () => {
+        if (this.highlightedEntryName()) this.sankeySection()?.nativeElement.scrollIntoView();
+      },
+    });
   }
 
-
-  populateChartData() {
-    this.pieChartDataNetto = this.chartData.pieData
-    this.totalExpenses = this.chartData.totalExpenses
-    this.totalGrossIncome = this.chartData.totalGrossIncome
-    this.totalNetIncome = this.chartData.totalUsableIncome
-    this.treeMapData = this.chartData.treeMapData
-  
-  
-    if (this.chartData.totalTax == 0) {
-      this.showGrossIncomePieChart = false
-
-      this.pieChartDataBrutto = this.pieChartDataNetto
-    } else {
-      this.showGrossIncomePieChart = true
-
-      this.pieChartDataBrutto = [
-        ...this.pieChartDataNetto,
-        {name: 'Taxes', value: this.chartData.totalTax}
-      ]
-      this.totalGrossIncome = this.chartData.totalGrossIncome
-    }
+  protected showOverview(): void {
+    this.highlightDismissed.emit();
+    this.fullSankey.set(false);
   }
 }

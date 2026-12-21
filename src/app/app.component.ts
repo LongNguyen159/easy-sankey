@@ -1,5 +1,7 @@
+import { MatRipple } from '@angular/material/core';
+import { webRuntime } from './data/web-runtime';
 import {SettingsService} from './services/settings.service';
-import { Component, DestroyRef, inject, OnInit, Renderer2, ChangeDetectionStrategy } from '@angular/core';
+import { Component, DestroyRef, effect, inject, OnInit, Renderer2, ChangeDetectionStrategy } from '@angular/core';
 import { Router, RouterModule, RouterOutlet } from '@angular/router';
 import { MatMenuModule } from '@angular/material/menu';
 import { MatIconModule } from '@angular/material/icon';
@@ -11,7 +13,9 @@ import { RoutePath } from './components/models';
 import { SessionStore } from './services/session.service';
 import { MatDialog } from '@angular/material/dialog';
 import { DriveAttentionDialogComponent } from './components/dialogs/drive-attention-dialog/drive-attention-dialog.component';
+import { WebDriveConflictDialogComponent } from './components/dialogs/drive-attention-dialog/web-drive-conflict-dialog.component';
 import { UiService } from './services/ui.service';
+import { MobileLayoutService } from './services/mobile-layout.service';
 
 declare const SHOW_WHATS_NEW: boolean;
 
@@ -19,8 +23,9 @@ declare const SHOW_WHATS_NEW: boolean;
     selector: 'app-root',
     host: {
         '[class.mac-title-bar]': 'usesMacTitleBar',
+        '[class.app-mobile-layout]': 'mobile()',
     },
-    imports: [RouterOutlet, MatMenuModule, MatIconModule, MatButtonModule, RouterModule
+    imports: [MatRipple, RouterOutlet, MatMenuModule, MatIconModule, MatButtonModule, RouterModule
     ],
     templateUrl: './app.component.html',
     changeDetection: ChangeDetectionStrategy.Eager,
@@ -28,10 +33,13 @@ declare const SHOW_WHATS_NEW: boolean;
 })
 export class AppComponent implements OnInit {
   protected readonly usesMacTitleBar = window.electronAPI?.usesMacTitleBar === true;
+  protected readonly mobile = inject(MobileLayoutService).active;
   private readonly preferences = inject(SettingsService);
   private readonly sessionStore = inject(SessionStore);
+  private readonly dialog = inject(MatDialog);
   private readonly uiService = inject(UiService);
   title = 'Easy Sankey';
+  protected readonly web = webRuntime;
   appVersion = ''
   colorService = inject(ColorService)
   dataService = inject(DataService)
@@ -41,16 +49,30 @@ export class AppComponent implements OnInit {
     this.colorService.renderer = renderer;
     /** Retrieve theme from service to apply */
     this.colorService.applyStoredThemeSettings()
+    let shownConflict: string | undefined;
+    effect(() => {
+      const runtime = this.web();
+      const status = runtime?.status();
+      const conflict = status?.writable && status.conflictSnapshot ||
+        (runtime?.reviewRequired() ? 'draft' : undefined);
+      if (conflict && conflict !== shownConflict) this.openWebDriveConflict();
+      shownConflict = conflict;
+    });
+
     const electron = window.electronAPI;
     if (electron?.onDriveNeedsAttention) {
-      const dialog = inject(MatDialog);
       const review = () => {
-        void DriveAttentionDialogComponent.open(dialog).catch(() => {});
+        void DriveAttentionDialogComponent.open(this.dialog).catch(() => {});
       };
       const dispose = electron.onDriveNeedsAttention(review);
       void this.dataService.ready.then(review);
       inject(DestroyRef).onDestroy(dispose);
     }
+  }
+
+  protected openWebDriveConflict() {
+    const runtime = this.web();
+    if (runtime) WebDriveConflictDialogComponent.open(this.dialog, runtime);
   }
 
   async ngOnInit(): Promise<void> {
@@ -71,11 +93,10 @@ export class AppComponent implements OnInit {
           electron.restartApp?.();
         }
       });
-    } else {
-      console.error('Electron object is not available. Ensure preload.js is correctly configured.');
     }
     // Fetch app version from package.json
     this.appVersion = version;
+    if (this.web()) return;
 
     // Check if it's the user's first time
     const isFirstTime = this.preferences.read('firstTime') === null || this.preferences.read('firstTime') === 'true';

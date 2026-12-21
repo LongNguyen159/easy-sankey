@@ -1,0 +1,187 @@
+:host {
+  display: block;
+}
+
+.entry-form {
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100dvh - 0.75rem);
+  padding-block-end: var(--app-sheet-bottom-padding);
+}
+
+.app-sheet-toolbar {
+  grid-template-columns: auto minmax(0, 1fr) auto;
+
+  p {
+    color: var(--mat-sys-on-surface-variant);
+    margin: 0;
+    font-size: 0.8125rem;
+  }
+}
+
+.entry-heading {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: center;
+
+  &:has(.entry-name-editor) {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  &.entry-heading-editable {
+    grid-template-columns: minmax(0, 1fr) auto;
+
+    .mat-mdc-dialog-title {
+      min-inline-size: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+  }
+
+  mat-form-field {
+    inline-size: 100%;
+  }
+}
+
+header button {
+  flex-shrink: 0;
+}
+
+mat-dialog-content {
+  overscroll-behavior: contain;
+  max-height: none;
+  padding: 0.5rem 1rem;
+}
+
+.entry-fields, .entry-details {
+  display: grid;
+  gap: 1.25rem;
+  min-inline-size: 0;
+}
+
+.entry-choice {
+  display: grid;
+  gap: 0.375rem;
+  font-weight: 500;
+}
+
+input[matInput] {
+  font-size: 1rem;
+}
+
+.entry-choice .entry-types {
+  inline-size: 100%;
+  flex-wrap: nowrap;
+
+  mat-button-toggle {
+    flex: 1 1 0;
+    min-inline-size: 0;
+  }
+}
+
+.entry-select {
+  display: flex;
+  align-items: center;
+  min-block-size: 3rem;
+  padding-inline: 0.875rem;
+}
+
+.entry-category-value {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  max-inline-size: 100%;
+  vertical-align: middle;
+
+  mat-icon {
+    flex-shrink: 0;
+  }
+
+  span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+}
+
+.entry-more.mat-expansion-panel {
+  background: transparent;
+  margin-block-start: 0.25rem;
+  padding-block-start: 0.5rem;
+  border-block-start: 1px solid color-mix(in srgb, CanvasText 14%, transparent);
+  border-radius: 0;
+  box-shadow: none;
+
+  mat-expansion-panel-header {
+    padding-inline: 0.5rem;
+    border-radius: var(--app-radius-compact);
+  }
+
+  .entry-details {
+    padding-block-start: 0.75rem;
+  }
+}
+
+.entry-error {
+  color: var(--mat-sys-error);
+  margin: 0;
+}
+
+.entry-history {
+  display: grid;
+  gap: 0.75rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  overflow-wrap: anywhere;
+}
+
+.entry-history-date {
+  display: block;
+  color: var(--mat-sys-on-surface-variant);
+  font-size: 0.8125rem;
+}
+
+.entry-budget-name,
+.entry-budget-limit {
+  display: block;
+}
+
+.entry-budget-limit {
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.entry-heading-size,
+.entry-name-editor {
+  min-inline-size: 0;
+}
+
+.entry-heading-size {
+  overflow: clip;
+}
+
+.entry-feedback-size {
+  flex-shrink: 0;
+  padding-inline: 1rem;
+}
+
+.entry-feedback {
+  display: grid;
+
+  &:not(:empty) {
+    gap: 0.25rem;
+    padding-block: 0.5rem 0.25rem;
+  }
+}
+
+.entry-feedback-enter {
+  animation: entry-feedback-in 200ms var(--mobile-motion-ease) both;
+}
+
+@keyframes entry-feedback-in {
+  from { opacity: 0; }
+}
+
+mat-divider.entry-budget-divider {
+  margin-block: 8px;
+}

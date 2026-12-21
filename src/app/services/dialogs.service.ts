@@ -1,6 +1,8 @@
 import type { MainPageDialogData } from '../components/dialogs/main-page-dialog/main-page-dialog.component';
 import { inject, Injectable } from '@angular/core';
 import { MatDialog } from '@angular/material/dialog';
+import { EnvelopeDialogComponent, type EnvelopeDialogData } from '../components/dialogs/envelope-dialog/envelope-dialog.component';
+import { MobileSheetService } from './mobile-sheet.service';
 import { DidYouKnowDialogComponent } from '../components/dialogs/did-you-know-dialog/did-you-know-dialog.component';
 import { SettingsDialogComponent } from '../components/dialogs/settings-dialog/settings-dialog.component';
 import { InputListDialogComponent, type InputListDialogData, type InputListDialogResult } from '../components/dialogs/input-list-dialog/input-list-dialog.component';
@@ -8,13 +10,14 @@ import { InsightsDialogComponent } from '../components/dialogs/insights-dialog/i
 import { TrackerDialogComponent } from '../components/dialogs/tracker-dialog/tracker-dialog.component';
 import { TrackerSelectorDialogComponent } from '../components/dialogs/tracker-selector-dialog/tracker-selector-dialog.component';
 
-export const largeDialogMaxHeight = 'min(90dvh, calc(100dvh - 2 * var(--app-dialog-vertical-inset, 0px)))';
+export const largeDialogMaxHeight = 'min(var(--app-dialog-height-limit, 90dvh), var(--app-floating-dialog-max-height, calc(100dvh - 2 * max(var(--app-dialog-vertical-inset, 0px), var(--app-compact-dialog-inset, 0px)))))';
 
 @Injectable({
   providedIn: 'root'
 })
 export class DialogsService {
   readonly dialog = inject(MatDialog)
+  private readonly sheets = inject(MobileSheetService);
   constructor() { }
 
 
@@ -28,7 +31,7 @@ export class DialogsService {
     this.dialog.open(SettingsDialogComponent, {
         id: 'settings',
         width: '45rem',
-        maxWidth: '98vw',
+        maxWidth: '98dvw',
         maxHeight: largeDialogMaxHeight,
         data: { section },
         ...(section === 'drive' ? { autoFocus: '#settings-drive' } : {}),
@@ -39,9 +42,9 @@ export class DialogsService {
   openTrackerSelectorDialog() {
     const dialogRef = this.dialog.open(TrackerSelectorDialogComponent, {
       width: '75rem',
-      height: '83vh',
+      height: '83dvh',
       maxHeight: largeDialogMaxHeight,
-      maxWidth: '98vw',
+      maxWidth: '98dvw',
     })
 
     return dialogRef.afterClosed();
@@ -53,16 +56,16 @@ export class DialogsService {
   openTrackerDialog() {
     this.dialog.open(TrackerDialogComponent, {
       width: '75rem',
-      height: '83vh',
+      height: '83dvh',
       maxHeight: largeDialogMaxHeight,
-      maxWidth: '98vw',
+      maxWidth: '98dvw',
     })
   }
 
   openInsightsDialog() {
     this.dialog.open(InsightsDialogComponent, {
       width: '55rem',
-        maxWidth: '70vw',
+        maxWidth: '70dvw',
         height: '35rem',
         maxHeight: largeDialogMaxHeight,
     })
@@ -77,21 +80,27 @@ export class DialogsService {
       data,
       width: '75rem',
       height: '90dvh',
-      maxWidth: 'calc(100vw - 32px)',
+      maxWidth: 'calc(100dvw - 32px)',
       maxHeight: largeDialogMaxHeight,
     });
+  }
+
+  openBudgets(month: Pick<EnvelopeDialogData, 'month' | 'envelopes'>, compact: boolean, createEnvelope?: true) {
+    const data: EnvelopeDialogData = { month: month.month, envelopes: month.envelopes, compact, createEnvelope };
+    if (compact) return this.sheets.open(EnvelopeDialogComponent, { data });
+    return this.dialog.open(EnvelopeDialogComponent, { data, width: '44rem', maxWidth: '95dvw' });
   }
 
   openInputListDialog(entryId?: string, data?: InputListDialogData) {
       return this.dialog.open<InputListDialogComponent, InputListDialogData, InputListDialogResult>(InputListDialogComponent, {
           data: { ...data, initialEntryId: entryId },
           autoFocus: entryId ? false : 'first-tabbable',
-          panelClass: 'app-entry-editor-panel',
+          panelClass: ['app-entry-editor-panel', 'app-opaque-dialog'],
           // exitAnimationDuration: 0,
           width: '75rem',
-          height: '83vh',
+          height: '83dvh',
           maxHeight: largeDialogMaxHeight,
-          maxWidth: '90vw',
+          maxWidth: '90dvw',
           disableClose: false
       });
   }

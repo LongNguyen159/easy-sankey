@@ -1,3 +1,5 @@
+import { CompactDialogCloseDirective } from '../shared/compact-dialog-close.directive';
+import { webRuntime } from '../../../data/web-runtime';
 import { GlassSwitchBarDirective } from '../../../base-components/glass-switch-bar.directive';
 import {DATABASE_CLIENT} from '../../../data/database';
 import { SessionStore } from '../../../services/session.service';
@@ -12,20 +14,21 @@ import { ColorService, Theme } from '../../../services/color.service';
 import { MatMenuModule } from '@angular/material/menu';
 import { MatIconModule } from '@angular/material/icon';
 import { Router, RouterModule } from '@angular/router';
+import { SyncStatusService } from '../../../services/sync-status.service';
 import { UiService } from '../../../services/ui.service';
 import { ConfirmDialogData } from '../confirm-dialog/confirm-dialog.component';
 import { RestartDialogComponent } from '../restart-dialog/restart-dialog.component';
 import { CurrencyService } from '../../../services/currency.service';
 import { RoutePath } from '../../models';
 import { firstValueFrom } from 'rxjs';
-import type { DriveStatus } from '../../../../../electron/api';
+import type { DriveStatus } from '../../../../../features/drive-sync/status';
 import { DriveAttentionDialogComponent } from '../drive-attention-dialog/drive-attention-dialog.component';
 import { readBackup } from '../../../utils/data-transfer';
 
 
 @Component({
     selector: 'app-settings-dialog',
-    imports: [MatButtonModule, MatDialogModule, MatButtonToggleModule, GlassSwitchBarDirective, MatSelectModule,
+    imports: [CompactDialogCloseDirective, MatButtonModule, MatDialogModule, MatButtonToggleModule, GlassSwitchBarDirective, MatSelectModule,
         CommonModule, MatIconModule, MatMenuModule,
         RouterModule
     ],
@@ -55,11 +58,59 @@ export class SettingsDialogComponent implements OnInit{
   selectedCurrency = ''
   availableCurrencies: string[] = ['USD', 'EUR', 'VND'];
   importing = false;
+  readonly web = webRuntime();
+  protected readonly webSyncStatus = inject(SyncStatusService).indicator;
+  protected readonly webSyncing = signal(false);
+  protected readonly signingOut = signal(false);
+
+  protected async syncWebNow(): Promise<void> {
+    const runtime = this.web;
+    if (!runtime || this.webSyncing() || this.signingOut()) return;
+
+    this.webSyncing.set(true);
+    try {
+      await runtime.syncNow();
+    } finally {
+      this.webSyncing.set(false);
+    }
+  }
+
+  protected async confirmSignOut(): Promise<void> {
+    const runtime = this.web;
+    if (!runtime || this.signingOut()) return;
+
+    this.signingOut.set(true);
+    try {
+      const hasDrafts = runtime.hasDrafts();
+      const confirmed = await firstValueFrom(this.uiService.openConfirmDialog({
+        title: 'Sign out?',
+        message: hasDrafts
+          ? 'This will discard unsaved editor drafts in this browser. You can stay signed in to save or retry.'
+          : 'You can sign back in to access your data.',
+        confirmLabel: hasDrafts ? 'Discard drafts and sign out' : 'Sign out',
+        confirmColor: 'warn',
+        cancelLabel: hasDrafts ? 'Stay signed in' : 'Cancel',
+      }, 'min(26rem, calc(100dvw - 2rem))', 'auto'));
+
+      if (confirmed) await runtime.signOut(hasDrafts);
+    } catch (error) {
+      this.uiService.showSnackBar(error instanceof Error ? error.message : 'Could not sign out.');
+    } finally {
+      this.signingOut.set(false);
+    }
+  }
+
+  readonly recoveryError = signal('');
+  async downloadRecovery(id: string) {
+    this.recoveryError.set('');
+    try { await this.web?.downloadRecovery(id); }
+    catch (error) { this.recoveryError.set((error as Error).message); }
+  }
   readonly drive = window.electronAPI?.database?.drive;
   readonly driveStatus = signal<DriveStatus | undefined>(undefined);
   readonly driveBusy = signal(false);
   private readonly destroyRef = inject(DestroyRef);
-  private readonly data = inject<{ section?: 'drive' }>(MAT_DIALOG_DATA, { optional: true });
+  protected readonly data = inject<{ section?: 'drive' }>(MAT_DIALOG_DATA, { optional: true });
   private readonly driveSection = viewChild('driveSection', { read: ElementRef<HTMLElement> });
 
   private async refreshDriveStatus(): Promise<void> {
@@ -82,7 +133,7 @@ export class SettingsDialogComponent implements OnInit{
           message: 'This device will stop syncing. Its data and the Drive backup will still be available.',
           confirmLabel: 'Disconnect',
           cancelLabel: 'Cancel',
-        }, 'min(30rem, 90vw)', 'auto'));
+        }, 'min(30rem, 90dvw)', 'auto'));
         if (confirmed) await this.drive.disconnect();
       } else if (action === 'export' && id) {
         await this.drive.export({ id });
@@ -98,6 +149,7 @@ export class SettingsDialogComponent implements OnInit{
   }
 
   ngOnInit(): void {
+    void this.web?.loadRecoveryBackups().catch(error => this.recoveryError.set(error.message));
     if (this.data?.section === 'drive') {
       this.dialogRef.afterOpened().pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => {
         this.driveSection()?.nativeElement.scrollIntoView({ block: 'start', inline: 'nearest' });
@@ -183,7 +235,7 @@ export class SettingsDialogComponent implements OnInit{
         confirmLabel: 'Replace all data',
         confirmColor: 'warn',
         cancelLabel: 'Cancel'
-      }, 'min(30rem, 90vw)', 'auto'));
+      }, 'min(30rem, 90dvw)', 'auto'));
       if (!confirmed) return;
 
       try {

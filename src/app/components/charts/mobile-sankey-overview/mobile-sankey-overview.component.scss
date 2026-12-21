@@ -1,0 +1,8 @@
+:host {
+  display: block;
+}
+
+.overview-flow {
+  block-size: clamp(16rem, 42vw, 23rem);
+  font-variant-numeric: tabular-nums;
+}

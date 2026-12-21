@@ -22,4 +22,4 @@ if(generated.error)throw generated.error;
 if(generated.status!==0)process.exit(generated.status??1);
 const {buildSync}=require('esbuild');
 const options={bundle:true,packages:'external',platform:'node',format:'cjs',target:'node24',logLevel:'warning'};
-buildSync({...options,entryPoints:{main:'main.js',preload:'electron/preload.ts'},outdir:'.electron-dist',outExtension:{'.js':'.cjs'},define:{BUNDLED_DRIVE_OAUTH:JSON.stringify(driveOAuth)}});
+buildSync({...options,entryPoints:{main:'electron/main.js',preload:'electron/preload.ts'},outdir:'.electron-dist',outExtension:{'.js':'.cjs'},define:{BUNDLED_DRIVE_OAUTH:JSON.stringify(driveOAuth), BUNDLED_WRITER_ORIGIN:JSON.stringify(process.env.EASY_SANKEY_WRITER_ORIGIN || null)}});

@@ -1,4 +1,4 @@
-import { Component, effect, inject, Input, OnChanges, SimpleChanges, ChangeDetectionStrategy, output } from '@angular/core';
+import { Component, effect, inject, Input, OnChanges, SimpleChanges, ChangeDetectionStrategy, output, LOCALE_ID } from '@angular/core';
 import { EChartsOption, EChartsType } from 'echarts';
 import { NgxEchartsDirective } from 'ngx-echarts';
 import { provideAppEcharts } from '../../../base-components/base-chart/echarts.provider';
@@ -7,11 +7,12 @@ import { CurrencyPipe } from '@angular/common';
 import { CurrencyService } from '../../../services/currency.service';
 import { evaluateMetrics, getNextMonths } from '../../../utils/utils';
 import { MatButtonModule } from '@angular/material/button';
+import { ScrollableChartLegendComponent } from '../../../base-components/base-chart/scrollable-chart-legend.component';
 import { BaseChartComponent } from '../../../base-components/base-chart/base-chart.component';
 
 @Component({
     selector: 'app-category-regression-chart',
-    imports: [NgxEchartsDirective,
+    imports: [NgxEchartsDirective, ScrollableChartLegendComponent,
         MatButtonModule
     ],
     providers: [
@@ -30,6 +31,7 @@ export class CategoryRegressionChartComponent extends BaseChartComponent impleme
 
   currencyService = inject(CurrencyService)
   currencyPipe = inject(CurrencyPipe)
+  private readonly axisNumberFormat = new Intl.NumberFormat(inject(LOCALE_ID), { maximumFractionDigits: 2 });
 
   chartOption: EChartsOption = this.getBaseOption()
   mergeOption: EChartsOption
@@ -60,14 +62,20 @@ export class CategoryRegressionChartComponent extends BaseChartComponent impleme
   getBaseOption(): EChartsOption {
     return {
       tooltip: {
-        ...this.getTooltipStyle(),
+        ...this.getAxisTooltipStyle(),
         trigger: 'axis',
+        confine: this.compact(),
+        enterable: this.compact(),
         formatter: (params: any) => {
-          return this.getCustomTooltip(params);
+          if (!params.length) return '';
+          const monthIndex = this.chartData.xAxisData.indexOf(params[0].axisValue);
+          return this.withMonthTooltipAction(this.getCustomTooltip(params), monthIndex);
         },
       },
       
       legend: {
+        type: this.compact() ? 'scroll' : 'plain',
+        show: !this.compact(),
         itemGap: 22,
         textStyle: {
           padding: 8,
@@ -81,6 +89,7 @@ export class CategoryRegressionChartComponent extends BaseChartComponent impleme
           inactiveWidth: 8,
           cap: 'round',
         },
+        ...this.financeLegendPosition(),
         data: [{
           name: 'Actual Spending',
           itemStyle: {
@@ -117,7 +126,7 @@ export class CategoryRegressionChartComponent extends BaseChartComponent impleme
         type: 'value',
         axisLabel: {
           color: this.colorService.isDarkMode() ? this.colorService.darkTextPrimary : this.colorService.lightTextPrimary,
-          formatter: value => this.currencyPipe.transform(value, this.currencyService.getSelectedCurrency(), 'symbol', '1.0-2') ?? '',
+          formatter: (value: number) => this.axisNumberFormat.format(value),
         },
         splitLine: {
           show: true,
@@ -131,16 +140,24 @@ export class CategoryRegressionChartComponent extends BaseChartComponent impleme
           },
         },
       },
-      dataZoom: [
-        {
-          type: 'inside',
-        }
-      ],
+      ...this.financePlotOptions(65, false, true),
       series: []
     };
   }
 
   getCustomTooltip(params: any): string {
+    if (this.compact()) {
+      const currency = this.currencyService.getSelectedCurrency();
+      const rows = params
+        .filter((item: any) => item.seriesName !== 'Upper & Lower Bound' && item.value?.[1] != null)
+        .map((item: any) => ({
+          label: item.seriesName,
+          value: this.currencyPipe.transform(item.value[1], currency),
+          marker: item.marker,
+        }));
+      return this.formatAxisReadout(params[0].axisValueLabel, rows);
+    }
+
     // Filter out items with value 0
     const visibleParams = params.filter((item: any) => item.seriesName !== 'Upper & Lower Bound');
     

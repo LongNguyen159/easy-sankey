@@ -4,7 +4,7 @@ const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 const Database = require("better-sqlite3");
-const { openDatabase } = require("../../electron/database");
+const { openDatabase } = require("../../features/database/database");
 const category = "Housing@__system/category__";
 const entry = (id = "a", value = 1) => ({
   id,
@@ -357,7 +357,7 @@ test("committed migrations apply once and add a later schema change without data
         "ALTER TABLE categories ADD COLUMN description TEXT;",
       );
       await store.close();
-      require("../../electron/migrations").migrate(file, { directory });
+      require("../../features/database/migrations").migrate(file, { directory });
     } finally {
       fs.rmSync(directory, { recursive: true, force: true });
     }
@@ -440,10 +440,10 @@ test('SQLite table-rebuild migrations preserve dependent rows and failed migrati
   let db=new Database(file);const sql=db.prepare("SELECT sql FROM sqlite_master WHERE name='categories'").get().sql.replace('"categories"','"new_categories"');db.close();
   const migration=path.join(directory,'202611200002_rebuild');fs.mkdirSync(migration);
   fs.writeFileSync(path.join(migration,'migration.sql'),`${sql}; INSERT INTO new_categories SELECT * FROM categories; DROP TABLE categories; ALTER TABLE new_categories RENAME TO categories;`);
-  require('../../electron/migrations').migrate(file,{directory});
+  require('../../features/database/migrations').migrate(file,{directory});
   db=new Database(file);assert.equal(db.prepare('SELECT count(*) AS n FROM tracking_targets').get().n,1);assert.equal(db.prepare('SELECT category_id FROM finance_entries').get().category_id,category);db.close();
   const broken=path.join(directory,'202611200003_broken');fs.mkdirSync(broken);fs.writeFileSync(path.join(broken,'migration.sql'),'CREATE TABLE should_rollback(id TEXT); THIS IS NOT SQL;');
-  assert.throws(()=>require('../../electron/migrations').migrate(file,{directory}));
+  assert.throws(()=>require('../../features/database/migrations').migrate(file,{directory}));
   db=new Database(file);assert.equal(db.prepare("SELECT count(*) AS n FROM sqlite_master WHERE name='should_rollback'").get().n,0);assert.equal(db.prepare('SELECT count(*) AS n FROM tracking_targets').get().n,1);db.close();
  }finally{await store.close();fs.rmSync(dir,{recursive:true,force:true});}
 });
@@ -485,7 +485,7 @@ test('budget migration drops category limits and preserves finance entries and c
   fs.cpSync(path.join(process.cwd(),'prisma/migrations/202611200001_relational'),path.join(initial,'202611200001_relational'),{recursive:true});
   let store;
   try {
-    require('../../electron/migrations').migrate(file,{directory:initial});
+    require('../../features/database/migrations').migrate(file,{directory:initial});
     const db=new Database(file);
     db.prepare('INSERT INTO categories (id,label,position) VALUES (?,?,?)').run('old-category','Food',0);
     db.prepare('INSERT INTO budgets (category_id,amount,position) VALUES (?,?,?)').run('old-category',100,0);
@@ -556,7 +556,7 @@ test('global-envelope upgrade preserves existing month-only definitions and entr
     for(const name of ['202611200001_relational','202611200002_add_envelopes']) {
       fs.cpSync(path.join(process.cwd(),'prisma/migrations',name),path.join(initial,name),{recursive:true});
     }
-    require('../../electron/migrations').migrate(file,{directory:initial});
+    require('../../features/database/migrations').migrate(file,{directory:initial});
     const db=new Database(file);
     db.exec(`INSERT INTO finance_months(id) VALUES('2026-11');
       INSERT INTO envelopes(id,month_id,name,budget,position) VALUES('local','2026-11','Personal',500,0);
@@ -621,7 +621,7 @@ test("investment migration converts classified entries and templates while prese
     for (const name of fs.readdirSync(migrations).filter(name => name < "202611270002_investment_entry_type")) {
       fs.cpSync(path.join(migrations, name), path.join(previous, name), { recursive: true });
     }
-    require("../../electron/migrations").migrate(filename, { directory: previous });
+    require("../../features/database/migrations").migrate(filename, { directory: previous });
     const db = new Database(filename);
     try {
       db.prepare("INSERT INTO categories (id, label, position) VALUES (?, ?, ?)").run(category, "Housing", 0);
@@ -668,4 +668,51 @@ test("fixed cost templates keep global budget assignments through backup and cle
     const saved = await store.crud.fixedCosts.get({ id: template.id });
     assert.equal(saved.envelopeId, undefined);
     assert.equal(saved.value, 800);
+  }));
+
+test("paste undo restores the month and removes only its current, unused category definitions", () =>
+  fixture(async ({ store }) => {
+    const { months, categories, fixedCosts, tracking, settings } = store.crud;
+    const month = "2026-11";
+    const original = [entry("Original")];
+    const before = (await save(store, month, original)).value;
+    const definitions = ["unused", "other month", "template", "tracker", "setting", "edited", "recreated", "existing"]
+      .map(label => ({ label, value: `${label}@__system/category__` }));
+    const [unused, otherMonth, template, tracker, setting, edited, recreated, existing] = definitions;
+    await categories.create({ item: existing });
+    const copied = definitions.map(({ value }, index) => ({ ...entry(`Copied ${index}`), source: value }));
+    const pasted = (await months.save({
+      month, entries: [...original, ...copied], lastUpdated: "-",
+      expectedRevision: before.revision, categories: definitions,
+    })).value;
+    const receipt = pasted.createdCategories;
+    assert.deepEqual(receipt.ids, definitions.slice(0, -1).map(item => item.value));
+
+    const undo = {
+      month, entries: original, lastUpdated: "-", expectedRevision: pasted.revision,
+      undoCategories: receipt,
+    };
+    await assert.rejects(months.save({ ...undo, expectedRevision: before.revision }), /CONFLICT/);
+    await assert.rejects(months.save({ ...undo, entries: [{ ...entry("Invalid"), source: "Missing" }] }), /Missing parent/);
+    assert.deepEqual((await months.get(month)).entries, [...original, ...copied]);
+    assert.ok(await categories.get({ id: unused.value }));
+
+    await save(store, "2026-12", [{ ...entry("Elsewhere"), source: otherMonth.value }]);
+    await fixedCosts.create({ item: { ...entry("Recurring"), source: template.value } });
+    await tracking.create({ item: { name: tracker.value, targetSpending: 25 } });
+    await settings.set({ key: "essentialCategories", value: [setting.value] });
+    await categories.update({ id: edited.value, changes: { label: "Edited" } });
+    await categories.update({ id: edited.value, changes: { label: edited.label } });
+    await categories.delete({ id: recreated.value });
+    await categories.create({ item: recreated });
+
+    const restored = (await months.save(undo)).value;
+    assert.deepEqual(restored.entries, original);
+    assert.deepEqual(restored.removedCategories, [unused.value]);
+    for (const retained of [otherMonth, template, tracker, setting, edited, recreated, existing]) {
+      assert.ok(await categories.get({ id: retained.value }), retained.label);
+    }
+    assert.equal((await months.get("2026-12")).entries[0].source, otherMonth.value);
+    assert.equal((await fixedCosts.get({ id: "Recurring" })).source, template.value);
+    assert.equal((await tracking.get({ id: tracker.value })).targetSpending, 25);
   }));

@@ -1,6 +1,6 @@
 import { exportMonth } from '../../utils/data-transfer';
 import { calculateMonth } from '../../utils/month-calculation';
-import { ChangeDetectorRef, provideZonelessChangeDetection } from '@angular/core';
+import { ChangeDetectorRef, provideZonelessChangeDetection, TemplateRef } from '@angular/core';
 import { defer, of, Subject } from 'rxjs';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { DatePipe } from '@angular/common';
@@ -47,6 +47,10 @@ class EntryListHarness extends InputListComponent {
   rows(isFixCost?: boolean) { return this.visibleEntries(isFixCost); }
   useEntryView(view: typeof this.entryView) { this.entryView = view; }
   drafts() { return this.draftEntries; }
+  revealed() { return this.revealedEntry(); }
+  duplicate(index: number) { return this.isDuplicateEntry(this.linkArray.at(index)); }
+  resolve(index: number) { return this.resolveDuplicate(this.linkArray.at(index)); }
+  trackEdits() { this.updateSavedFormValuesOnFormChanges(); }
 }
 
 describe('InputListComponent manual sorting', () => {
@@ -63,7 +67,7 @@ describe('InputListComponent manual sorting', () => {
     save = jasmine.createSpy('processInputData');
     TestBed.configureTestingModule({ providers: [DatePipe, provideNoopAnimations(), provideRouter([]), { provide: MAT_DIALOG_DATA, useValue: {} }, { provide: MatDialogRef, useValue: { close: () => {} } }, ...provideTestDatabase(),
       { provide: DataService, useValue: { demoLinks: [], nonAllowedNames: [], isDemo: () => false, globalEnvelopes: () => [],
-        hasDataCycle: { set: () => {} }, saveMonthDraft: save,
+        hasDataCycle: { set: () => {} }, saveMonthDraft: save, clearRevertedMonthDraft: jasmine.createSpy(),
         selectMonth: jasmine.createSpy('selectMonth').and.resolveTo() } },
       { provide: UiService, useValue: { showSnackBar: jasmine.createSpy('showSnackBar'),
         openConfirmDialog: jasmine.createSpy('openConfirmDialog').and.returnValue(of(true)) } },
@@ -74,16 +78,180 @@ describe('InputListComponent manual sorting', () => {
         get: (id: string) => id === 'category-id' ? { label: 'Food & Drink' } : undefined,
       } },
       { provide: MatDialog, useValue: {open: jasmine.createSpy('open'),closeAll:jasmine.createSpy('closeAll')} },
-      { provide: ChangeDetectorRef, useValue: { markForCheck: jasmine.createSpy('markForCheck') } },
+      { provide: ChangeDetectorRef, useValue: { markForCheck: jasmine.createSpy('markForCheck'), detectChanges: jasmine.createSpy('detectChanges') } },
       { provide: Clipboard, useValue: {} },
       { provide: LiveAnnouncer, useValue: { announce: jasmine.createSpy('announce') } }
     ] });
     component = TestBed.runInInjectionContext(() => new EntryListHarness(new FormBuilder()));
+    spyOn(component as unknown as { duplicateDialog(): TemplateRef<unknown> }, 'duplicateDialog')
+      .and.returnValue({} as TemplateRef<unknown>);
     component.dataMonth = '2026-11';
   });
 
   afterEach(async () => {
     await component?.ngOnDestroy();
+  });
+
+  it('treats a touched or reverted amount as clean without saving it', async () => {
+    component.populateInputFields({ rawInput: [entry('dinner', 100)] } as SingleMonthData);
+    const row = component.linkArray.at(0);
+    const value = row.get('value')!;
+    value.markAsTouched();
+    await component.updateInput(row);
+    expect(component.hasChanges).toBeFalse();
+
+    value.markAsDirty();
+    value.setValue('');
+    component.trackEdits();
+    expect(component.hasChanges).toBeTrue();
+
+    value.setValue('10');
+    component.trackEdits();
+    expect(component.hasChanges).toBeFalse();
+    expect(component.linkForm.pristine).toBeTrue();
+    expect(row.get('lastEditedAt')?.value).toBe(100);
+    await component.updateInput(row);
+    expect(await component.flushPendingEdits()).toBeTrue();
+    expect(save).not.toHaveBeenCalled();
+  });
+
+  it('keeps a blank draft invalid without raising the duplicate warning', () => {
+    component.populateInputFields({ rawInput: [entry('dinner')] } as SingleMonthData);
+    component.addLink();
+
+    expect(component.linkForm.invalid).toBeTrue();
+    expect(component.linkForm.untouched).toBeTrue();
+    expect(component.hasDuplicates).toBeFalse();
+  });
+
+  it('combines name-only duplicates with complete entries using the original as the base', async () => {
+    const existing = { ...entry('lunch'), target: 'Lunch', value: 10.1, source: 'category-id', envelopeId: 'budget' };
+    const other = { ...entry('other'), value: 2.2 };
+    const third = { ...entry('third'), value: 3.3 };
+    component.populateInputFields({ rawInput: [other, existing, third] } as SingleMonthData);
+    component.linkArray.at(0).get('target')?.setValue(' lunch ');
+    component.trackEdits();
+    component.linkArray.at(2).patchValue({ target: 'LUNCH', type: '', value: '' });
+    component.trackEdits();
+    expect([0, 1, 2].every(index => component.duplicate(index))).toBeTrue();
+    (TestBed.inject(MatDialog).open as jasmine.Spy).and.returnValue({ afterClosed: () => of('combine') });
+    save.and.resolveTo(true);
+
+    await component.resolve(1);
+
+    expect(ids()).toEqual(['lunch']);
+    expect(component.revealed()).toEqual({ id: 'lunch', month: '2026-11' });
+    expect(component.hasDuplicates).toBeFalse();
+    expect(save).toHaveBeenCalledOnceWith([
+      jasmine.objectContaining({ id: 'lunch', value: 12.3, source: 'category-id', envelopeId: 'budget' }),
+    ], '2026-11');
+  });
+
+  it('reveals an existing investment when combining it with a name-only duplicate', async () => {
+    const existing = { ...entry('savings'), type: EntryType.Investment, value: 40 };
+    component.populateInputFields({ rawInput: [entry('new'), existing] } as SingleMonthData);
+    component.linkArray.at(0).patchValue({ target: 'savings', type: '', value: '' });
+    component.trackEdits();
+    (TestBed.inject(MatDialog).open as jasmine.Spy).and.returnValue({ afterClosed: () => of('combine') });
+    save.and.resolveTo(true);
+
+    await component.resolve(0);
+
+    expect(ids()).toEqual(['savings']);
+    expect(component.revealed()).toEqual({ id: 'savings', month: '2026-11' });
+    expect(save).toHaveBeenCalledOnceWith([
+      jasmine.objectContaining({ id: 'savings', type: EntryType.Investment, value: 40 }),
+    ], '2026-11');
+  });
+
+  it('keeps one unsaved draft when combining only name-only duplicates', async () => {
+    component.populateInputFields({ rawInput: [entry('one'), entry('two')] } as SingleMonthData);
+    for (const row of component.linkArray.controls) {
+      row.patchValue({ target: 'Lunch', type: '', value: '' });
+    }
+    component.trackEdits();
+    (TestBed.inject(MatDialog).open as jasmine.Spy).and.returnValue({ afterClosed: () => of('combine') });
+
+    await component.resolve(1);
+
+    expect(ids()).toEqual(['one']);
+    expect(component.linkArray.at(0).get('type')?.value).toBe('');
+    expect(component.hasDuplicates).toBeFalse();
+    expect(save).not.toHaveBeenCalled();
+  });
+
+  it('keeps children under the survivor using their saved parent names', async () => {
+    component.populateInputFields({ rawInput: [
+      { ...entry('food'), target: 'Food' },
+      { ...entry('renamed'), target: 'Meals' },
+      { ...entry('groceries'), source: 'Food' },
+      { ...entry('lunch'), source: 'Meals' },
+      { ...entry('categorised'), source: 'category-id' },
+    ] } as SingleMonthData);
+    component.linkArray.at(1).get('target')?.setValue('food');
+    component.trackEdits();
+    (TestBed.inject(MatDialog).open as jasmine.Spy).and.returnValue({ afterClosed: () => of(1) });
+    save.and.resolveTo(true);
+
+    await component.resolve(1);
+
+    expect(ids()).toEqual(['renamed', 'groceries', 'lunch', 'categorised']);
+    expect(component.linkArray.getRawValue().slice(1).map(row => row['source']))
+      .toEqual(['food', 'food', 'category-id']);
+    expect(save).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps children under the survivor across two resolutions before a save', async () => {
+    component.populateInputFields({ rawInput: [
+      { ...entry('food'), target: 'Food' },
+      { ...entry('dining'), target: 'Dining' },
+      { ...entry('travel'), target: 'Travel' },
+      { ...entry('groceries'), source: 'Food' },
+    ] } as SingleMonthData);
+    const blank = component.addLink();
+    const food = component.linkArray.controls.find(row => row.get('id')?.value === 'food')!;
+    const groceries = component.linkArray.controls.find(row => row.get('id')?.value === 'groceries')!;
+    const resolveFood = async (target: string) => {
+      food.get('target')?.setValue(target);
+      component.trackEdits();
+      await component.resolve(component.linkArray.controls.indexOf(food));
+    };
+    (TestBed.inject(MatDialog).open as jasmine.Spy).and.returnValue({ afterClosed: () => of(1) });
+
+    await resolveFood('Dining');
+    expect(groceries.get('source')?.value).toBe('Dining');
+    await resolveFood('Travel');
+    expect(groceries.get('source')?.value).toBe('Travel');
+    expect(save).not.toHaveBeenCalled();
+
+    blank.patchValue({ target: 'Other', type: EntryType.Expense, value: 5 });
+    component.trackEdits();
+    save.and.resolveTo(true);
+    expect(await component.flushPendingEdits()).toBeTrue();
+    expect(save.calls.mostRecent().args[0]).toContain(jasmine.objectContaining({ id: 'groceries', source: 'Travel' }));
+  });
+
+  it('keeps the typed draft when a resolution would make its survivor its own parent', async () => {
+    component.populateInputFields({ rawInput: [
+      { ...entry('food'), target: 'Food' },
+      { ...entry('lunch'), source: 'Food' },
+    ] } as SingleMonthData);
+    component.linkArray.at(1).get('target')?.setValue('food');
+    component.trackEdits();
+    const open = TestBed.inject(MatDialog).open as jasmine.Spy;
+    open.and.returnValue({ afterClosed: () => of(1) });
+
+    const draft = component.linkArray.getRawValue();
+    await component.resolve(1);
+    expect(component.linkArray.getRawValue()).toEqual(draft);
+    expect(save).not.toHaveBeenCalled();
+    expect(component.hasDuplicates).toBeTrue();
+
+    open.and.returnValue({ afterClosed: () => of(0) });
+    save.and.resolveTo(true);
+    await component.resolve(1);
+    expect(ids()).toEqual(['food']);
+    expect(save).toHaveBeenCalledTimes(1);
   });
 
   it('handles a numeric amount when the amount field blurs on the way to history', async () => {
@@ -121,10 +289,10 @@ describe('InputListComponent manual sorting', () => {
     }
   });
 
-  it('ignores an identical paste even when replacing selected entries', async () => {
+  it('allows an identical append and ignores an identical replacement', async () => {
     const entries = [{ ...entry('dinner', 100), id: 'copied-dinner' }];
     component.populateInputFields({ rawInput: [entry('dinner', 200)] } as SingleMonthData);
-    const importMonth = jasmine.createSpy('importMonth');
+    const importMonth = jasmine.createSpy('importMonth').and.resolveTo({ status: 'cancelled' });
     Object.assign(component.dataService, {
       importMonth,
       retrieveCopiedLinks: () => entries,
@@ -136,7 +304,7 @@ describe('InputListComponent manual sorting', () => {
     component.select('dinner');
     await component.pasteCopiedEntries();
 
-    expect(importMonth).not.toHaveBeenCalled();
+    expect(importMonth).toHaveBeenCalledTimes(1);
     expect(save).not.toHaveBeenCalled();
     expect(component.selectedIds()).toEqual(['dinner']);
     expect(ids()).toEqual(['dinner']);
@@ -145,7 +313,7 @@ describe('InputListComponent manual sorting', () => {
   it('allows a changed same-month paste through both clipboard paths', async () => {
     const entries = [entry('dinner')];
     component.populateInputFields({ rawInput: [{ ...entry('dinner'), value: 20 }] } as SingleMonthData);
-    const importMonth = jasmine.createSpy('importMonth').and.resolveTo();
+    const importMonth = jasmine.createSpy('importMonth').and.resolveTo({ status: 'cancelled' });
     Object.assign(component.dataService, {
       importMonth,
       retrieveCopiedLinks: () => entries,
@@ -206,6 +374,8 @@ describe('InputListComponent manual sorting', () => {
   });
 
   it('allows dragging the sorted rows without changing edit dates or sorting again on edits', async () => {
+    save.and.callFake(async (entries: UserDefinedLink[], month: string) =>
+      calculateMonth(entries, month, '-', () => false));
     component.populateInputFields({ rawInput: [entry('older', 100), entry('newest', 200)] } as SingleMonthData);
     (await component.sortRecentlyEdited());
     (await component.drop(component.rows(), 0, 1));
@@ -398,6 +568,144 @@ describe('InputListComponent manual sorting', () => {
 
 });
 
+describe('entry duplicate dialog', () => {
+  it('uses one dialog for typed comparisons and pasted copies', async () => {
+    const fake = testDatabase();
+    const month = '2026-11';
+    const lunch = { id: 'lunch', type: EntryType.Expense, target: 'Lunch', value: 10 };
+    const dinner = { id: 'dinner', type: EntryType.Expense, target: 'Dinner', value: 5 };
+    fake.months.set(month, { month, lastUpdated: '-', revision: 0, entries: [lunch, dinner] });
+    await TestBed.configureTestingModule({ imports: [InputListComponent], providers: [
+      ...fake.providers, DatePipe, provideRouter([]), provideNoopAnimations(), provideZonelessChangeDetection(),
+    ] }).compileComponents();
+    const service = TestBed.inject(DataService);
+    await service.ready;
+    await service.selectMonth(month);
+    spyOn(service, 'selectMonth').and.resolveTo();
+    const fixture = TestBed.createComponent(InputListComponent);
+    fixture.autoDetectChanges();
+    await fixture.whenStable();
+
+    const component = fixture.componentInstance;
+    const dialogs = fixture.debugElement.injector.get(MatDialog);
+    const open = spyOn(dialogs, 'open').and.callThrough();
+    const displayedAmounts = () => {
+      const table = document.querySelector<HTMLTableElement>('mat-dialog-container table')!;
+      const amountColumn = Array.from(table.rows[0].cells).findIndex(cell => cell.textContent.trim() === 'Amount');
+      return Array.from(table.tBodies[0].rows, row => row.cells[amountColumn]?.textContent.trim());
+    };
+    const editedName = component.linkArray.controls.find(row => row.get('id')?.value === dinner.id)!.get('target')!;
+    editedName.setValue('Lunch');
+    await fixture.whenStable();
+    (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>('button[aria-label^="Resolve duplicate"]')!.click();
+    await fixture.whenStable();
+    expect(open).toHaveBeenCalledTimes(1);
+    const template = open.calls.mostRecent()?.args[0];
+    expect(document.querySelector('mat-dialog-container h2')?.textContent).toContain('Resolve duplicate entries');
+    expect(displayedAmounts()).toEqual([jasmine.stringMatching(/10\.00/), jasmine.stringMatching(/5\.00/)]);
+    dialogs.openDialogs[0].close();
+    await fixture.whenStable();
+    editedName.setValue(dinner.target);
+
+    const transfer = exportMonth([{ ...lunch, id: 'copied-lunch' }], []);
+    const pasteDialog = { close: jasmine.createSpy('close') };
+    const save = spyOn(fake.api.months, 'save').and.callThrough();
+    const ui = TestBed.inject(UiService);
+    const notice = spyOn(ui, 'showSnackBar').and.callThrough();
+    const undo = spyOn(ui, 'showUndoSnackBar').and.callThrough();
+    const paste = component['pasteAndClose']({ month, replacedIds: new Set<string>() }, pasteDialog, transfer);
+    await fixture.whenStable();
+    expect(open).toHaveBeenCalledTimes(2);
+    expect(open.calls.mostRecent()?.args[0]).toBe(template);
+    expect(document.querySelector('mat-dialog-container h2')?.textContent?.trim()).toBe('Lunch are identical');
+    const content = () => document.querySelector('mat-dialog-container mat-dialog-content')?.textContent ?? '';
+    const actions = () => document.querySelector('mat-dialog-container mat-dialog-actions')?.textContent ?? '';
+    const actionButtons = () => Array.from(document.querySelectorAll<HTMLButtonElement>('mat-dialog-container mat-dialog-actions button'));
+    expect(document.querySelector('mat-dialog-container table')).toBeNull();
+    expect(content()).toMatch(/Amount.*10\.00/);
+    expect(content()).not.toContain('each');
+    const [cancel, , primary] = actionButtons();
+    expect(cancel.textContent.trim()).toBe('Cancel');
+    expect(primary.textContent.trim()).toBe('Keep one');
+    expect(primary.hasAttribute('mat-flat-button')).toBeTrue();
+    const combineButton = () => actionButtons().find(button => button.textContent.trim().startsWith('Combine values:'))!;
+    expect(combineButton().textContent.trim()).toMatch(/^Combine values:\s*\D*20\.00$/);
+    actionButtons().find(button => button.textContent.trim() === 'Keep one')!.click();
+    await paste;
+    expect(save).not.toHaveBeenCalled();
+    expect(undo).not.toHaveBeenCalled();
+    expect(notice).toHaveBeenCalledWith('These entries already exist');
+    expect(fake.months.get(month)!.revision).toBe(0);
+    expect(pasteDialog.close).toHaveBeenCalledTimes(1);
+
+    const combine = component['pasteAndClose']({ month, replacedIds: new Set<string>() }, pasteDialog, transfer);
+    await fixture.whenStable();
+    combineButton().click();
+    await combine;
+    expect(fake.months.get(month)!.entries).toEqual([
+      jasmine.objectContaining({ id: lunch.id, value: 20 }),
+      jasmine.objectContaining({ id: dinner.id, value: 5 }),
+    ]);
+    expect(pasteDialog.close).toHaveBeenCalledTimes(2);
+
+    const clipboardOnly = exportMonth([
+      { ...lunch, target: 'Coffee', id: 'coffee' },
+      { ...lunch, target: 'Coffee', id: 'coffee-copy' },
+    ], []);
+    const keepOne = component['pasteAndClose']({ month, replacedIds: new Set<string>() }, pasteDialog, clipboardOnly);
+    await fixture.whenStable();
+    expect(document.querySelector('mat-dialog-container h2')?.textContent?.trim()).toBe('Coffee are identical');
+    dialogs.openDialogs[0].close(0);
+    await keepOne;
+    expect(fake.months.get(month)!.entries.filter(entry => entry.target === 'Coffee').map(entry => entry.value)).toEqual([10]);
+
+    const preciseCopies = exportMonth([
+      { ...lunch, target: 'Tea', id: 'tea', value: 10.001 },
+      { ...lunch, target: 'Tea', id: 'tea-copy', value: 10.002 },
+    ], []);
+    const addCopies = component['pasteAndClose']({ month, replacedIds: new Set<string>() }, pasteDialog, preciseCopies);
+    await fixture.whenStable();
+    expect(displayedAmounts()).toEqual([jasmine.stringMatching(/10\.001/), jasmine.stringMatching(/10\.002/)]);
+    expect(combineButton().textContent.trim()).toMatch(/^Combine values:\s*\D*20\.003$/);
+    dialogs.openDialogs[0].close('combine');
+    await addCopies;
+    expect(fake.months.get(month)!.entries.filter(entry => entry.target === 'Tea').map(entry => entry.value)).toEqual([20.003]);
+
+    const settings = exportMonth([{ ...dinner, id: 'dinner-copy', isFixCost: true }], []);
+    const keepSettings = component['pasteAndClose']({ month, replacedIds: new Set<string>() }, pasteDialog, settings);
+    await fixture.whenStable();
+    expect(content().match(/5\.00/g)?.length).toBe(1);
+    expect(content()).toContain('Repeats monthly');
+    expect(content()).toContain('Yes');
+    expect(content()).toContain('No');
+    dialogs.openDialogs[0].close(1);
+    await keepSettings;
+    expect(fake.months.get(month)!.entries.find(entry => entry.target === dinner.target)?.isFixCost).toBeTrue();
+
+    const combinedSettings = exportMonth([{ ...dinner, id: 'dinner-copy', source: 'Lunch' }], []);
+    const addSettings = component['pasteAndClose']({ month, replacedIds: new Set<string>() }, pasteDialog, combinedSettings);
+    await fixture.whenStable();
+    expect(content()).toContain('Combining keeps the existing entry’s details.');
+    expect(content()).toContain('Source: None');
+    expect(content()).toContain('Repeats monthly: Yes');
+    dialogs.openDialogs[0].close('combine');
+    await addSettings;
+    expect(fake.months.get(month)!.entries.find(entry => entry.target === dinner.target))
+      .toEqual(jasmine.objectContaining({ value: 10, isFixCost: true }));
+    expect(fake.months.get(month)!.entries.find(entry => entry.target === dinner.target)?.source).toBeUndefined();
+
+    const differentParents = exportMonth([{ ...lunch, id: 'lunch-copy', type: EntryType.Investment, source: 'Dinner' }], []);
+    const compare = component['pasteAndClose']({ month, replacedIds: new Set<string>() }, pasteDialog, differentParents);
+    await fixture.whenStable();
+    expect(displayedAmounts()).toEqual([jasmine.stringMatching(/20\.00/), jasmine.stringMatching(/10\.00/)]);
+    expect(content()).toContain('Dinner');
+    expect(content()).toContain('None');
+    expect(actions()).not.toContain('Combine values');
+    dialogs.openDialogs[0].close();
+    await compare;
+  });
+});
+
 describe('entry name suggestions', () => {
   it('debounces typing and accepts the first suggestion on Tab before resuming focus navigation', async () => {
     const fake = testDatabase();
@@ -414,12 +722,22 @@ describe('entry name suggestions', () => {
     await service.ready;
     service.selectedActiveDate = new Date(2026, 10, 1);
     await service.selectMonth('2026-11');
+    // The picker emits its initial value when it mounts. Keep that redundant
+    // selection from replacing the row while the test types into it.
+    spyOn(service, 'selectMonth').and.resolveTo();
 
     const fixture = TestBed.createComponent(InputListComponent);
     fixture.autoDetectChanges();
     await fixture.whenStable();
-    const input = (fixture.nativeElement as HTMLElement).querySelector<HTMLInputElement>('[data-entry-id="groceries"]')!;
-    input.focus();
+    const input = (fixture.nativeElement as HTMLElement).querySelector<HTMLInputElement>('input[data-entry-id="groceries"]')!;
+    // Ionic renders the swipe row's slots outside Angular's stability tracking.
+    const focusDeadline = performance.now() + 1000;
+    do {
+      input.focus({ preventScroll: true });
+      if (document.activeElement === input) break;
+      await new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
+    } while (performance.now() < focusDeadline);
+    expect(document.activeElement).toBe(input);
     for (const prefix of ['c', 'co', 'cof']) {
       input.value = prefix;
       input.dispatchEvent(new Event('input', { bubbles: true }));

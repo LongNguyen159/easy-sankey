@@ -5,7 +5,7 @@ import { provideRouter } from '@angular/router';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { provideTestDatabase } from '../../../testing/database';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import type { EChartsType } from 'echarts';
+import { init, type EChartsType } from 'echarts';
 import { EntryType, SankeyNode } from '../../models';
 import type { SankeySeriesOption } from 'echarts/charts';
 
@@ -30,6 +30,25 @@ describe('SankeyChartComponent', () => {
 
   it('should create', () => {
     expect(component).toBeTruthy();
+  });
+
+  it('renders a revealed income without links with finite SVG coordinates', () => {
+    fixture.componentRef.setInput('sankeyData', { nodes: [{ name: 'Salary', value: 2500 }], links: [] });
+    fixture.componentRef.setInput('highlightedEntryName', 'Salary');
+
+    const chart = init(null, undefined, { renderer: 'svg', ssr: true, width: 800, height: 641 });
+    try {
+      for (const orientation of ['horizontal', 'vertical']) {
+        fixture.componentRef.setInput('orientation', orientation);
+        fixture.detectChanges();
+        chart.setOption(component.sankeyMerge);
+        const svg = chart.renderToSVGString();
+        expect(svg).toContain('Salary');
+        expect(svg).not.toContain('NaN');
+      }
+    } finally {
+      chart.dispose();
+    }
   });
 
   it('keeps a revealed entry and its links prominent until the reveal is cleared', () => {

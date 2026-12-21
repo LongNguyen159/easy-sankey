@@ -1,0 +1,10 @@
+<header class="app-sheet-toolbar">
+  <button mat-icon-button type="button" class="app-sheet-dismiss" mat-dialog-close aria-label="Close entries">
+    <mat-icon fontSet="material-symbols-outlined">close</mat-icon>
+  </button>
+  <h2 mat-dialog-title>Entries</h2>
+</header>
+<mat-dialog-content>
+  <ul appMobileEntryList [entries]="entries()" [month]="month().month"
+    [currency]="currency.getSelectedCurrency()"></ul>
+</mat-dialog-content>

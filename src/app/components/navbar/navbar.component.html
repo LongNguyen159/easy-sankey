@@ -1,5 +1,26 @@
 <!-- Navbar -->
 <div #navbarSurface class="app-navbar relative" [class.app-navbar-dark]="colorService.isDarkMode()">
+    @if (mobile()) {
+        @if (showBackButton) {
+            <div class="app-navbar-mobile-start">
+                <button mat-icon-button type="button" class="app-navbar-island app-navbar-mobile-back"
+                        [attr.aria-label]="backLabel" [title]="backLabel" (click)="navigateBack()">
+                    <mat-icon fontSet="material-symbols-outlined">arrow_back_ios</mat-icon>
+                </button>
+            </div>
+        }
+        @if (syncChip()) {
+            <div class="app-navbar-mobile-status">
+                <ng-container *ngTemplateOutlet="navbarSyncStatus" />
+            </div>
+        }
+        @if (mobileMonthPicker() && mobileMonthTemplate(); as picker) {
+            <div class="app-navbar-mobile-month" [class.app-navbar-mobile-month-visible]="mobileMonthVisible()"
+                 [inert]="!mobileMonthVisible()">
+                <ng-container [ngTemplateOutlet]="picker" />
+            </div>
+        }
+    } @else {
     <div class="app-navbar-drag-surface" aria-hidden="true"></div>
     <button mat-icon-button type="button" class="app-navbar-expand" aria-label="Expand toolbar">
         <mat-icon>expand_more</mat-icon>
@@ -11,11 +32,7 @@
                 {{ backLabel }}
             </button>
         }
-        @if (syncWarning(); as warning) {
-            <button type="button" class="app-navbar-sync-warning" [title]="warning.message"
-                    [attr.aria-label]="warning.label + '. Open Google Drive settings'"
-                    (click)="$event.stopPropagation(); dialogService.openSettingsDialog('drive')">{{ warning.label }}</button>
-        }
+        <ng-container *ngTemplateOutlet="navbarSyncStatus" />
         <!-- @if (showLogo) {
             <div class="app-navbar-logo max-[36rem]:hidden!">
                 <h1 class="m-0! whitespace-nowrap text-lg font-bold"
@@ -26,10 +43,12 @@
         } -->
     </div>
 
-    <div class="app-navbar-center app-navbar-island">
+    }
+    <div class="app-navbar-center app-navbar-island" [class.app-navbar-center-hidden]="mobile() && !showMobileCenter">
         <ng-content></ng-content>
     </div>
 
+    @if (!mobile()) {
     <div class="app-navbar-end flex items-center gap-2" matAutocompleteOrigin #searchOrigin="matAutocompleteOrigin">
         <app-navbar-search class="block w-44 min-w-0 max-[50rem]:w-32 max-[34rem]:w-24"
             [preferredMonth]="searchPreferredMonth" [origin]="searchOrigin" />
@@ -51,24 +70,22 @@
                 <mat-icon fontSet="material-symbols-outlined">home</mat-icon>
                 <span>Main</span>
             </a>
-            @if (showStorage) {
-                <a mat-menu-item [routerLink]="RoutePath.FinanceManagerPage" [routerLinkActive]="colorService.isDarkMode() ? 'active-link-dark' : 'active-link-light'" class="flex flex-row justify-center items-center gap-2">
-                    <mat-icon fontSet="material-symbols-outlined">monitoring</mat-icon>
-                    <span>Finance Manager</span>
-                </a>
-                <a mat-menu-item [routerLink]="RoutePath.BudgetsPage" [routerLinkActive]="colorService.isDarkMode() ? 'active-link-dark' : 'active-link-light'">
-                    <mat-icon fontSet="material-symbols-outlined">savings</mat-icon>
-                    <span>Budgets</span>
-                </a>
-                <a mat-menu-item [routerLink]="RoutePath.FixCostsPage" [routerLinkActive]="colorService.isDarkMode() ? 'active-link-dark' : 'active-link-light'">
-                    <mat-icon fontSet="material-symbols-outlined">event_repeat</mat-icon>
-                    <span>Monthly Recurring</span>
-                </a>
-                <a mat-menu-item [routerLink]="RoutePath.CategoriesPage" [routerLinkActive]="colorService.isDarkMode() ? 'active-link-dark' : 'active-link-light'">
-                    <mat-icon fontSet="material-symbols-outlined">category</mat-icon>
-                    <span>Categories</span>
-                </a>
-            }
+            <a mat-menu-item [routerLink]="RoutePath.FinanceManagerPage" [routerLinkActive]="colorService.isDarkMode() ? 'active-link-dark' : 'active-link-light'" class="flex flex-row justify-center items-center gap-2">
+                <mat-icon fontSet="material-symbols-outlined">finance_mode</mat-icon>
+                <span>Finance Manager</span>
+            </a>
+            <a mat-menu-item [routerLink]="RoutePath.BudgetsPage" [routerLinkActive]="colorService.isDarkMode() ? 'active-link-dark' : 'active-link-light'">
+                <mat-icon fontSet="material-symbols-outlined">savings</mat-icon>
+                <span>Budgets</span>
+            </a>
+            <a mat-menu-item [routerLink]="RoutePath.FixCostsPage" [routerLinkActive]="colorService.isDarkMode() ? 'active-link-dark' : 'active-link-light'">
+                <mat-icon fontSet="material-symbols-outlined">event_repeat</mat-icon>
+                <span>Monthly Recurring</span>
+            </a>
+            <a mat-menu-item [routerLink]="RoutePath.CategoriesPage" [routerLinkActive]="colorService.isDarkMode() ? 'active-link-dark' : 'active-link-light'">
+                <mat-icon fontSet="material-symbols-outlined">category</mat-icon>
+                <span>Categories</span>
+            </a>
 
 
             <!-- <a mat-menu-item [routerLink]="RoutePath.SmartBudgeterPage" [routerLinkActive]="colorService.isDarkMode() ? 'active-link-dark' : 'active-link-light'"  class="flex flex-row justify-center items-center gap-2">
@@ -90,7 +107,7 @@
                 <mat-icon fontSet="material-symbols-outlined">settings</mat-icon>
                 <span>Settings</span>
             </button>
-        
+
             <!-- Help and Features trigger button for nested menu -->
             <button mat-menu-item [matMenuTriggerFor]="helpAndFeatures" class="flex flex-row justify-center items-center gap-2 z-50">
                 <mat-icon fontSet="material-symbols-outlined">menu</mat-icon>
@@ -129,9 +146,140 @@
   
         <!-- Menu Trigger Button -->
         <button mat-icon-button class="app-navbar-island"
-            [matMenuTriggerFor]="settingsMenu" aria-label="More options">
+            [matMenuTriggerFor]="settingsMenu" [matMenuTriggerRestoreFocus]="!isWeb || !navbarPointerInteraction"
+            (mousedown)="isWeb && preventNavbarPointerFocus($event)" (keydown)="navbarPointerInteraction = false"
+            (menuOpened)="focusMenuPanel(settingsMenu, isWeb && navbarPointerInteraction)" aria-label="More options">
             <mat-icon fontSet="material-symbols-outlined">more_vert</mat-icon>
         </button>
         
-    </div> 
+    </div>
+    }
+
 </div>
+
+
+<ng-template #navbarSyncStatus>
+    @if (syncChip(); as chip) {
+        @if (chip.opensSettings || (mobile() && web()?.notice())) {
+            <button matRipple type="button" class="app-navbar-status app-navbar-sync-warning"
+                    [class.app-navbar-status-error]="chip.tone === 'error'"
+                    [class.app-navbar-status-warning]="chip.tone === 'warning'"
+                    [class.app-navbar-status-muted]="chip.label === syncLabels.syncing || chip.label === syncLabels.synced"
+                    [title]="chip.message ?? ''"
+                    [attr.aria-label]="chip.label + (chip.opensSettings ? '. Open Google Drive settings' : '. Show sync notice')"
+                    (click)="$event.stopPropagation(); activateSyncStatus()">{{ chip.label }}</button>
+        } @else {
+            <span role="status" class="app-navbar-status"
+                  [class.app-navbar-status-success]="chip.tone === 'success'"
+                  [class.app-navbar-status-warning]="chip.tone === 'warning'"
+                  [class.app-navbar-status-muted]="chip.label === syncLabels.syncing || chip.label === syncLabels.synced"
+                  [class.app-navbar-status-error]="chip.tone === 'error'"
+                  [title]="chip.message ?? ''">{{ chip.label }}</span>
+        }
+    }
+</ng-template>
+
+@if (mobile()) {
+    <div class="app-mobile-tab-bar-anchor">
+        <nav class="app-mobile-tab-bar app-glass" appGlassSwitchBar=".mobile-tab-active" aria-label="Mobile navigation"
+             (mousedown)="preventNavbarPointerFocus($event)" (keydown)="navbarPointerInteraction = false">
+            <a mat-icon-button [disableRipple]="true" [routerLink]="RoutePath.MainPage" aria-label="Home"
+               routerLinkActive="mobile-tab-active" ariaCurrentWhenActive="page" [routerLinkActiveOptions]="{exact: true}">
+                <mat-icon fontSet="material-symbols-outlined">home</mat-icon>
+            </a>
+            <button #mobileSearchButton mat-icon-button [disableRipple]="true" type="button" aria-label="Search all entries"
+                    aria-haspopup="dialog" (click)="openMobileSearch($event.detail === 0)">
+                <mat-icon fontSet="material-symbols-outlined">search</mat-icon>
+            </button>
+            <button mat-icon-button [disableRipple]="true" type="button" class="mobile-add-entry"
+                    aria-label="Add entry" aria-haspopup="dialog" (click)="mobileEntries.add()">
+                <mat-icon fontSet="material-symbols-outlined">add</mat-icon>
+            </button>
+            <a mat-icon-button [disableRipple]="true" [routerLink]="RoutePath.MainPage" [queryParams]="{ view: 'sankey' }"
+               aria-label="Sankey" routerLinkActive="mobile-tab-active" ariaCurrentWhenActive="page"
+               [routerLinkActiveOptions]="{exact: true}">
+                <mat-icon fontSet="material-symbols-outlined">bar_chart_4_bars</mat-icon>
+            </a>
+            <button mat-icon-button [disableRipple]="true" type="button" class="mobile-menu-toggle"
+                    #mobileMenuTrigger="matMenuTrigger" [matMenuTriggerFor]="mobileNavigation"
+                    [matMenuTriggerRestoreFocus]="!navbarPointerInteraction"
+                    (pointerdown)="navbarPointerInteraction = true"
+                    (menuOpened)="focusMenuPanel(mobileNavigation, navbarPointerInteraction || !isWeb)"
+                    [attr.aria-label]="mobileMenuTrigger.menuOpen ? 'Close menu' : 'Open menu'">
+                <svg class="mobile-menu-icon" [class.mobile-menu-icon-open]="mobileMenuTrigger.menuOpen"
+                     viewBox="0 0 18 18" width="18" height="18" aria-hidden="true" focusable="false">
+                    <g class="mobile-menu-icon-lines">
+                        <path class="mobile-menu-icon-top" d="M1 9h16"/>
+                        <path class="mobile-menu-icon-middle" d="M1 9h16"/>
+                        <path class="mobile-menu-icon-bottom" d="M1 9h16"/>
+                    </g>
+                    <path class="mobile-menu-icon-close" d="m3.35 3.35 11.3 11.3m0-11.3-11.3 11.3"/>
+                </svg>
+            </button>
+        </nav>
+    </div>
+    <dialog #mobileSearchDialog class="app-mobile-search-panel" aria-label="Global entry search"
+            (cancel)="$event.preventDefault(); closeMobileSearch(true)"
+            (click)="$event.target === mobileSearchDialog && closeMobileSearch()">
+        <app-navbar-search #mobileSearch [mobile]="true" [preferredMonth]="searchPreferredMonth ?? currentMonth()"
+                [collapseOtherMonths]="!!searchPreferredMonth"
+                (entrySelected)="selectMobileSearch($event)" (searchCancelled)="closeMobileSearch()">
+            <button mat-icon-button type="button" class="app-mobile-search-cancel app-glass"
+                    aria-label="Close search" autofocus
+                    (mousedown)="$event.preventDefault()" (click)="closeMobileSearch($event.detail === 0)">
+                <mat-icon fontSet="material-symbols-outlined">close</mat-icon>
+            </button>
+        </app-navbar-search>
+    </dialog>
+}
+
+<mat-menu #mobileNavigation="matMenu" class="app-menu app-mobile-navigation-menu" xPosition="before" yPosition="above">
+    <a mat-menu-item [routerLink]="RoutePath.FinanceManagerPage"
+        [routerLinkActive]="colorService.isDarkMode() ? 'active-link-dark' : 'active-link-light'" ariaCurrentWhenActive="page">
+        <mat-icon fontSet="material-symbols-outlined">finance_mode</mat-icon>
+        <span>Finance Manager</span>
+    </a>
+    <a mat-menu-item [routerLink]="RoutePath.MainPage" [queryParams]="{ view: 'budgets' }"
+            [routerLinkActive]="colorService.isDarkMode() ? 'active-link-dark' : 'active-link-light'" ariaCurrentWhenActive="page" [routerLinkActiveOptions]="{exact: true}">
+        <mat-icon fontSet="material-symbols-outlined">savings</mat-icon>
+        <span>Budgets</span>
+    </a>
+    <a mat-menu-item [routerLink]="RoutePath.FixCostsPage"
+        [routerLinkActive]="colorService.isDarkMode() ? 'active-link-dark' : 'active-link-light'" ariaCurrentWhenActive="page">
+        <mat-icon fontSet="material-symbols-outlined">event_repeat</mat-icon>
+        <span>Monthly Recurring</span>
+    </a>
+    <a mat-menu-item [routerLink]="RoutePath.CategoriesPage"
+        [routerLinkActive]="colorService.isDarkMode() ? 'active-link-dark' : 'active-link-light'" ariaCurrentWhenActive="page">
+        <mat-icon fontSet="material-symbols-outlined">category</mat-icon>
+        <span>Categories</span>
+    </a>
+    <hr class="mx-3 my-1 border-0 border-t border-current opacity-20">
+    <button mat-menu-item type="button" (click)="sensitiveDataVisibility.toggle()">
+        <mat-icon fontSet="material-symbols-outlined">{{ sensitiveDataVisibility.isHidden() ? 'visibility' : 'visibility_off' }}</mat-icon>
+        <span>{{ sensitiveDataVisibility.isHidden() ? 'Show sensitive data' : 'Hide sensitive data' }}</span>
+    </button>
+    <button mat-menu-item type="button" (click)="dialogService.openSettingsDialog()">
+        <mat-icon fontSet="material-symbols-outlined">settings</mat-icon>
+        <span>Settings</span>
+    </button>
+    @if (showOpenDocs || showUpdates || showHighlights) {
+        <hr class="mx-3 my-1 border-0 border-t border-current opacity-20">
+        <button mat-menu-item type="button" [matMenuTriggerFor]="mobileNavigationMore">More</button>
+    }
+</mat-menu>
+
+<mat-menu #mobileNavigationMore="matMenu" class="app-menu">
+    @if (showOpenDocs) {
+        <a mat-menu-item [routerLink]="RoutePath.Docs"
+            [routerLinkActive]="colorService.isDarkMode() ? 'active-link-dark' : 'active-link-light'" ariaCurrentWhenActive="page">How to use?</a>
+    }
+    @if (showUpdates) {
+        <a mat-menu-item [routerLink]="RoutePath.WhatsNewPage"
+            [routerLinkActive]="colorService.isDarkMode() ? 'active-link-dark' : 'active-link-light'" ariaCurrentWhenActive="page">What's New</a>
+    }
+    @if (showHighlights) {
+        <a mat-menu-item [routerLink]="RoutePath.HighlightedFeaturesPage"
+            [routerLinkActive]="colorService.isDarkMode() ? 'active-link-dark' : 'active-link-light'" ariaCurrentWhenActive="page">View Features</a>
+    }
+</mat-menu>

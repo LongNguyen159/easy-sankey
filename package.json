@@ -1,6 +1,6 @@
 {
   "name": "easy-sankey",
-  "version": "3.2.0-beta",
+  "version": "3.2.0",
   "description": "A finance management tool for tracking expenses and managing budgets. Easy Sankey helps you create clear and simple financial visualisations without the need for Excel or technical skills. Just a few easy inputs, and you can see where your money goes!",
   "author": "Long Nguyen",
   "main": ".electron-dist/main.cjs",
@@ -16,6 +16,9 @@
     "orm:migrate": "prisma migrate dev",
     "test": "node scripts/verify.cjs test",
     "check": "node scripts/verify.cjs check",
+    "build:web": "node scripts/build-web.cjs",
+    "start:web": "node --env-file-if-exists=.env .web-dist/server.cjs",
+    "dev:web": "node --env-file-if-exists=.env scripts/start-web-dev.cjs",
     "ng": "ng",
     "orm:studio": "prisma studio"
   },
@@ -31,6 +34,7 @@
     "@angular/platform-browser": "^22.3.0",
     "@angular/platform-browser-dynamic": "^22.3.0",
     "@angular/router": "^22.3.0",
+    "@ionic/core": "8.8.13",
     "@prisma/adapter-better-sqlite3": "7.10.1",
     "@prisma/client": "7.10.1",
     "arima": "^0.2.5",
@@ -39,7 +43,6 @@
     "echarts": "^6.1.0",
     "electron-updater": "^6.3.9",
     "express": "^4.21.2",
-    "material-symbols": "^0.49.0",
     "mathjs": "^15.3.0",
     "ml-regression-polynomial": "^3.0.1",
     "ngx-echarts": "^22.0.0",
