@@ -2,12 +2,15 @@
   <app-navbar [showBackButton]="mobile() && (showSankey() || showBudgets())" backLink="/" backLabel="Back to Home"
               [searchPreferredMonth]="(!mobile() || (!showSankey() && !showBudgets())) ? entriesOfOneMonth?.month : undefined"
               [showMobileCenter]="false"
-              [mobileMonth]="mobileMonthPicker()?.selectedDate()"
+              [mobileMonthTemplate]="navbarMonthPicker"
               [mobileMonthPicker]="mobileMonthPickerElement()?.nativeElement">
     @if (!mobile()) {
       <app-month-picker (monthSelected)="onMonthChanges($event)" [highlightedMonths]="highlightMonths()"></app-month-picker>
     }
   </app-navbar>
+  <ng-template #navbarMonthPicker>
+    <app-month-picker (monthSelected)="onMonthChanges($event)" [highlightedMonths]="highlightMonths()" />
+  </ng-template>
   @if (mobile() && showBudgets()) {
     <main class="mobile-home mobile-budget-view app-compact-page-padding" animate.enter="mobile-home-enter" (animate.leave)="hideLeavingMobileView($event)">
       <app-month-picker #mobilePicker class="mobile-month-picker" (monthSelected)="onMonthChanges($event)" [highlightedMonths]="highlightMonths()" />

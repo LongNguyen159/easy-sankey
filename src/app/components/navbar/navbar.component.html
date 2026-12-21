@@ -14,11 +14,10 @@
                 <ng-container *ngTemplateOutlet="navbarSyncStatus" />
             </div>
         }
-        @if (mobileMonth(); as month) {
+        @if (mobileMonthPicker() && mobileMonthTemplate(); as picker) {
             <div class="app-navbar-mobile-month" [class.app-navbar-mobile-month-visible]="mobileMonthVisible()"
-                 [attr.aria-hidden]="!mobileMonthVisible()" data-sensitive-data>
-                <span>{{ month | date: 'MMMM' }}</span>
-                <span class="app-navbar-mobile-year">{{ month | date: 'yyyy' }}</span>
+                 [inert]="!mobileMonthVisible()">
+                <ng-container [ngTemplateOutlet]="picker" />
             </div>
         }
     } @else {

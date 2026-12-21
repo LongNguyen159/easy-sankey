@@ -6,10 +6,10 @@
     </div>
   </div>
 }
-<div [formGroup]="linkForm" class="link-form-container">
+<div [formGroup]="linkForm" class="flex h-full flex-col">
 
   <!-- INPUT LIST ACTIONS BAR CONTAINER -->
-  <div class="entry-toolbar-container material-background-dialog-custom">
+  <div class="entry-toolbar-container flex-none material-background-dialog-custom">
   <div class="grid w-full grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2 py-2
                [@media(max-width:640px)]:flex [@media(max-width:640px)]:flex-wrap [@media(max-width:640px)]:justify-between">
 
@@ -127,7 +127,8 @@
   </div>
 
   <!-- LINKS CONTAINER -->
-  <div cdkScrollable class="entry-sections-scroll" [@.disabled]="revealingInitialEntry()">
+  <div cdkScrollable class="entry-sections-scroll min-h-0 min-w-0 flex-auto overflow-x-hidden overflow-y-auto overscroll-x-contain"
+    [@.disabled]="revealingInitialEntry()">
     <mat-divider class="mb-4!"></mat-divider>
     <div class="mb-2 flex flex-wrap items-center" [class.entry-cost-header-compact]="groupedEntries">
       @if (!groupedEntries) {
@@ -177,7 +178,7 @@
             <h3 class="category-section-title">
               <button matRipple type="button" class="category-section-heading" (click)="toggleGroup(group.id)"
                 [attr.aria-expanded]="!collapsedGroups.has(group.id)">
-                <span class="entry-group-label">
+                <span class="flex min-w-0 items-center gap-3 [&>mat-icon]:flex-none">
                   @if (group.category; as category) {
                     <mat-icon fontSet="material-symbols-outlined" [style.color]="colorService.isDarkMode() ? category.colorDark : category.colorLight">{{ category.icon }}</mat-icon>
                   } @else if (entryView === 'budget' && group.id) {
@@ -242,7 +243,7 @@
 </div>
 
 <ng-template #addEntryRow let-group>
-  <div class="entry-header-add" @fadeHeaderAction>
+  <div class="relative col-start-2 row-start-1" @fadeHeaderAction>
     <button matButton="tonal" type="button" [disabled]="bulkBusy()"
       [attr.aria-label]="group ? 'Add entry in ' + group.label : 'Add variable cost entry'"
       (click)="addLink(undefined, group)">

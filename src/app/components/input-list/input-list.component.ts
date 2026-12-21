@@ -105,6 +105,7 @@ const expandEntryPanelTiming = '250ms ease-out';
     ],
     templateUrl: './input-list.component.html',
     styleUrl: './input-list.component.scss',
+    host: { class: 'block h-full' },
     encapsulation: ViewEncapsulation.None,
     changeDetection: ChangeDetectionStrategy.Eager,
     animations: [

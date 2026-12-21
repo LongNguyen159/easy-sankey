@@ -41,6 +41,41 @@ describe('MainPageComponent', () => {
   it('should create', () => {
     expect(component).toBeTruthy();
   });
+  it('lets compact Home change months from the navbar after scrolling past the page picker', async () => {
+    mobile.set(true);
+    const data = component.dataService;
+    await data.ready;
+    await data.selectMonth('2000-01');
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    const host = fixture.nativeElement as HTMLElement;
+    const navbarPicker = host.querySelector<HTMLElement>('.app-navbar-mobile-month')!;
+    const pagePicker = host.querySelector<HTMLElement>('.mobile-month-picker')!;
+    const navbar = host.querySelector<HTMLElement>('.app-navbar')!;
+    const navbarBottom = navbar.getBoundingClientRect().bottom;
+    const pickerBounds = spyOn(pagePicker, 'getBoundingClientRect')
+      .and.returnValue(new DOMRect(0, navbarBottom + 1, 200, 48));
+    const updateScroll = () => {
+      window.dispatchEvent(new Event('scroll'));
+      fixture.detectChanges();
+    };
+
+    updateScroll();
+    expect(navbarPicker.hasAttribute('inert')).toBeTrue();
+
+    pickerBounds.and.returnValue(new DOMRect(0, navbarBottom - 49, 200, 48));
+    updateScroll();
+    expect(navbarPicker.hasAttribute('inert')).toBeFalse();
+    expect(navbarPicker.querySelector('.month-picker-trigger')?.textContent).toContain('Jan 2000');
+
+    navbarPicker.querySelector<HTMLButtonElement>('[aria-label="Next month"]')!.click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(component.entriesOfOneMonth.month).toBe('2000-02');
+    expect(pagePicker.querySelector('.month-picker-trigger')?.textContent).toContain('Feb 2000');
+  });
+
   it('applies and updates recurring templates on mobile Home for the selected month', async () => {
     mobile.set(true);
     const data = component.dataService;

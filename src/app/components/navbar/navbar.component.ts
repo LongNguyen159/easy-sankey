@@ -1,6 +1,6 @@
 import { MatRipple } from '@angular/material/core';
 import { webRuntime } from '../../data/web-runtime';
-import { Component, computed, DestroyRef, effect, inject, Input, ChangeDetectionStrategy, OnDestroy, signal, ElementRef, viewChild, afterNextRender, afterRenderEffect, input, Renderer2 } from '@angular/core';
+import { Component, computed, DestroyRef, effect, inject, Input, ChangeDetectionStrategy, OnDestroy, signal, ElementRef, viewChild, afterNextRender, afterRenderEffect, input, Renderer2, TemplateRef } from '@angular/core';
 import { Overlay } from '@angular/cdk/overlay';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
@@ -144,7 +144,7 @@ export class NavbarComponent implements OnDestroy {
     this.isSynced() && this.syncedChipExpired() ? undefined : this.syncIndicator()
   );
 
-  readonly mobileMonth = input<Date>();
+  readonly mobileMonthTemplate = input<TemplateRef<unknown>>();
   readonly mobileMonthPicker = input<HTMLElement>();
   protected readonly mobileMonthVisible = signal(false);
 
