@@ -19,7 +19,7 @@ export const releaseNoteSections: readonly ReleaseNoteSection[] = [
     title: 'Easy Sankey on the web',
     bullets: [
       'Sign in with Google to use Easy Sankey in a browser. Google Drive is the web app’s single source for your data. Use the same Google account on desktop and web to open the same finances.',
-      'Get back to your saved workspace while the app checks Drive for newer changes in the background.',
+      'Get back to your saved workspace while the app checks Google Drive for newer changes in the background.',
     ],
   },
   {
