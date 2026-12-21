@@ -62,10 +62,10 @@ export class CategoryRegressionChartComponent extends BaseChartComponent impleme
   getBaseOption(): EChartsOption {
     return {
       tooltip: {
-        ...this.getTooltipStyle(),
+        ...this.getAxisTooltipStyle(),
         trigger: 'axis',
         confine: this.compact(),
-        enterable: this.compactTouch,
+        enterable: this.compact(),
         formatter: (params: any) => {
           if (!params.length) return '';
           const monthIndex = this.chartData.xAxisData.indexOf(params[0].axisValue);
@@ -146,6 +146,18 @@ export class CategoryRegressionChartComponent extends BaseChartComponent impleme
   }
 
   getCustomTooltip(params: any): string {
+    if (this.compact()) {
+      const currency = this.currencyService.getSelectedCurrency();
+      const rows = params
+        .filter((item: any) => item.seriesName !== 'Upper & Lower Bound' && item.value?.[1] != null)
+        .map((item: any) => ({
+          label: item.seriesName,
+          value: this.currencyPipe.transform(item.value[1], currency),
+          marker: item.marker,
+        }));
+      return this.formatAxisReadout(params[0].axisValueLabel, rows);
+    }
+
     // Filter out items with value 0
     const visibleParams = params.filter((item: any) => item.seriesName !== 'Upper & Lower Bound');
     

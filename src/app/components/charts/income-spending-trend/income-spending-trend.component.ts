@@ -76,10 +76,10 @@ export class IncomeSpendingTrendComponent extends BaseChartComponent implements 
     const finalOptions: EChartsOption = {
       color: this.colorService.isDarkMode() ? this.colorService.chartColorPaletteDark : this.colorService.chartColorPaletteLight,
       tooltip: {
-        ...this.getTooltipStyle(),
+        ...this.getAxisTooltipStyle(),
         trigger: 'axis',
         confine: this.compact(),
-        enterable: this.compactTouch,
+        enterable: this.compact(),
         axisPointer: {
           type: 'line',
         },
@@ -175,6 +175,16 @@ export class IncomeSpendingTrendComponent extends BaseChartComponent implements 
   }
 
   getCustomTooltip(params: any): string {
+    if (this.compact()) {
+      const currency = this.currencyService.getSelectedCurrency();
+      const rows = params.filter((item: any) => item.value?.[1] != null).map((item: any) => ({
+        label: this.categoryService.label(item.seriesName),
+        value: this.currencyPipe.transform(item.value[1], currency),
+        marker: item.marker,
+      }));
+      return this.formatAxisReadout(params[0].axisValueLabel, rows);
+    }
+
     // Filter out items with value 0
     const visibleParams = params.filter((item: any) => item.value[1] !== 0);
 

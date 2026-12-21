@@ -115,7 +115,7 @@ export class CategoryTrendsChartComponent extends BaseChartComponent implements 
     const finalOptions: EChartsOption = {
       color: this.colorService.isDarkMode() ? this.colorService.chartColorPaletteDark : this.colorService.chartColorPaletteLight,
       tooltip: {
-        ...this.getTooltipStyle(),
+        ...this.getAxisTooltipStyle(),
         trigger: 'axis',
         confine: this.compact(),
         enterable: this.compact(),
@@ -185,7 +185,7 @@ export class CategoryTrendsChartComponent extends BaseChartComponent implements 
           },
         },
       },
-      ...this.financePlotOptions(65, false, true),
+      ...this.financePlotOptions(65, false, true, 48),
       series: [
         ...this.getCategorySeries(categories),
         this.getCategoryForecastSeries(),
@@ -240,20 +240,13 @@ export class CategoryTrendsChartComponent extends BaseChartComponent implements 
     };
   }
 
-  private getCompactTooltip(items: { axisValueLabel: string; seriesName: string; value: number }[]): string {
-    const categories = items.filter(item => item.value !== 0).sort((a, b) => b.value - a.value);
-    const total = categories.reduce((sum, item) => sum + item.value, 0);
+  private getCompactTooltip(items: { axisValueLabel: string; value: number }[]): string {
     const currency = this.currencyService.getSelectedCurrency();
-    const rows = categories.slice(0, 3).map(item =>
-      `${format.encodeHTML(this.categoryService.label(item.seriesName))} <strong>${this.currencyPipe.transform(item.value, currency)}</strong>`);
-    const remaining = categories.length - rows.length;
-    if (remaining > 0) rows.push(`+${remaining} more`);
-
-    return [
-      `<strong>${format.encodeHTML(items[0].axisValueLabel)}</strong>`,
-      ...rows,
-      `Total <strong>${this.currencyPipe.transform(total, currency)}</strong>`,
-    ].join('<br>');
+    const total = items.reduce((sum, item) => sum + (item.value ?? 0), 0);
+    return this.formatAxisReadout(items[0].axisValueLabel, [{
+      label: 'Total',
+      value: this.currencyPipe.transform(total, currency),
+    }]);
   }
 
   getCustomTooltip(params: any): string {

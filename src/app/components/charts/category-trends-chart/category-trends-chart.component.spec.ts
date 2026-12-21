@@ -90,8 +90,16 @@ describe('CategoryTrendsChartComponent', () => {
     };
     const content = tooltip.formatter([{
       seriesType: 'bar', seriesName: 'Food', dataIndex: 0, axisValueLabel: '2026-10', value: 20,
+    }, {
+      seriesType: 'bar', seriesName: 'Rent', dataIndex: 0, axisValueLabel: '2026-10', value: 40,
     }]);
-    const button = content.querySelector('button')!;
+    const heading = content.querySelector('.app-chart-readout-heading')!;
+    expect(heading.querySelector('span')?.textContent).toBe('2026-10');
+    const values = content.querySelectorAll('.app-chart-readout-values > div');
+    expect(values.length).toBe(1);
+    expect(values[0].textContent).toContain('Total');
+    expect(values[0].textContent).toContain('60');
+    const button = heading.querySelector('button')!;
     expect(button.textContent).toBe('Show month');
     button.click();
 

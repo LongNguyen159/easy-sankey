@@ -38,11 +38,11 @@ export class BaseChartComponent implements OnDestroy {
     this._chartInstance?.dispatchAction({ type: 'legendToggleSelect', name });
   }
 
-  protected financePlotOptions(desktopTop = 65, containLabel = false, htmlLegend = false): EChartsOption {
+  protected financePlotOptions(desktopTop = 65, containLabel = false, htmlLegend = false, compactTop = 78): EChartsOption {
     const legendSpace = htmlLegend && this.compact() ? 44 : 0;
     return {
       grid: this.compact()
-        ? { left: 8, right: 8, top: 32, bottom: (this.compactTouch ? 100 : 68) - legendSpace, containLabel: true }
+        ? { left: 8, right: 8, top: compactTop, bottom: (this.compactTouch ? 100 : 68) - legendSpace, containLabel: true }
         : { left: '15%', right: '10%', top: desktopTop, bottom: 80, containLabel },
       dataZoom: [
         {
@@ -96,7 +96,8 @@ export class BaseChartComponent implements OnDestroy {
   }
 
   protected dismissCompactTooltipOnScroll(chart: EChartsType): void {
-    const hideTooltip = () => {
+    const hideTooltip = (event: Event) => {
+      if (event.target instanceof Element && event.target.closest('.app-chart-tooltip')) return;
       if (this.compact() && !chart.isDisposed()) chart.dispatchAction({ type: 'hideTip' });
     };
     this.chartDocument.addEventListener('scroll', hideTooltip, { capture: true, passive: true });
@@ -108,13 +109,16 @@ export class BaseChartComponent implements OnDestroy {
     this._chartInstance = chart;
   }
 
-  protected getTooltipStyle(): TooltipComponentOption {
+  protected getTooltipStyle(compactReadout = this.compact()): TooltipComponentOption {
     const dark = this.colorService.isDarkMode();
     const background = dark ? this.colorService.darkBackgroundSecondary : this.colorService.lightBackgroundPrimary;
 
     return {
       renderMode: 'html',
-      className: 'app-chart-tooltip',
+      className: compactReadout ? 'app-chart-tooltip app-chart-tooltip-pinned' : 'app-chart-tooltip',
+      transitionDuration: compactReadout ? 0 : 0.4,
+      hideDelay: compactReadout ? 400 : 100,
+      padding: compactReadout ? [2, 8] : 10,
       backgroundColor: `color-mix(in srgb, ${background} var(--app-overlay-opacity), transparent)`,
       borderColor: dark ? '#484753' : '#E0E6F1',
       borderWidth: 2,
@@ -125,13 +129,55 @@ export class BaseChartComponent implements OnDestroy {
     };
   }
 
+  protected getAxisTooltipStyle(): TooltipComponentOption {
+    const style = this.getTooltipStyle();
+    if (!this.compact()) return style;
+
+    return {
+      ...style,
+      className: 'app-chart-tooltip app-chart-axis-readout',
+      backgroundColor: 'transparent',
+      borderWidth: 0,
+      padding: 0,
+      textStyle: { ...style.textStyle, fontSize: 12 },
+      position: ([x], params, _element, _rect, { contentSize, viewSize }) => {
+        const month = (params as { axisValue?: string }[])[0]?.axisValue;
+        const axisX = month === undefined ? undefined : this._chartInstance?.convertToPixel({ xAxisIndex: 0 }, month);
+        const center = typeof axisX === 'number' && Number.isFinite(axisX) ? axisX : x;
+        return [Math.max(4, Math.min(center - contentSize[0] / 2, viewSize[0] - contentSize[0] - 4)), 0];
+      },
+    };
+  }
+
+  protected formatTooltipReadout(label: string, value: string | null): string {
+    return `<span>${format.encodeHTML(label)}</span> <strong>${format.encodeHTML(value ?? '—')}</strong>`;
+  }
+
+  protected formatAxisReadout(
+    date: string,
+    rows: { label: string; value: string | null; marker?: string }[],
+    visibleRows = 2,
+  ): string {
+    const remaining = rows.length - visibleRows;
+    const values = rows.map(({ label, value, marker }) =>
+      `<div>${marker ?? ''}${this.formatTooltipReadout(label, value)}</div>`).join('');
+    return `<div class="app-chart-readout-heading"><span>${format.encodeHTML(date)}</span></div>
+      <div class="app-chart-readout-values" style="--app-chart-readout-rows: ${visibleRows}">${values}</div>
+      ${remaining > 0 ? `<div class="app-chart-readout-more">${remaining} more…</div>` : ''}`;
+  }
+
   protected formatDistributionTooltip(
     name: string,
     formattedValue: string | null,
     value: number,
     total: number,
-    parent?: { name: string; value: number }
+    parent?: { name: string; value: number },
+    compactReadout = this.compact()
   ): string {
+    if (compactReadout) {
+      return this.formatTooltipReadout(this.categoryService.label(name) || 'Total', formattedValue);
+    }
+
     const share = (denominator: number) =>
       denominator ? `${(value / denominator * 100).toFixed(2)}%` : '—';
     const row = (label: string, content: string) =>
@@ -173,7 +219,7 @@ export class BaseChartComponent implements OnDestroy {
         chart.dispatchAction({ type: 'hideTip' });
         selectMonth(month);
       });
-      content.append(button);
+      (content.querySelector('.app-chart-readout-heading') ?? content).append(button);
       return content;
     };
   }

@@ -189,7 +189,7 @@ export class TreemapChartComponent extends BaseChartComponent implements OnInit,
         if (!press || chart.isDisposed() || this.currentChartType !== 'treemap') return;
         press.held = true;
         touchTipVisible = true;
-        const bounds = dom.getBoundingClientRect();
+        const bounds = renderer.painter.getViewportRoot().getBoundingClientRect();
         showTip(origin.clientX - bounds.left, origin.clientY - bounds.top);
       }, TREEMAP_LONG_PRESS_MS);
       press = { origin, timer, held: false };
@@ -238,7 +238,7 @@ export class TreemapChartComponent extends BaseChartComponent implements OnInit,
         ? this.colorService.chartColorPaletteDark 
         : this.colorService.chartColorPaletteLight,
       tooltip: {
-        ...this.getTooltipStyle(),
+        ...this.getTooltipStyle(false),
         triggerOn: this.currentChartType === 'sunburst' ? 'mousemove|click|mousewheel' : 'none',
         confine: this.compact(),
         formatter: (info: any) => {
@@ -246,7 +246,7 @@ export class TreemapChartComponent extends BaseChartComponent implements OnInit,
           const path = info.treePathInfo;
           // ECharts includes a synthetic root before the top-level categories.
           const parent = path?.length > 2 ? path.at(-2) : undefined;
-          return this.formatDistributionTooltip(info.name, value, info.value, this.totalNetIncome, parent);
+          return this.formatDistributionTooltip(info.name, value, info.value, this.totalNetIncome, parent, false);
         },
       },
       series: [],
@@ -294,6 +294,7 @@ export class TreemapChartComponent extends BaseChartComponent implements OnInit,
       id: 'treemap-sunburst-transition',
       animationDurationUpdate: 600,
       roam: true,
+      scaleLimit: { max: 10 },
       left: 12,
       right: 12,
       top: 12,
