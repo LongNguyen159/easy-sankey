@@ -59,6 +59,21 @@ jobs:
         shell: bash
         run: node -p '"version=" + require("./package.json").version' >> "$GITHUB_OUTPUT"
 
+      - name: Prepare Google Drive OAuth for macOS packaging
+        if: matrix.target == 'mac-arm64'
+        shell: bash
+        env:
+          EASY_SANKEY_GOOGLE_OAUTH_JSON: ${{ secrets.EASY_SANKEY_GOOGLE_OAUTH_JSON }}
+        run: |
+          if [[ -z "$EASY_SANKEY_GOOGLE_OAUTH_JSON" ]]; then
+            echo '::error::Set the EASY_SANKEY_GOOGLE_OAUTH_JSON Actions secret to the Google Desktop app OAuth JSON.'
+            exit 1
+          fi
+          umask 077
+          oauth_file="$RUNNER_TEMP/google-oauth.json"
+          printf '%s' "$EASY_SANKEY_GOOGLE_OAUTH_JSON" > "$oauth_file"
+          printf 'EASY_SANKEY_GOOGLE_OAUTH_FILE=%s\n' "$oauth_file" >> "$GITHUB_ENV"
+
       - name: Build and package the app
         env:
           SHOW_WHATS_NEW: ${{ inputs.show_whats_new }}

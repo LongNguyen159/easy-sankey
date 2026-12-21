@@ -93,6 +93,11 @@ Run `ng generate component component-name` to generate a new component. You can 
 `npm run deploy-mac` builds the desktop code and frontend before packaging. Internal
 builds can use `node scripts/build.cjs`; frontend output is stored in `dist/`.
 
+For GitHub Actions macOS builds, create a repository Actions secret named
+`EASY_SANKEY_GOOGLE_OAUTH_JSON` with the full contents of the Google OAuth Desktop
+app JSON used for local builds. The workflow writes it to a temporary file and
+passes its path to the build through `EASY_SANKEY_GOOGLE_OAUTH_FILE`.
+
 ## Running unit tests
 
 Run `npm test` to execute database/API tests and Angular tests.
